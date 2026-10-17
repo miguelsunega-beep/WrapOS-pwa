@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { Package, AlertTriangle, DollarSign, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import { usePersistedViewState } from './usePersistedViewState'
 import type { MovimentacaoEstoque, Produto } from '../types'
 
 const fmt = (v: number) =>
@@ -57,7 +58,7 @@ export function useEstoque() {
   } = useApp()
 
   // ── Search / filter ────────────────────────────────────────────
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = usePersistedViewState('estoque', 'search', '', v => typeof v === 'string')
   const filtrados: ProdutoEnriquecido[] = produtos
     .filter(p => {
       const q = search.toLowerCase()

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { usePersistedViewState, umDe } from './usePersistedViewState'
 import { toast } from 'sonner'
 import { Users, CheckCircle, ClipboardList, TrendingUp } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -107,6 +108,11 @@ export function useEquipe() {
     }
   })
 
+  // ── Aba interna (persiste na sessão ao trocar de tela) ────────────
+  const [aba, setAba] = usePersistedViewState<'equipe' | 'metas'>(
+    'equipe', 'aba', 'equipe', umDe('equipe', 'metas'),
+  )
+
   // ── Instalador form state ────────────────────────────────────────
   const [form,       setForm]       = useState<InstForm>(initForm)
   const [editandoId, setEditandoId] = useState<string | null>(null)
@@ -214,6 +220,7 @@ export function useEquipe() {
   }
 
   return {
+    aba, setAba,
     mesLabel,
     diasRestantes,
     ESPECIALIDADES,

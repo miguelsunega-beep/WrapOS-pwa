@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react'
+import { useMemo } from 'react'
+import { usePersistedViewState, umDe } from './usePersistedViewState'
 import { useApp } from '../context/AppContext'
 import type { LancamentoFinanceiro } from '../types'
 
@@ -11,6 +12,8 @@ const fmtDateStr = (d: string) =>
   new Date(d + 'T00:00:00').toLocaleDateString('pt-BR')
 
 export type Periodo = 'semana' | 'mes' | 'trimestre' | 'ano'
+
+export type AbaRelatorios = 'financeiro' | 'tecnicos' | 'servicos' | 'clientes'
 
 export const PERIODO_LABEL: Record<Periodo, string> = {
   semana:    'Últimos 7 dias',
@@ -113,8 +116,15 @@ export interface ClienteSemRetorno {
 export function useRelatorios() {
   const { lancamentos, ordens, instaladores, servicos, clientes } = useApp()
 
+  // ── Preferências de visualização (persistem na sessão) ──────────
+  const [aba, setAba] = usePersistedViewState<AbaRelatorios>(
+    'relatorios', 'aba', 'financeiro', umDe('financeiro', 'tecnicos', 'servicos', 'clientes'),
+  )
+
   // ── Financeiro ─────────────────────────────────────────────────
-  const [periodo, setPeriodo] = useState<Periodo>('mes')
+  const [periodo, setPeriodo] = usePersistedViewState<Periodo>(
+    'relatorios', 'periodo', 'mes', umDe('semana', 'mes', 'trimestre', 'ano'),
+  )
 
   const filtered = useMemo(() => {
     const startStr = toDateStr(getPeriodStart(periodo))
@@ -312,6 +322,8 @@ export function useRelatorios() {
   ]
 
   return {
+    aba,
+    setAba,
     // Financeiro
     periodo,
     setPeriodo,

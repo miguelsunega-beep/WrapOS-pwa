@@ -11,6 +11,7 @@ import { useEquipe } from '../hooks/useEquipe'
 
 export function Equipe() {
   const {
+    aba, setAba,
     mesLabel,
     diasRestantes,
     ESPECIALIDADES,
@@ -31,7 +32,6 @@ export function Equipe() {
     salvarMeta,
   } = useEquipe()
 
-  const [aba,          setAba]          = useState<'equipe' | 'metas'>('equipe')
   const [modal,        setModal]        = useState<'novo' | 'editar' | null>(null)
   const [deletarId,    setDeletarId]    = useState<string | null>(null)
   const [editMetaOpen, setEditMetaOpen] = useState(false)

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
@@ -10,6 +9,7 @@ import {
 } from '../hooks/useRelatorios'
 import type {
   Periodo,
+  AbaRelatorios,
   KpiRel,
   ChartDataPoint,
   LancamentoFiltrado,
@@ -493,9 +493,7 @@ function TabClientes({ kpisClientes, topClientes, semRetorno, sem30, sem60, sem9
 
 // ── Main component ─────────────────────────────────────────────────
 
-type Aba = 'financeiro' | 'tecnicos' | 'servicos' | 'clientes'
-
-const ABAS: { key: Aba; label: string; icon: typeof TrendingUp }[] = [
+const ABAS: { key: AbaRelatorios; label: string; icon: typeof TrendingUp }[] = [
   { key: 'financeiro', label: 'Financeiro', icon: TrendingUp },
   { key: 'tecnicos',   label: 'Técnicos',   icon: Wrench     },
   { key: 'servicos',   label: 'Serviços',   icon: Tag        },
@@ -503,9 +501,8 @@ const ABAS: { key: Aba; label: string; icon: typeof TrendingUp }[] = [
 ]
 
 export function Relatorios() {
-  const [aba, setAba] = useState<Aba>('financeiro')
-
   const {
+    aba, setAba,
     periodo, setPeriodo, PERIODO_LABEL,
     kpisFinanceiro, chartData,
     lancamentosFiltrados, filteredCount, lancamentosExtras,

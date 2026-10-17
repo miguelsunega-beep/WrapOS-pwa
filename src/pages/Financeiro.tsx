@@ -19,6 +19,8 @@ import { useFinanceiro } from '../hooks/useFinanceiro'
 export function Financeiro() {
   const {
     meses, mesSel, setMesSel,
+    aba, setAba,
+    kpisOcultos, setKpisOcultos,
     kpisFinanceiro,
     aReceber, aReceberStr,
     chartData,
@@ -36,8 +38,6 @@ export function Financeiro() {
     confirmarRecebimentoOS,
   } = useFinanceiro()
 
-  const [aba,         setAba]        = useState<'lancamentos' | 'relatorios'>('lancamentos')
-  const [kpisOcultos, setKpisOcultos] = useState(false)
   const [aReceberExpandido, setAReceberExpandido] = useState(false)
   const [modalOpen,   setModalOpen]  = useState(false)
   const [confirmar,   setConfirmar]  = useState<string | null>(null)

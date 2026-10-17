@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useApp } from '../context/AppContext'
 import { useDraftState } from './useDraftState'
+import { usePersistedViewState, umDe } from './usePersistedViewState'
 import { todayLocal } from '../lib/dateUtils'
 import type { StatusOS, BadgeVariant, OrdemServico, Agendamento } from '../types'
 
@@ -89,8 +90,10 @@ export function useOrdemServico() {
   const location = useLocation()
 
   // ── Filters ───────────────────────────────────────────────────
-  const [search, setSearch]             = useState('')
-  const [statusFilter, setStatusFilter] = useState<FiltroStatus>('todos')
+  const [search, setSearch] = usePersistedViewState('ordens', 'search', '', v => typeof v === 'string')
+  const [statusFilter, setStatusFilter] = usePersistedViewState<FiltroStatus>(
+    'ordens', 'statusFilter', 'todos', umDe('todos', 'abertos', ...STATUS_ORDER),
+  )
 
   // ── OS aberta no OSModal ────────────────────────────────────────
   const [osAberta, setOsAberta] = useState<OrdemServico | null>(null)

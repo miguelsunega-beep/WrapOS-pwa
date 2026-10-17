@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { useApp } from '../context/AppContext'
 import { usePlacaLookup } from './usePlacaLookup'
 import { useCepLookup } from './useCepLookup'
+import { usePersistedViewState, umDe } from './usePersistedViewState'
 import { todayLocal } from '../lib/dateUtils'
 import { buildCsv, slugifyForFilename, downloadCsv } from '../lib/csvExport'
 import { blankVeiculoForm, type VeiculoFormData } from '../components/VeiculoInlineForm'
@@ -79,10 +80,12 @@ export function useClientes() {
   } = useApp()
 
   // ── Search ────────────────────────────────────────────────────
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = usePersistedViewState('clientes', 'search', '', v => typeof v === 'string')
 
   // ── Filtro de status (ativos por padrão) ───────────────────────
-  const [statusFiltro, setStatusFiltro] = useState<'ativo' | 'inativo'>('ativo')
+  const [statusFiltro, setStatusFiltro] = usePersistedViewState<'ativo' | 'inativo'>(
+    'clientes', 'statusFiltro', 'ativo', umDe('ativo', 'inativo'),
+  )
 
   // ── Selected client ───────────────────────────────────────────
   const [detalhes, setDetalhes] = useState<Cliente | null>(null)

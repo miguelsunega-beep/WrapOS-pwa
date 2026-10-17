@@ -23,7 +23,7 @@ test.describe('Cenário 3 — Cancelamento de OS', () => {
     const faturamentoInstaladorInicial = parseBRL(await rankingFaturamento(page, INSTALADOR).textContent())
 
     await irPara(page, 'Equipe')
-    await page.getByRole('button', { name: 'Metas' }).click()
+    await page.getByRole('button', { name: 'Metas', exact: true }).click()
     const metaFaturamentoInicial = parseBRL(await metaCardAtual(page, 'Faturamento').textContent())
     const metaNumeroOSInicial    = parseInt0(await metaCardAtual(page, 'Número de OS').textContent())
 
@@ -81,6 +81,8 @@ test.describe('Cenário 3 — Cancelamento de OS', () => {
 
     // ── Não conta como receita no Financeiro ──────────────────────────
     await irPara(page, 'Financeiro')
+    // A aba interna do Financeiro persiste na sessão — a última visita parou em "Relatórios".
+    await page.getByRole('button', { name: 'Lançamentos', exact: true }).click()
     const receitaBrutaFinal = parseBRL(await kpiValor(page, 'Receita Bruta').textContent())
     expect(
       receitaBrutaFinal,
@@ -98,7 +100,7 @@ test.describe('Cenário 3 — Cancelamento de OS', () => {
 
     // ── Não conta na meta do mês ───────────────────────────────────────
     await irPara(page, 'Equipe')
-    await page.getByRole('button', { name: 'Metas' }).click()
+    await page.getByRole('button', { name: 'Metas', exact: true }).click()
     const metaFaturamentoFinal = parseBRL(await metaCardAtual(page, 'Faturamento').textContent())
     expect(
       metaFaturamentoFinal,

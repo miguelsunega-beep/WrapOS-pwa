@@ -35,7 +35,7 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
 
     // ── Linha de base: Equipe > Metas (faturamento e nº de OS do mês) ─
     await irPara(page, 'Equipe')
-    await page.getByRole('button', { name: 'Metas' }).click()
+    await page.getByRole('button', { name: 'Metas', exact: true }).click()
     const metaFaturamentoInicial = parseBRL(await metaCardAtual(page, 'Faturamento').textContent())
     const metaNumeroOSInicial    = parseInt0(await metaCardAtual(page, 'Número de OS').textContent())
 
@@ -236,6 +236,8 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
     // 7. Valor entrou como receita no Financeiro do mês atual
     // ════════════════════════════════════════════════════════════════
     await irPara(page, 'Financeiro')
+    // A aba interna do Financeiro persiste na sessão — a última visita parou em "Relatórios".
+    await page.getByRole('button', { name: 'Lançamentos', exact: true }).click()
     const receitaBrutaFinal = parseBRL(await kpiValor(page, 'Receita Bruta').textContent())
     expect(
       receitaBrutaFinal,
@@ -257,7 +259,7 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
     // 9. Contribuiu para o progresso da meta do mês em Equipe > Metas
     // ════════════════════════════════════════════════════════════════
     await irPara(page, 'Equipe')
-    await page.getByRole('button', { name: 'Metas' }).click()
+    await page.getByRole('button', { name: 'Metas', exact: true }).click()
 
     const metaFaturamentoFinal = parseBRL(await metaCardAtual(page, 'Faturamento').textContent())
     expect(

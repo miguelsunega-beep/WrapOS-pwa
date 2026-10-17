@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { usePersistedViewState, umDe } from './usePersistedViewState'
 import { toast } from 'sonner'
 import { TrendingUp, TrendingDown, DollarSign, ArrowUpRight } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -82,7 +83,17 @@ export function useFinanceiro() {
       .replace(/^./, c => c.toUpperCase())
     return { value, label }
   })
-  const [mesSel, setMesSel] = useState(meses[0].value)
+  // Preferências de visualização (persistem na sessão ao trocar de tela).
+  // Mês salvo que saiu da janela dos últimos 6 cai de volta no mês atual.
+  const [mesSel, setMesSel] = usePersistedViewState(
+    'financeiro', 'mesSel', meses[0].value, umDe(...meses.map(m => m.value)),
+  )
+  const [aba, setAba] = usePersistedViewState<'lancamentos' | 'relatorios'>(
+    'financeiro', 'aba', 'lancamentos', umDe('lancamentos', 'relatorios'),
+  )
+  const [kpisOcultos, setKpisOcultos] = usePersistedViewState(
+    'financeiro', 'kpisOcultos', false, v => typeof v === 'boolean',
+  )
 
   // ── KPI values ─────────────────────────────────────────────────
   const lancMes  = lancamentos.filter(l => l.data.startsWith(mesSel))
@@ -204,6 +215,10 @@ export function useFinanceiro() {
     meses,
     mesSel,
     setMesSel,
+    aba,
+    setAba,
+    kpisOcultos,
+    setKpisOcultos,
     kpisFinanceiro,
     aReceber,
     aReceberStr:    fmt(aReceber),

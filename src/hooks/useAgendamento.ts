@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useApp } from '../context/AppContext'
 import { useDraftState } from './useDraftState'
+import { usePersistedViewState, umDe, recordDeBooleans } from './usePersistedViewState'
 import { getOSVinculada, getStatusEfetivo, type StatusEfetivoAgendamento } from '../lib/agendamentoStatus'
 import { todayLocal } from '../lib/dateUtils'
 import { blankVeiculoForm, type VeiculoFormData } from '../components/VeiculoInlineForm'
@@ -132,8 +133,12 @@ export function useAgendamento() {
   } = useApp()
 
   // ── Week navigation ───────────────────────────────────────────
-  const [semanaOffset, setSemanaOffset] = useState(0)
-  const [diaSelecionado, setDiaSelecionado] = useState(todayISO)
+  const [semanaOffset, setSemanaOffset] = usePersistedViewState(
+    'agendamento', 'semanaOffset', 0, v => Number.isInteger(v),
+  )
+  const [diaSelecionado, setDiaSelecionado] = usePersistedViewState(
+    'agendamento', 'diaSelecionado', todayISO, v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v),
+  )
 
   const baseDate = new Date()
   baseDate.setDate(baseDate.getDate() + semanaOffset * 7)
@@ -185,16 +190,22 @@ export function useAgendamento() {
   }
 
   // ── Calendar grid view (semana/dia em grade horária) ───────────
-  const [view, setView] = useState<'dia' | 'semana' | 'mes'>('semana')
+  const [view, setView] = usePersistedViewState<'dia' | 'semana' | 'mes'>(
+    'agendamento', 'view', 'semana', umDe('dia', 'semana', 'mes'),
+  )
 
-  const [filtroTipos, setFiltroTipos] = useState<Record<string, boolean>>(
-    () => Object.fromEntries(TIPOS_SERVICO.map(t => [t.key, true]))
+  const [filtroTipos, setFiltroTipos] = usePersistedViewState<Record<string, boolean>>(
+    'agendamento', 'filtroTipos',
+    () => Object.fromEntries(TIPOS_SERVICO.map(t => [t.key, true])),
+    recordDeBooleans(TIPOS_SERVICO.map(t => t.key)),
   )
   const toggleTipo = (key: string) => setFiltroTipos(p => ({ ...p, [key]: !p[key] }))
 
   // "OS cancelada" fica oculta por padrão — é um caso raro e não deve poluir a agenda.
-  const [filtroStatus, setFiltroStatus] = useState<Record<string, boolean>>(
-    () => Object.fromEntries(STATUS_FILTROS.map(s => [s.key, s.key !== 'os_cancelada']))
+  const [filtroStatus, setFiltroStatus] = usePersistedViewState<Record<string, boolean>>(
+    'agendamento', 'filtroStatus',
+    () => Object.fromEntries(STATUS_FILTROS.map(s => [s.key, s.key !== 'os_cancelada'])),
+    recordDeBooleans(STATUS_FILTROS.map(s => s.key)),
   )
   const toggleStatus = (key: string) => setFiltroStatus(p => ({ ...p, [key]: !p[key] }))
 
