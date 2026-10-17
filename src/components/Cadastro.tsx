@@ -1,5 +1,6 @@
 import { useState, FormEvent } from 'react'
 import { Film, Loader2, CheckCircle2, MailCheck } from 'lucide-react'
+import { PasswordInput } from './PasswordInput'
 import { useAuth } from '../hooks/useAuth'
 import { SENHA_REGRA_TEXTO, traduzirErroSenha, validarSenha } from '../lib/senha'
 
@@ -153,8 +154,7 @@ export function Cadastro() {
 
               <div>
                 <label className="block text-xs text-gray-500 mb-1.5">Senha</label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
                   value={senha}
                   onChange={e => setSenha(e.target.value)}
@@ -166,8 +166,7 @@ export function Cadastro() {
 
               <div>
                 <label className="block text-xs text-gray-500 mb-1.5">Confirmar senha</label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
                   value={confirmarSenha}
                   onChange={e => setConfirmarSenha(e.target.value)}

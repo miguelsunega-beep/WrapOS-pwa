@@ -70,7 +70,7 @@ export function AgendaList({ dias, appointmentsByDia, todayISO, onSelect }: Agen
                       />
                     </div>
                     <p className="text-sm font-semibold text-ui-text mt-1.5 truncate">{vm.cliente}</p>
-                    <p className="text-xs text-gray-500 truncate mt-0.5">{vm.modelo} · {vm.servicoNome}</p>
+                    <p className="text-xs text-gray-500 truncate mt-0.5">{[vm.modelo, vm.servicoNome, vm.placa].filter(Boolean).join(' · ')}</p>
                   </div>
                 </button>
               ))}

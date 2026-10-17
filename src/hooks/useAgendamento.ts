@@ -24,7 +24,7 @@ export const statusEfetivoConfig: Record<StatusEfetivoAgendamento, { label: stri
 // ── Calendar grid config ───────────────────────────────────────────
 export const HOUR_START = 8
 export const HOUR_END   = 19  // exclusivo — grade visível vai até 18:00
-export const PX_PER_HOUR = 70
+export const PX_PER_HOUR = 72
 
 export interface TipoServicoConfig {
   key:   string

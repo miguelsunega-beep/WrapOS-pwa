@@ -1,5 +1,6 @@
 import { useEffect, useState, FormEvent } from 'react'
 import { Film, Loader2, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { PasswordInput } from './PasswordInput'
 import { supabase } from '../lib/supabase'
 import { SENHA_REGRA_TEXTO, traduzirErroSenha, validarSenha } from '../lib/senha'
 
@@ -148,8 +149,7 @@ export function RedefinirSenha() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs text-gray-500 mb-1.5">Nova senha</label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
                   autoFocus
                   value={senha}
@@ -162,8 +162,7 @@ export function RedefinirSenha() {
 
               <div>
                 <label className="block text-xs text-gray-500 mb-1.5">Confirmar nova senha</label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
                   value={confirmarSenha}
                   onChange={e => setConfirmarSenha(e.target.value)}

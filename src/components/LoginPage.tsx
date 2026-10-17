@@ -1,6 +1,7 @@
 import { useState, FormEvent } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Film, Loader2 } from 'lucide-react'
+import { PasswordInput } from './PasswordInput'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 
@@ -157,8 +158,7 @@ export function LoginPage() {
 
                 <div>
                   <label className="block text-xs text-gray-500 mb-1.5">Senha</label>
-                  <input
-                    type="password"
+                  <PasswordInput
                     required
                     minLength={6}
                     value={password}

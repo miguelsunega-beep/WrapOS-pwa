@@ -184,3 +184,20 @@ textarea {
 }
 .wrapos-daypicker .rdp-chevron { fill: var(--wrap-muted); }
 .wrapos-daypicker .rdp-outside .rdp-day_button { color: var(--wrap-muted); opacity: 0.5; }
+
+/* ── Agenda: card da grade semanal/diária ─────────────────────── */
+/* --agenda-cor vem inline (cor do tipo de serviço). A mistura é feita com a
+   superfície do tema, não com transparente: no escuro, uma cor clara misturada
+   com transparência fica "lavada"; misturada com o fundo escuro fica profunda. */
+.agenda-card {
+  background-color: color-mix(in srgb, var(--agenda-cor) 12%, var(--surface-800));
+  border: 1px solid color-mix(in srgb, var(--agenda-cor) 55%, var(--surface-800));
+}
+html.dark .agenda-card {
+  background-color: color-mix(in srgb, var(--agenda-cor) 16%, var(--surface-800));
+  border-color: color-mix(in srgb, var(--agenda-cor) 45%, var(--surface-800));
+}
+
+/* Linhas das horas na grade: no claro, mesma cor das divisórias entre colunas. */
+:root { --agenda-linha-hora: var(--ui-border); }
+html.dark { --agenda-linha-hora: rgba(255, 255, 255, 0.05); }
