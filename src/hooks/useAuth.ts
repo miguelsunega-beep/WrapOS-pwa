@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { VIEW_STATE_PREFIX } from './usePersistedViewState'
 
 export interface Usuario {
   id: string
@@ -20,6 +21,14 @@ export function useAuth() {
   const [usuario, setUsuario] = useState<Usuario | null>(null)
   const [loading, setLoading] = useState(true)
 
+  // authUserId cujo `usuario` já foi (ou está sendo) carregado. O supabase-js
+  // emite SIGNED_IN toda vez que a aba volta a ficar visível e TOKEN_REFRESHED
+  // a cada renovação de token — sempre com o MESMO usuário. Se esses eventos
+  // ligassem `loading`, o ProtectedRoute desmontaria o app inteiro (perdendo
+  // o estado das telas e refazendo todos os fetches). Só um usuário diferente
+  // (login novo, logout, troca de conta) refaz o fetch com loading.
+  const authUserIdAtual = useRef<string | null | undefined>(undefined)
+
   useEffect(() => {
     let mounted = true
 
@@ -33,26 +42,29 @@ export function useAuth() {
       if (mounted) setUsuario(data ?? null)
     }
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!mounted) return
+    function aplicarSessao(session: Session | null) {
+      const novoId = session?.user?.id ?? null
       setUser(session?.user ?? null)
-      if (session?.user) {
-        fetchUsuario(session.user).finally(() => mounted && setLoading(false))
-      } else {
-        setLoading(false)
-      }
-    })
+      if (novoId === authUserIdAtual.current) return
+      authUserIdAtual.current = novoId
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return
-      setUser(session?.user ?? null)
       if (session?.user) {
         setLoading(true)
-        fetchUsuario(session.user).finally(() => mounted && setLoading(false))
+        fetchUsuario(session.user).finally(() => {
+          if (mounted && authUserIdAtual.current === novoId) setLoading(false)
+        })
       } else {
         setUsuario(null)
         setLoading(false)
       }
+    }
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (mounted) aplicarSessao(session)
+    })
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (mounted) aplicarSessao(session)
     })
 
     return () => {
@@ -92,6 +104,9 @@ export function useAuth() {
   async function signOut() {
     await supabase.auth.signOut()
     sessionStorage.removeItem('wrapos_perfil_ativo')
+    for (const k of Object.keys(sessionStorage)) {
+      if (k.startsWith(VIEW_STATE_PREFIX)) sessionStorage.removeItem(k)
+    }
     window.location.href = '/'
   }
 
