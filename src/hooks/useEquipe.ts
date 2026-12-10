@@ -173,10 +173,10 @@ export function useEquipe() {
   const novosClientes = clientes.filter(c => c.dataCadastro.startsWith(mesAtual)).length
 
   const metaCards: MetaCardEquipe[] = [
-    { titulo: 'Faturamento',    atual: faturamento,   meta: meta.faturamento,   pct: meta.faturamento   > 0 ? Math.round((faturamento   / meta.faturamento)   * 100) : 0, display: fmtCurrency,                    cor: 'from-accent to-pink-600'      },
-    { titulo: 'Número de OS',   atual: numOS,          meta: meta.numeroOS,      pct: meta.numeroOS      > 0 ? Math.round((numOS          / meta.numeroOS)      * 100) : 0, display: (v: number) => `${v} OS`,       cor: 'from-blue-500 to-cyan-500'     },
-    { titulo: 'Ticket Médio',   atual: ticketMedio,    meta: meta.ticketMedio,   pct: meta.ticketMedio   > 0 ? Math.round((ticketMedio    / meta.ticketMedio)   * 100) : 0, display: fmtCurrency,                    cor: 'from-amber-500 to-orange-500'  },
-    { titulo: 'Novos Clientes', atual: novosClientes,  meta: meta.novosClientes, pct: meta.novosClientes > 0 ? Math.round((novosClientes  / meta.novosClientes) * 100) : 0, display: (v: number) => `${v} clientes`, cor: 'from-purple-500 to-violet-600' },
+    { titulo: 'Faturamento',    atual: faturamento,   meta: meta.faturamento,   pct: meta.faturamento   > 0 ? Math.round((faturamento   / meta.faturamento)   * 100) : 0, display: fmtCurrency,                    cor: 'bg-accent'      },
+    { titulo: 'Número de OS',   atual: numOS,          meta: meta.numeroOS,      pct: meta.numeroOS      > 0 ? Math.round((numOS          / meta.numeroOS)      * 100) : 0, display: (v: number) => `${v} OS`,       cor: 'bg-accent'     },
+    { titulo: 'Ticket Médio',   atual: ticketMedio,    meta: meta.ticketMedio,   pct: meta.ticketMedio   > 0 ? Math.round((ticketMedio    / meta.ticketMedio)   * 100) : 0, display: fmtCurrency,                    cor: 'bg-accent'  },
+    { titulo: 'Novos Clientes', atual: novosClientes,  meta: meta.novosClientes, pct: meta.novosClientes > 0 ? Math.round((novosClientes  / meta.novosClientes) * 100) : 0, display: (v: number) => `${v} cliente${v === 1 ? '' : 's'}`, cor: 'bg-accent' },
   ]
 
   const ranking: RankingItemEquipe[] = instaladores

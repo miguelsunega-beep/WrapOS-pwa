@@ -80,7 +80,7 @@ export function useEstoque() {
 
   const kpisEstoque: KpiEstoque[] = [
     { label: 'Total de Itens',   value: String(produtos.length),    color: 'text-ui-text',     icon: Package,       bg: 'bg-surface-600'    },
-    { label: 'Estoque Crítico',  value: String(criticosCount),      color: 'text-accent',      icon: AlertTriangle, bg: 'bg-accent/10'      },
+    { label: 'Estoque Crítico',  value: String(criticosCount),      color: 'text-red-400',     icon: AlertTriangle, bg: 'bg-red-500/10'      },
     { label: 'Valor em Estoque', value: fmt(valorTotal),            color: 'text-emerald-400', icon: DollarSign,    bg: 'bg-emerald-500/10' },
     { label: 'Fornecedores',     value: String(fornecedoresUnicos), color: 'text-blue-400',    icon: Users,         bg: 'bg-blue-500/10'    },
   ]

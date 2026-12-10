@@ -31,11 +31,11 @@ export function Home() {
   const [checkinAgendamentoId, setCheckinAgendamentoId] = useState<string | null>(null)
 
   return (
-    <div className="px-6 py-5 md:p-6 space-y-6">
+    <div className="p-4 md:p-6 space-y-6">
       <h1 className="sr-only">Início</h1>
 
       {/* ── Header ──────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-start justify-between gap-4 max-md:!mt-1">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h1
@@ -49,7 +49,7 @@ export function Home() {
               Ao vivo
             </span>
           </div>
-          <p className="text-sm mt-0.5 capitalize" style={{ color: 'var(--wrap-muted)' }}>
+          <p className="text-sm mt-0.5 first-letter:uppercase" style={{ color: 'var(--wrap-muted)' }}>
             {dataHojeLabel}
             {totalAtencao > 0 && (
               <> · {totalAtencao} {totalAtencao === 1 ? 'item precisa' : 'itens precisam'} de você hoje</>
@@ -78,7 +78,7 @@ export function Home() {
           {acoes.length > 0 && (
             <section>
               <p
-                className="text-[10px] font-semibold uppercase tracking-widest mb-2.5 flex items-center gap-1.5"
+                className="h-[15px] text-[10px] font-semibold uppercase tracking-widest mb-2.5 flex items-center gap-1.5"
                 style={{ color: 'var(--wrap-muted)' }}
               >
                 Precisa da sua atenção
@@ -124,7 +124,7 @@ export function Home() {
 
           {/* Próximo agendamento */}
           <section
-            className="rounded-[10px] overflow-hidden"
+            className="rounded-[14px] overflow-hidden"
             style={{ background: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}
           >
             <div
@@ -188,21 +188,22 @@ export function Home() {
         </div>
 
         {/* ── RIGHT ─────────────────────────────────────────── */}
-        <div className="space-y-4">
+        <div>
 
           {/* Spacer invisível — alinha o topo do card com as seções da coluna
               esquerda, que sempre têm um rótulo (uppercase + mb-2.5) acima do
               primeiro card. Sem isso o card fica ~26px mais alto que o resto. */}
           <p
-            className="text-[10px] font-semibold uppercase tracking-widest mb-2.5 invisible"
+            className="max-lg:hidden text-[10px] font-semibold uppercase tracking-widest mb-2.5 invisible"
             aria-hidden="true"
           >
             Meta do mês
           </p>
 
+          <div className="space-y-4">
           {/* Meta do mês — sempre visível */}
           <div
-            className="rounded-[10px] p-5"
+            className="rounded-[14px] p-5"
             style={{ background: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}
           >
             <div className="flex items-center justify-between mb-1">
@@ -261,7 +262,7 @@ export function Home() {
           {/* Carga da equipe */}
           {equipe.length > 0 && (
             <div
-              className="rounded-[10px] p-5"
+              className="rounded-[14px] p-5"
               style={{ background: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}
             >
               <p className="text-[10px] font-semibold uppercase tracking-widest mb-3" style={{ color: 'var(--wrap-muted)' }}>
@@ -300,6 +301,7 @@ export function Home() {
               </div>
             </div>
           )}
+          </div>
 
         </div>
       </div>

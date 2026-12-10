@@ -41,6 +41,8 @@ function computeProgresso(
   const progresso = total > 0 ? Math.min(99, Math.round((elapsed / total) * 100)) : 0
 
   const restante = Math.floor((prazo.getTime() - agora.getTime()) / 60000)
+  // Prazo já passou mas a OS não conta como atrasada (check-in ou concluída): sem etiqueta, senão aparecia "-168248min restantes"
+  if (restante < 0) return { progresso, tempoLabel: '' }
   if (restante < 60)   return { progresso, tempoLabel: `${restante}min restantes` }
   if (restante < 1440) return { progresso, tempoLabel: `${Math.floor(restante / 60)}h restantes` }
   const dias = Math.floor(restante / 1440)

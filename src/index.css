@@ -3,26 +3,59 @@
 @tailwind utilities;
 
 /* ── Color tokens ─────────────────────────────────────────────── */
+/* Visual "Acetinado" (dez/2026). Os dois sistemas de cor (este e o
+   styles/tokens.css) usam agora a MESMA paleta: mudou uma cor aqui, mude lá. */
 /* Light mode (default) */
 :root {
-  --surface-900: #f1f5f9;
+  --surface-900: #f1f2f5;
   --surface-800: #ffffff;
   --surface-700: #ffffff;
-  --surface-600: #f1f5f9;
-  --surface-500: #e2e8f0;
-  --ui-border:   #e2e8f0;
-  --ui-text:     #111827;
+  --surface-600: #f1f2f5;
+  --surface-500: #e3e6ec;
+  --ui-border:   #e3e6ec;
+  --ui-text:     #161a22;
+
+  /* Tons de texto (canais RGB) — ver tailwind.config.js */
+  --tom-cinza-300: 58 64 77;
+  --tom-cinza-400: 77 84 99;
+  --tom-cinza-500: 91 98 113;
+  --tom-cinza-600: 100 107 122;
+  --tom-cinza-700: 133 140 154;
+  --tom-verde:     5 120 90;
+  --tom-vermelho:  180 35 24;
+  --tom-ambar:     146 70 5;
+  --tom-laranja:   168 70 11;
+  --tom-azul:      29 78 216;
+  --tom-roxo:      106 43 217;
+
+  --card-shadow: 0 1px 2px rgba(22, 26, 34, 0.04), 0 4px 14px -6px rgba(22, 26, 34, 0.09);
+  /* Altura da barra de baixo do celular, sem a área segura */
+  --barra-altura: 66px;
 }
 
 /* Dark mode */
 html.dark {
-  --surface-900: #0c0c18;
-  --surface-800: #12121e;
-  --surface-700: #18182a;
-  --surface-600: #1d1d30;
-  --surface-500: #232338;
-  --ui-border:   #1e2140;
-  --ui-text:     #ffffff;
+  --surface-900: #101217;
+  --surface-800: #171a21;
+  --surface-700: #1c2028;
+  --surface-600: #232833;
+  --surface-500: #2c323f;
+  --ui-border:   #2a2f3a;
+  --ui-text:     #eceef3;
+
+  --tom-cinza-300: 213 217 225;
+  --tom-cinza-400: 180 186 198;
+  --tom-cinza-500: 150 157 171;
+  --tom-cinza-600: 138 145 159;
+  --tom-cinza-700: 96 103 117;
+  --tom-verde:     94 211 162;
+  --tom-vermelho:  255 138 128;
+  --tom-ambar:     244 192 106;
+  --tom-laranja:   255 176 122;
+  --tom-azul:      142 179 255;
+  --tom-roxo:      195 166 255;
+
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 /* ── Base ─────────────────────────────────────────────────────── */
@@ -30,7 +63,8 @@ html.dark {
 
 body {
   margin: 0;
-  font-family: 'DM Sans', 'Inter', system-ui, sans-serif;
+  font-family: 'Manrope', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   background-color: var(--surface-900);
   color: var(--ui-text);
   -webkit-font-smoothing: antialiased;
@@ -99,7 +133,7 @@ html.dark { --statusbar-bg: var(--wrap-surface); }
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: var(--surface-800); }
 ::-webkit-scrollbar-thumb { background: var(--ui-border); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: #E94560; }
+::-webkit-scrollbar-thumb:hover { background: var(--wrap-muted); }
 
 /* ── Form elements ────────────────────────────────────────────── */
 input[type='text'],

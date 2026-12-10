@@ -9,9 +9,13 @@ interface ThemeCtx {
 
 const ThemeContext = createContext<ThemeCtx>({} as ThemeCtx)
 
+// Chave nova (a antiga era 'wrapos_theme'): no visual novo todo mundo começa no
+// claro, inclusive quem já tinha 'dark' salvo. Quem preferir o escuro troca no botão.
+const CHAVE_TEMA = 'wrapos_tema_v2'
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
-    return (localStorage.getItem('wrapos_theme') as Theme) ?? 'dark'
+    return (localStorage.getItem(CHAVE_TEMA) as Theme) ?? 'light'
   })
 
   useEffect(() => {
@@ -21,13 +25,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } else {
       root.classList.remove('dark')
     }
-    localStorage.setItem('wrapos_theme', theme)
+    localStorage.setItem(CHAVE_TEMA, theme)
 
     // Safari no iPhone pinta a área da barra de status/endereço com o
-    // theme-color: acompanha a cor da barra do topo do tema atual.
-    const surface = getComputedStyle(root).getPropertyValue('--wrap-surface').trim()
+    // theme-color: acompanha a cor do fundo do tema atual.
+    const surface = getComputedStyle(root).getPropertyValue('--wrap-bg').trim()
     document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', surface || (theme === 'dark' ? '#13161e' : '#ffffff'))
+      ?.setAttribute('content', surface || (theme === 'dark' ? '#101217' : '#f1f2f5'))
   }, [theme])
 
   const toggleTheme = () => setTheme(t => (t === 'dark' ? 'light' : 'dark'))

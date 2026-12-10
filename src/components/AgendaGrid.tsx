@@ -40,7 +40,7 @@ export function AgendaGrid({ dias, appointmentsByDia, todayISO, onSelect }: Agen
   const visaoDia = cols === 1
 
   return (
-    <div className="bg-surface-800 border border-ui-border rounded-[10px] overflow-hidden">
+    <div className="bg-surface-800 border border-ui-border rounded-[14px] overflow-hidden">
       {/* Header */}
       <div
         className="grid border-b border-ui-border"
@@ -110,6 +110,8 @@ export function AgendaGrid({ dias, appointmentsByDia, todayISO, onSelect }: Agen
                 const cabeServico = height >= CARD_CHROME + LH_HORARIO + LH_VEICULO + LH_SERVICO
                 const mostraCliente = end - start >= 60
                 const status = STATUS_COR[vm.status]
+                // mistura com a cor do texto pra ficar legível nos dois temas
+                const corTexto = `color-mix(in srgb, ${vm.tipo.cor} 60%, var(--wrap-text))`
                 const cancelada = vm.status === 'os_cancelada'
                 const clienteLinha = [vm.cliente, vm.placa].filter(Boolean).join(' · ')
 
@@ -124,7 +126,7 @@ export function AgendaGrid({ dias, appointmentsByDia, todayISO, onSelect }: Agen
                       <div className="flex items-center justify-between gap-2">
                         <p
                           className="flex items-center gap-1 min-w-0 text-[10.5px] leading-[13px] font-medium"
-                          style={{ color: vm.tipo.cor }}
+                          style={{ color: corTexto }}
                         >
                           <Clock size={10} className="shrink-0" />
                           <span className="truncate">{vm.horarioLabel}</span>
@@ -133,7 +135,7 @@ export function AgendaGrid({ dias, appointmentsByDia, todayISO, onSelect }: Agen
                           <span
                             className={`shrink-0 rounded-full px-1.5 text-[9.5px] leading-[13px] font-semibold ${cancelada ? 'line-through' : ''}`}
                             style={{
-                              color: status.cor,
+                              color: `color-mix(in srgb, ${status.cor} 55%, var(--wrap-text))`,
                               backgroundColor: `color-mix(in srgb, ${status.cor} 18%, transparent)`,
                             }}
                           >
@@ -144,7 +146,7 @@ export function AgendaGrid({ dias, appointmentsByDia, todayISO, onSelect }: Agen
                     )}
                     <p className="text-[12px] leading-[15px] font-semibold text-ui-text truncate">{vm.modelo}</p>
                     {cabeServico && (
-                      <p className="text-[11px] leading-[14px] truncate" style={{ color: vm.tipo.cor }}>{vm.servicoNome}</p>
+                      <p className="text-[11px] leading-[14px] truncate" style={{ color: corTexto }}>{vm.servicoNome}</p>
                     )}
                     {mostraCliente && (
                       <p className="text-[10.5px] leading-[14px] text-gray-500 truncate">{clienteLinha}</p>
@@ -155,8 +157,8 @@ export function AgendaGrid({ dias, appointmentsByDia, todayISO, onSelect }: Agen
 
               {showNowLine && (
                 <div className="absolute left-0 right-0 z-10 flex items-center" style={{ top: nowTop }}>
-                  <span className="w-2 h-2 rounded-full bg-accent shadow-[0_0_6px_2px_rgba(232,48,74,0.6)] -ml-1" />
-                  <div className="flex-1 h-[2px] bg-accent shadow-[0_0_6px_rgba(232,48,74,0.6)]" />
+                  <span className="w-2 h-2 rounded-full bg-accent shadow-[0_0_6px_1px_rgb(var(--wrap-accent-rgb)/0.45)] -ml-1" />
+                  <div className="flex-1 h-[2px] bg-accent shadow-[0_0_6px_rgb(var(--wrap-accent-rgb)/0.45)]" />
                 </div>
               )}
             </div>

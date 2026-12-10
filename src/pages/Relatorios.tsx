@@ -94,11 +94,11 @@ function TabFinanceiro({
       </div>
 
       {/* KPI cards */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
         {kpisFinanceiro.map(item => (
           <div
             key={item.label}
-            className="rounded-xl p-4"
+            className="rounded-xl p-4 max-md:last:col-span-2"
             style={{ background: 'var(--wrap-surface2)', border: '1px solid var(--wrap-border)' }}
           >
             <p className="text-[11px] font-medium" style={{ color: 'var(--wrap-muted)' }}>{item.label}</p>
@@ -117,7 +117,7 @@ function TabFinanceiro({
         </p>
         <ResponsiveContainer width="100%" height={240}>
           <LineChart data={chartData} margin={{ left: 0, right: 4, top: 4, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--wrap-border)" />
             <XAxis
               dataKey="date"
               tick={{ fill: 'var(--wrap-muted)', fontSize: 10 }}
@@ -206,7 +206,7 @@ function TabTecnicos({ ranking, rankingChartData }: TabTecnicosProps) {
         </p>
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={rankingChartData} margin={{ left: 0, right: 4, top: 4, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--wrap-border)" />
             <XAxis dataKey="name" tick={{ fill: 'var(--wrap-muted)', fontSize: 10 }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fill: 'var(--wrap-muted)', fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={v => `R$${(v / 1000).toFixed(0)}k`} />
             <Tooltip content={<ChartTooltip />} />
@@ -280,7 +280,7 @@ interface TabServicosProps {
 function TabServicos({ PIE_COLORS, pieData, statsServicos }: TabServicosProps) {
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* Pie chart */}
         <div
           className="rounded-xl p-5"
@@ -359,6 +359,7 @@ function TabServicos({ PIE_COLORS, pieData, statsServicos }: TabServicosProps) {
         <div className="px-5 py-3" style={{ borderBottom: '1px solid var(--wrap-border)' }}>
           <p className="text-[12px] font-semibold" style={{ color: 'var(--wrap-text)' }}>Todos os Serviços</p>
         </div>
+        <div className="overflow-x-auto">
         <table className="w-full">
           <thead>
             <tr style={{ borderBottom: '1px solid var(--wrap-border)' }}>
@@ -377,12 +378,13 @@ function TabServicos({ PIE_COLORS, pieData, statsServicos }: TabServicosProps) {
               >
                 <td className="px-5 py-3 text-[13px] font-medium" style={{ color: 'var(--wrap-text)' }}>{s.nome}</td>
                 <td className="px-5 py-3 text-[13px]" style={{ color: 'var(--wrap-muted)' }}>{s.count}</td>
-                <td className="px-5 py-3 text-[13px] font-semibold" style={{ color: '#34d399' }}>{s.receitaFmt}</td>
+                <td className="px-5 py-3 text-[13px] font-semibold" style={{ color: 'var(--wrap-ok)' }}>{s.receitaFmt}</td>
                 <td className="px-5 py-3 text-[13px]" style={{ color: 'var(--wrap-muted)' }}>{s.precoUnitarioFmt}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   )
@@ -403,7 +405,7 @@ function TabClientes({ kpisClientes, topClientes, semRetorno, sem30, sem60, sem9
   return (
     <div className="space-y-5">
       {/* KPIs */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         {kpisClientes.map(item => (
           <div
             key={item.label}
@@ -474,9 +476,9 @@ function TabClientes({ kpisClientes, topClientes, semRetorno, sem30, sem60, sem9
           </div>
           <div className="flex gap-4 px-5 py-3" style={{ borderTop: '1px solid var(--wrap-border)' }}>
             {[
-              { label: '30–59 dias', count: sem30, color: '#f59e0b' },
-              { label: '60–89 dias', count: sem60, color: '#ff6b35' },
-              { label: '90+ dias',   count: sem90, color: '#e8304a' },
+              { label: '30–59 dias', count: sem30, color: 'var(--wrap-ambar)' },
+              { label: '60–89 dias', count: sem60, color: 'var(--wrap-warn)' },
+              { label: '90+ dias',   count: sem90, color: 'var(--wrap-danger)' },
             ].map(b => (
               <div key={b.label} className="flex items-center gap-1.5 text-[11px]">
                 <span className="w-2 h-2 rounded-full" style={{ background: b.color }} />
@@ -525,7 +527,7 @@ export function Relatorios() {
         }
       `}</style>
 
-      <div className="p-6 space-y-5" style={{ background: 'var(--wrap-bg)', minHeight: '100%' }}>
+      <div className="p-4 md:p-6 space-y-5" style={{ background: 'var(--wrap-bg)', minHeight: '100%' }}>
         {/* Header */}
         <div className="flex items-center justify-between no-print">
           <div>
@@ -547,7 +549,7 @@ export function Relatorios() {
         </div>
 
         {/* Tab switcher */}
-        <div className="flex gap-1 no-print" style={{ borderBottom: '1px solid var(--wrap-border)', paddingBottom: 0 }}>
+        <div className="flex gap-1 no-print max-md:overflow-x-auto max-md:overflow-y-hidden [&::-webkit-scrollbar]:hidden" style={{ borderBottom: '1px solid var(--wrap-border)', paddingBottom: 0 }}>
           {ABAS.map(tab => {
             const Icon   = tab.icon
             const active = aba === tab.key
@@ -555,7 +557,7 @@ export function Relatorios() {
               <button
                 key={tab.key}
                 onClick={() => setAba(tab.key)}
-                className="flex items-center gap-1.5 px-4 py-2.5 text-[12px] font-medium border-b-2 transition-all -mb-px"
+                className="flex items-center gap-1.5 px-4 py-2.5 text-[12px] font-medium border-b-2 transition-all -mb-px shrink-0"
                 style={{
                   borderBottomColor: active ? 'var(--wrap-accent)' : 'transparent',
                   color:      active ? 'var(--wrap-accent)' : 'var(--wrap-muted)',

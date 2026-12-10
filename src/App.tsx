@@ -8,6 +8,7 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { RedefinirSenha } from './components/RedefinirSenha'
 import { Cadastro } from './components/Cadastro'
 import type { Usuario } from './hooks/useAuth'
+import { useIsMobile } from './hooks/useBreakpoint'
 
 // Lazy Loading das páginas pesadas (Code Splitting)
 const OrdemServico  = lazy(() => import('./pages/OrdemServico').then(m => ({ default: m.OrdemServico })))
@@ -74,11 +75,14 @@ function AppAutenticado({ usuario }: { usuario: Usuario }) {
  * Cadastro.tsx) — quem abre essa rota ainda não tem sessão nenhuma.
  */
 export default function App() {
+  const isMobile = useIsMobile()
+
   return (
     <ThemeProvider>
+      {/* Celular: avisos no topo — embaixo eles tampavam a barra e os botões das janelas */}
       <Toaster
-        position="bottom-right"
-        mobileOffset={{ bottom: 'calc(16px + var(--safe-bottom))' }}
+        position={isMobile ? 'top-center' : 'bottom-right'}
+        mobileOffset={{ top: 'calc(10px + var(--safe-top))' }}
         toastOptions={{
           style: {
             background: 'var(--surface-700)',

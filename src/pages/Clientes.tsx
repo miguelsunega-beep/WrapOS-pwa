@@ -2,7 +2,7 @@ import { useState, useRef } from 'react'
 import {
   Plus, Search, Star, Pencil, Trash2, Car, ClipboardList,
   User, Phone, Mail, CheckCircle, RotateCcw,
-  LayoutDashboard, X, Loader2, Check, Shield, Zap, Download,
+  LayoutDashboard, X, Loader2, Check, Shield, Zap, Download, ChevronRight,
 } from 'lucide-react'
 import { Card } from '../components/Card'
 import { Badge } from '../components/Badge'
@@ -10,6 +10,7 @@ import { Button } from '../components/Button'
 import { ActionButton } from '../components/ActionButton'
 import { Modal } from '../components/Modal'
 import { VeiculoInlineForm } from '../components/VeiculoInlineForm'
+import { useIsMobile } from '../hooks/useBreakpoint'
 import {
   useClientes,
   fmt, fmtDate, initials, isVip,
@@ -54,6 +55,7 @@ export function Clientes() {
     prepararEditarGar, handleSalvarGar,
     handleDeletarGar, handleAcionarGar,
   } = useClientes()
+  const isMobile = useIsMobile()
 
   // ── Pure UI state ─────────────────────────────────────────────
   const [novoOpen,      setNovoOpen]      = useState(false)
@@ -75,17 +77,17 @@ export function Clientes() {
 
   // ── Render ────────────────────────────────────────────────────
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-4 md:p-6 space-y-5">
 
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-ui-text">Clientes</h1>
-          <p className="text-gray-500 text-xs mt-0.5">Base de clientes da loja</p>
+          <p className="text-gray-500 text-xs mt-0.5 max-md:hidden">Base de clientes da loja</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="secondary" onClick={exportarCsv}>
-            <Download size={15} /> Exportar CSV
+        <div className="flex items-center gap-2 shrink-0">
+          <Button variant="secondary" onClick={exportarCsv} aria-label="Exportar CSV">
+            <Download size={15} /> <span className="max-md:hidden">Exportar CSV</span>
           </Button>
           <Button onClick={onAbrirNovo}>
             <Plus size={15} /> Novo Cliente
@@ -94,7 +96,7 @@ export function Clientes() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card>
           <p className="text-[11px] text-gray-500 font-medium">Total de Clientes</p>
           <p className="text-2xl font-bold mt-1.5 text-ui-text">{totalClientes}</p>
@@ -116,8 +118,8 @@ export function Clientes() {
       </div>
 
       {/* Busca + filtro de status */}
-      <div className="flex items-center gap-3">
-        <div className="relative max-w-sm flex-1">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative max-md:basis-full md:max-w-sm flex-1">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600" />
           <input
             placeholder="Buscar por nome, e-mail, CPF ou telefone..."
@@ -149,6 +151,37 @@ export function Clientes() {
           <h2 className="text-sm font-semibold text-ui-text">Todos os Clientes</h2>
           <p className="text-gray-600 text-xs mt-0.5">{filtered.length} clientes</p>
         </div>
+        {isMobile ? (
+          /* Celular: lista (a tabela de 7 colunas não cabe) */
+          <div className="divide-y divide-ui-border">
+            {filtered.length === 0 ? (
+              <p className="py-12 px-4 text-center text-gray-500 text-sm">Nenhum cliente encontrado.</p>
+            ) : filtered.map(c => (
+              <button
+                key={c.id}
+                onClick={() => { setDetalhes(c); setAbaDetalhes('geral') }}
+                className="w-full flex items-center gap-3 px-3.5 py-3 text-left active:bg-surface-600"
+              >
+                <span className={`w-10 h-10 rounded-full flex items-center justify-center text-[13px] font-bold shrink-0 ${
+                  isVip(c) ? 'bg-amber-500/20 text-amber-400' : 'bg-surface-600 text-gray-400'
+                }`}>
+                  {initials(c.nome)}
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-[15px] font-bold leading-snug text-ui-text truncate">{c.nome}</span>
+                    {isVip(c) && <Star size={13} className="fill-amber-400 text-amber-400 shrink-0" />}
+                  </span>
+                  <span className="block text-[13px] text-gray-500 truncate">
+                    {veiculoLabel(c.id) || c.telefone || 'Sem veículo cadastrado'}
+                  </span>
+                </span>
+                <span className="text-[14px] font-extrabold text-ui-text whitespace-nowrap">{fmt(c.totalGasto)}</span>
+                <ChevronRight size={18} className="text-gray-600 shrink-0" />
+              </button>
+            ))}
+          </div>
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
@@ -239,6 +272,7 @@ export function Clientes() {
             </tbody>
           </table>
         </div>
+        )}
       </Card>
 
       {/* ════════════════════════════════════════════════════
@@ -264,25 +298,29 @@ export function Clientes() {
               </Field>
             </div>
 
-            <Field label="Telefone">
-              <input
-                type="text"
-                placeholder="(11) 99999-9999"
-                value={form.telefone}
-                onChange={e => setForm(f => ({ ...f, telefone: e.target.value }))}
-                className={inputCls}
-              />
-            </Field>
+            <div className="max-md:col-span-2">
+              <Field label="Telefone">
+                <input
+                  type="text"
+                  placeholder="(11) 99999-9999"
+                  value={form.telefone}
+                  onChange={e => setForm(f => ({ ...f, telefone: e.target.value }))}
+                  className={inputCls}
+                />
+              </Field>
+            </div>
 
-            <Field label="E-mail">
-              <input
-                type="email"
-                placeholder="email@exemplo.com"
-                value={form.email}
-                onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                className={inputCls}
-              />
-            </Field>
+            <div className="max-md:col-span-2">
+              <Field label="E-mail">
+                <input
+                  type="email"
+                  placeholder="email@exemplo.com"
+                  value={form.email}
+                  onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                  className={inputCls}
+                />
+              </Field>
+            </div>
 
             <Field label="CPF">
               <input
@@ -350,8 +388,8 @@ export function Clientes() {
                 className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium transition-colors hover:bg-surface-600/30"
                 style={{ color: cadastrarVeiculoNovo ? 'var(--wrap-accent)' : '#6b7280' }}
               >
-                <span className="flex items-center gap-2">
-                  <Car size={14} />
+                <span className="flex items-center gap-2 text-left">
+                  <Car size={14} className="shrink-0" />
                   Cadastrar veículo agora (opcional)
                 </span>
                 <span
@@ -394,7 +432,7 @@ export function Clientes() {
         <Modal
           isOpen
           onClose={() => { setDetalhes(null); setAddVeiculoOpen(false) }}
-          title=""
+          title={isMobile ? 'Cliente' : ''}
           size="xl"
         >
           <div className="space-y-5 -mt-2">
@@ -429,7 +467,7 @@ export function Clientes() {
             </div>
 
             {/* Abas */}
-            <div className="flex gap-1 border-b border-ui-border pb-0">
+            <div className="flex gap-1 border-b border-ui-border pb-0 max-md:overflow-x-auto max-md:overflow-y-hidden [&::-webkit-scrollbar]:hidden">
               {([
                 { key: 'geral',     label: 'Visão Geral',                              icon: LayoutDashboard },
                 { key: 'veiculos',  label: `Veículos (${detVeics.length})`,            icon: Car             },
@@ -439,7 +477,7 @@ export function Clientes() {
                 <button
                   key={tab.key}
                   onClick={() => setAbaDetalhes(tab.key)}
-                  className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 transition-all -mb-px ${
+                  className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 transition-all -mb-px whitespace-nowrap shrink-0 ${
                     abaDetalhes === tab.key
                       ? 'border-accent text-accent bg-accent/5'
                       : 'border-transparent text-gray-500 hover:text-ui-text hover:border-gray-400'
@@ -528,7 +566,7 @@ export function Clientes() {
                               <p className="text-sm font-semibold text-ui-text">{v.marca} {v.modelo} {v.ano}</p>
                               <p className="text-[11px] text-gray-500 mt-0.5">{v.cor} · <span className="font-mono">{v.placa}</span></p>
                             </div>
-                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="flex items-center gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                               <button onClick={() => { prepararEditarVeiculo(v); setAddVeiculoOpen(false) }} className="p-1.5 rounded-lg hover:bg-surface-600 text-gray-500 hover:text-ui-text transition-colors"><Pencil size={12} /></button>
                               <button onClick={() => setDeletarVeiculoId(v.id)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition-colors"><Trash2 size={12} /></button>
                             </div>
@@ -644,7 +682,7 @@ export function Clientes() {
                         {g.diasRestantes >= 0 ? ` (${g.diasRestantes}d)` : ` (${Math.abs(g.diasRestantes)}d atrás)`}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                    <div className="flex items-center gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0">
                       {g.status === 'ativa' && (
                         <button
                           onClick={() => setGarAcionarId(g.id)}
@@ -666,23 +704,40 @@ export function Clientes() {
             )}
 
             {/* Footer do modal detalhes */}
-            <div className="flex items-center justify-between pt-4 border-t border-ui-border">
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() => { setConfirmarDelete(detalhes.id); setDetalhes(null) }}
-              >
-                <Trash2 size={13} /> Excluir Cliente
-              </Button>
-              <div className="flex gap-2">
-                <Button variant="secondary" onClick={() => { setDetalhes(null); setAddVeiculoOpen(false) }}>
-                  Fechar
-                </Button>
+            {isMobile ? (
+              <div className="grid grid-cols-2 gap-2 pt-4 border-t border-ui-border">
+                {detalhes.status === 'inativo' ? (
+                  <Button variant="secondary" onClick={() => { const { id } = detalhes; setDetalhes(null); handleReativar(id) }}>
+                    <RotateCcw size={15} /> Reativar
+                  </Button>
+                ) : (
+                  <Button variant="danger" onClick={() => { setConfirmarDelete(detalhes.id); setDetalhes(null) }}>
+                    <Trash2 size={15} /> Excluir
+                  </Button>
+                )}
                 <Button onClick={() => { prepararEditar(detalhes); setDetalhes(null); setNovoOpen(true) }}>
-                  <Pencil size={13} /> Editar Cliente
+                  <Pencil size={15} /> Editar
                 </Button>
               </div>
-            </div>
+            ) : (
+              <div className="flex items-center justify-between pt-4 border-t border-ui-border">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => { setConfirmarDelete(detalhes.id); setDetalhes(null) }}
+                >
+                  <Trash2 size={13} /> Excluir Cliente
+                </Button>
+                <div className="flex gap-2">
+                  <Button variant="secondary" onClick={() => { setDetalhes(null); setAddVeiculoOpen(false) }}>
+                    Fechar
+                  </Button>
+                  <Button onClick={() => { prepararEditar(detalhes); setDetalhes(null); setNovoOpen(true) }}>
+                    <Pencil size={13} /> Editar Cliente
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </Modal>
       )}

@@ -1,0 +1,184 @@
+import { useEffect, useState, ElementType } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import {
+  Banknote, Calendar, CalendarPlus, Car, ChevronRight, ClipboardList, DollarSign, FilePlus2,
+  Home, LayoutGrid, LogOut, Moon, Package, Plus, Settings, Sun, UserCheck, Users,
+} from 'lucide-react'
+import { BottomSheet } from './BottomSheet'
+import { useTheme } from '../context/ThemeContext'
+
+type Folha = 'atalhos' | 'mais' | null
+
+interface BarraMobileProps {
+  onDarEntrada:   () => void
+  temAlerta:      boolean
+  estoqueCritico: number
+  nomeLoja:       string
+  avatar:         string
+  email?:         string
+  onSair:         () => void
+}
+
+const ITENS_MAIS: { to: string; label: string; icon: ElementType }[] = [
+  { to: '/patio',         label: 'Pátio',         icon: Car        },
+  { to: '/clientes',      label: 'Clientes',      icon: Users      },
+  { to: '/financeiro',    label: 'Financeiro',    icon: DollarSign },
+  { to: '/estoque',       label: 'Estoque',       icon: Package    },
+  { to: '/equipe',        label: 'Equipe',        icon: UserCheck  },
+  { to: '/configuracoes', label: 'Configurações', icon: Settings   },
+]
+// O Pátio aparece na lista do "Mais", mas quem acende na barra é a aba OS.
+const ROTAS_MAIS = ['/clientes', '/financeiro', '/estoque', '/equipe', '/configuracoes']
+const ROTAS_OS   = ['/ordens', '/patio']
+
+/** Navegação do celular: barra de baixo, atalhos do botão "+" e menu "Mais". */
+export function BarraMobile({
+  onDarEntrada, temAlerta, estoqueCritico, nomeLoja, avatar, email, onSair,
+}: BarraMobileProps) {
+  const [folha, setFolha] = useState<Folha>(null)
+  const { theme, toggleTheme } = useTheme()
+  const { key, pathname } = useLocation()
+  const navigate = useNavigate()
+
+  // `key` muda em toda navegação, inclusive pra mesma rota
+  useEffect(() => { setFolha(null) }, [key])
+
+  const fechar = () => setFolha(null)
+  const alternar = (f: Exclude<Folha, null>) => setFolha(atual => (atual === f ? null : f))
+
+  const atalhos: { label: string; sub: string; icon: ElementType; acao: () => void; destaque?: boolean }[] = [
+    { label: 'Dar entrada',     sub: 'o carro chegou',  icon: Car,          acao: () => { fechar(); onDarEntrada() }, destaque: true },
+    { label: 'Nova OS',         sub: 'serviço e valor', icon: FilePlus2,    acao: () => navigate('/ordens',      { state: { novaOS: true } }) },
+    { label: 'Agendar',         sub: 'dia e horário',   icon: CalendarPlus, acao: () => navigate('/agendamento', { state: { novoAgendamento: true } }) },
+    { label: 'Lançar no caixa', sub: 'entrou ou saiu',  icon: Banknote,     acao: () => navigate('/financeiro',  { state: { novoLancamento: true } }) },
+  ]
+
+  const aba = (ativa: boolean) => ({
+    className: `relative flex flex-col items-center justify-center gap-[3px] h-[52px] text-[12px] ${ativa ? 'font-extrabold' : 'font-bold'}`,
+    style:     { color: ativa ? 'var(--wrap-accent)' : 'var(--wrap-muted)' },
+  })
+  const ponto = <span className="absolute top-1 right-1/2 translate-x-[16px] w-2 h-2 rounded-full bg-red-500" />
+
+  return (
+    <>
+      <BottomSheet aberto={folha === 'atalhos'} onFechar={fechar} titulo="O que você quer fazer?">
+        <div className="grid grid-cols-2 gap-2.5">
+          {atalhos.map(a => (
+            <button
+              key={a.label}
+              onClick={a.acao}
+              className={`flex flex-col items-start gap-3 p-3.5 rounded-2xl text-left transition-transform active:scale-[0.98] ${
+                a.destaque ? 'text-white' : 'bg-surface-600 text-ui-text'
+              }`}
+              style={a.destaque ? { background: 'var(--wrap-accent)' } : undefined}
+            >
+              <a.icon size={26} strokeWidth={1.9} style={a.destaque ? undefined : { color: 'var(--wrap-accent)' }} />
+              <span className="flex flex-col">
+                <span className="text-[16px] font-extrabold leading-snug">{a.label}</span>
+                <span className={`text-[13px] font-medium ${a.destaque ? 'text-white/90' : 'text-gray-400'}`}>{a.sub}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </BottomSheet>
+
+      <BottomSheet aberto={folha === 'mais'} onFechar={fechar} titulo="Mais">
+        <div className="divide-y divide-ui-border -mx-1">
+          {ITENS_MAIS.map(item => {
+            const ativa = pathname === item.to
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={fechar}
+                className="flex items-center gap-3 h-[52px] px-1 text-[15px] font-bold"
+                style={{ color: ativa ? 'var(--wrap-accent)' : 'var(--wrap-text)' }}
+              >
+                <span className="w-9 h-9 rounded-[10px] bg-surface-600 flex items-center justify-center shrink-0">
+                  <item.icon size={19} strokeWidth={1.9} />
+                </span>
+                <span className="flex-1">{item.label}</span>
+                {item.to === '/estoque' && estoqueCritico > 0 && (
+                  <span className="min-w-[20px] h-5 rounded-full bg-red-500 text-white text-[11px] font-bold flex items-center justify-center px-1.5">
+                    {estoqueCritico}
+                  </span>
+                )}
+                <ChevronRight size={18} style={{ color: 'var(--wrap-muted)' }} />
+              </NavLink>
+            )
+          })}
+        </div>
+
+        <div className="mt-3 pt-3 border-t border-ui-border flex items-center gap-2">
+          <div
+            className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 text-[12px] font-bold"
+            style={{ background: 'rgb(var(--wrap-accent-rgb) / 0.15)', color: 'var(--wrap-accent)' }}
+          >
+            {avatar}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] font-bold truncate text-ui-text">{nomeLoja}</p>
+            <p className="text-[12px] truncate" style={{ color: 'var(--wrap-muted)' }}>{email}</p>
+          </div>
+          <button
+            onClick={toggleTheme}
+            className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+            style={{ color: 'var(--wrap-muted)' }}
+            aria-label={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
+          >
+            {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+          </button>
+          <button
+            onClick={onSair}
+            className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+            style={{ color: 'var(--wrap-muted)' }}
+            aria-label="Sair da conta"
+          >
+            <LogOut size={20} />
+          </button>
+        </div>
+      </BottomSheet>
+
+      <nav
+        aria-label="Navegação principal"
+        // Com uma folha aberta, a barra sobe por cima do fundo escuro (z-40) pra continuar clicável.
+        className={`relative grid grid-cols-5 items-start shrink-0 px-2 pt-1.5 ${folha ? 'z-[45]' : ''}`}
+        style={{
+          height:        'calc(var(--barra-altura) + var(--safe-bottom))',
+          paddingBottom: 'var(--safe-bottom)',
+          background:    'var(--wrap-surface)',
+          borderTop:     '1px solid var(--wrap-border)',
+        }}
+      >
+        <NavLink to="/" end {...aba(pathname === '/' && folha !== 'mais')}>
+          <Home size={23} strokeWidth={1.9} />
+          Início
+          {temAlerta && ponto}
+        </NavLink>
+        <NavLink to="/ordens" {...aba(ROTAS_OS.includes(pathname) && folha !== 'mais')}>
+          <ClipboardList size={23} strokeWidth={1.9} />
+          OS
+        </NavLink>
+
+        <button
+          onClick={() => alternar('atalhos')}
+          aria-label={folha === 'atalhos' ? 'Fechar' : 'Novo'}
+          aria-expanded={folha === 'atalhos'}
+          className="w-[58px] h-[58px] -mt-[18px] mx-auto rounded-[20px] flex items-center justify-center text-white transition-transform active:scale-95"
+          style={{ background: 'var(--wrap-accent)', boxShadow: '0 6px 14px -4px rgb(var(--wrap-accent-rgb) / 0.5)' }}
+        >
+          <Plus size={28} strokeWidth={2.4} className={`transition-transform duration-200 ${folha === 'atalhos' ? 'rotate-45' : ''}`} />
+        </button>
+
+        <NavLink to="/agendamento" {...aba(pathname === '/agendamento' && folha !== 'mais')}>
+          <Calendar size={23} strokeWidth={1.9} />
+          Agenda
+        </NavLink>
+        <button onClick={() => alternar('mais')} aria-expanded={folha === 'mais'} {...aba(folha === 'mais' || ROTAS_MAIS.includes(pathname))}>
+          <LayoutGrid size={23} strokeWidth={1.9} />
+          Mais
+        </button>
+      </nav>
+    </>
+  )
+}

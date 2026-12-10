@@ -45,7 +45,7 @@ export function AcaoCard({ badge, tema, titulo, descricao, cta, onClick, seconda
           <button
             onClick={e => { e.stopPropagation(); onSecondary() }}
             className="text-xs font-semibold px-2 py-1 rounded-lg transition-colors hover:bg-white/10"
-            style={{ color: 'var(--wrap-text)', border: '1px solid rgba(255,255,255,0.15)' }}
+            style={{ color: 'var(--wrap-text)', border: '1px solid var(--wrap-border2)' }}
           >
             {secondaryLabel}
           </button>

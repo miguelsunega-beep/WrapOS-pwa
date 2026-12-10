@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import {
   DndContext, DragOverlay,
-  PointerSensor, TouchSensor,
+  MouseSensor, TouchSensor,
   useSensor, useSensors,
   useDroppable, useDraggable,
 } from '@dnd-kit/core'
@@ -10,6 +10,7 @@ import { Calendar, TrendingUp, LayoutGrid, AlertTriangle, CheckCircle2, Car, Zap
 import { OSModal } from '../components/OSModal'
 import { ConcluirOSModal } from '../components/ConcluirOSModal'
 import { CheckinRapido } from '../components/CheckinRapido'
+import { AbasOS } from '../components/AbasOS'
 import { usePatio } from '../hooks/usePatio'
 import { getEtapaPatio } from '../lib/patioEtapa'
 import type { KanbanCard } from '../hooks/usePatio'
@@ -64,14 +65,14 @@ function KanbanCardItem({ card, etapa, onOpenDrawer, onEntregar, isOverlay, drag
   const isConcluido = etapa === 'concluido'
   const [confirmEntregaOpen, setConfirmEntregaOpen] = useState(false)
 
-  const barColor  = card.atrasada ? '#e8304a' : 'var(--wrap-accent)'
-  const timeColor = card.atrasada ? '#e8304a' : card.progresso >= 80 ? '#f59e0b' : '#34d399'
+  const barColor  = card.atrasada ? 'var(--wrap-danger)' : 'var(--wrap-accent)'
+  const timeColor = card.atrasada ? 'var(--wrap-danger)' : card.progresso >= 80 ? 'var(--wrap-ambar)' : 'var(--wrap-ok)'
 
   const inner = (
     <div
       className="rounded-xl p-3.5 space-y-2 select-none"
       style={{
-        background: 'var(--wrap-bg)',
+        background: 'var(--wrap-surface)',
         border: `1px solid ${card.atrasada ? 'rgba(232,48,74,0.35)' : 'var(--wrap-border)'}`,
         boxShadow: isOverlay ? '0 8px 24px rgba(0,0,0,0.35)' : undefined,
         opacity:   isOverlay ? 0.95 : 1,
@@ -82,7 +83,7 @@ function KanbanCardItem({ card, etapa, onOpenDrawer, onEntregar, isOverlay, drag
         <span className="text-[10px] font-bold text-gray-500 shrink-0">OS #{card.numero}</span>
         {card.tempoLabel && (
           <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full truncate"
-            style={{ background: `${timeColor}20`, color: timeColor }}>
+            style={{ background: `color-mix(in srgb, ${timeColor} 14%, transparent)`, color: timeColor }}>
             {card.tempoLabel}
           </span>
         )}
@@ -131,7 +132,7 @@ function KanbanCardItem({ card, etapa, onOpenDrawer, onEntregar, isOverlay, drag
           <button
             onClick={e => { e.stopPropagation(); setConfirmEntregaOpen(true) }}
             className="shrink-0 text-[9px] font-semibold px-2 py-1 rounded-lg transition-opacity hover:opacity-70"
-            style={{ background: 'rgba(52,211,153,0.15)', color: '#34d399', border: '1px solid rgba(52,211,153,0.25)' }}
+            style={{ background: 'rgba(52,211,153,0.15)', color: 'var(--wrap-ok)', border: '1px solid rgba(52,211,153,0.25)' }}
           >
             Entregar veículo
           </button>
@@ -167,7 +168,7 @@ function KanbanCardItem({ card, etapa, onOpenDrawer, onEntregar, isOverlay, drag
                 <button
                   onClick={() => { setConfirmEntregaOpen(false); onEntregar(card.id) }}
                   className="flex-1 py-2.5 rounded-lg text-[12px] font-bold"
-                  style={{ background: 'rgba(52,211,153,0.15)', color: '#34d399', border: '1px solid rgba(52,211,153,0.35)' }}
+                  style={{ background: 'rgba(52,211,153,0.15)', color: 'var(--wrap-ok)', border: '1px solid rgba(52,211,153,0.35)' }}
                 >
                   Confirmar entrega
                 </button>
@@ -179,7 +180,7 @@ function KanbanCardItem({ card, etapa, onOpenDrawer, onEntregar, isOverlay, drag
           className="cursor-pointer"
           onClick={() => onOpenDrawer(card)}
           {...(dragListeners as React.HTMLAttributes<HTMLDivElement>)}
-          style={{ touchAction: 'none' }}
+          style={{ touchAction: 'manipulation' }}
         >
           {inner}
         </div>
@@ -193,7 +194,7 @@ function KanbanCardItem({ card, etapa, onOpenDrawer, onEntregar, isOverlay, drag
       className="cursor-pointer"
       onClick={() => onOpenDrawer(card)}
       {...(dragListeners as React.HTMLAttributes<HTMLDivElement>)}
-      style={{ touchAction: 'none' }}
+      style={{ touchAction: 'manipulation' }}
     >
       {inner}
     </div>
@@ -258,7 +259,7 @@ function KanbanColuna({ etapa, cards, onOpenDrawer, onEntregar }: KanbanColunaPr
       data-etapa={etapa}
       className="min-w-[268px] flex-1 flex flex-col rounded-xl snap-start shrink-0"
       style={{
-        background: isOver ? corBg : 'var(--wrap-surface)',
+        background: isOver ? corBg : 'var(--wrap-coluna)',
         border: `1px solid ${isOver ? cor : 'var(--wrap-border)'}`,
         transition: 'border-color 0.12s, background 0.12s',
         minHeight: 200,
@@ -273,7 +274,7 @@ function KanbanColuna({ etapa, cards, onOpenDrawer, onEntregar }: KanbanColunaPr
         </div>
         <span
           className="text-[11px] font-bold px-1.5 py-0.5 rounded-full"
-          style={{ background: `${cor}22`, color: cor }}
+          style={{ background: `${cor}22`, color: 'var(--wrap-text)' }}
         >
           {cards.length}
         </span>
@@ -379,7 +380,9 @@ export function Patio() {
   const [pendingMove, setPendingMove] = useState<{ osId: string; novaEtapa: EtapaPatio } | null>(null)
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    // MouseSensor (e não PointerSensor): no celular o PointerSensor começava a arrastar
+    // no primeiro toque e não deixava rolar a tela. Com o dedo, segurar 0,25s arrasta.
+    useSensor(MouseSensor,   { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor,   { activationConstraint: { delay: 250, tolerance: 5 } }),
   )
 
@@ -434,12 +437,12 @@ export function Patio() {
     carrosPorEtapa.concluido.length  === 0
 
   return (
-    <div className="p-4 md:p-6 space-y-6 min-h-full" style={{ backgroundColor: 'var(--wrap-bg)' }}>
+    <div className="p-4 md:p-6 space-y-5 md:space-y-6 min-h-full" style={{ backgroundColor: 'var(--wrap-bg)' }}>
 
       {/* ── Header ── */}
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-ui-text font-display leading-tight">Pátio</h1>
+          <h1 className="text-xl font-bold text-ui-text font-display md:leading-tight">Pátio</h1>
           <div className="flex items-center gap-1.5 mt-0.5">
             <span className="relative flex h-2 w-2">
               <span
@@ -448,9 +451,9 @@ export function Patio() {
               />
               <span className="relative inline-flex h-2 w-2 rounded-full" style={{ backgroundColor: '#34d399' }} />
             </span>
-            <span className="text-[12px] sm:text-[13px] text-gray-500">Atualizado em tempo real</span>
+            <span className="text-xs sm:text-[13px] text-gray-500">Atualizado em tempo real</span>
           </div>
-          <p className="text-[13px] mt-1.5 capitalize" style={{ color: 'var(--wrap-muted)' }}>
+          <p className="max-md:hidden text-[13px] mt-1.5 first-letter:uppercase" style={{ color: 'var(--wrap-muted)' }}>
             {new Date().toLocaleDateString('pt-BR', {
               weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
             })}
@@ -458,27 +461,29 @@ export function Patio() {
         </div>
         <button
           onClick={() => setCheckinOpen(true)}
-          className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all bg-accent text-white shadow-sm shadow-accent/20 hover:opacity-90 md:bg-transparent md:text-gray-400 md:shadow-none md:border md:border-ui-border md:hover:text-accent md:hover:border-accent/40 md:hover:bg-accent/5"
+          className="shrink-0 hidden md:flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all bg-accent text-white shadow-sm shadow-accent/20 hover:opacity-90 md:bg-transparent md:text-gray-400 md:shadow-none md:border md:border-ui-border md:hover:text-accent md:hover:border-accent/40 md:hover:bg-accent/5"
         >
           <Zap size={14} /> Dar entrada
         </button>
       </div>
 
+      <AbasOS />
+
       {/* ── Status bar ── */}
       <div className="hidden md:flex overflow-x-auto pb-2 -mx-4 px-4 sm:-mx-6 sm:px-6 gap-3 snap-x snap-mandatory scroll-smooth [&::-webkit-scrollbar]:hidden">
         <div className="min-w-[140px] shrink-0 snap-start">
-          <StatChip label="No Pátio" value={noPatioCount} color="#f0f0f4" icon={LayoutGrid} />
+          <StatChip label="No Pátio" value={noPatioCount} color="var(--wrap-text)" icon={LayoutGrid} />
         </div>
         <div className="min-w-[140px] shrink-0 snap-start">
-          <StatChip label="Atrasados" value={atrasadosCount} color={atrasadosCount > 0 ? '#e8304a' : '#5a6070'} icon={AlertTriangle} />
+          <StatChip label="Atrasados" value={atrasadosCount} color={atrasadosCount > 0 ? 'var(--wrap-danger)' : 'var(--wrap-muted)'} icon={AlertTriangle} />
         </div>
         <div className="min-w-[150px] shrink-0 snap-start">
-          <StatChip label="Faturado" value={faturamentoHojeStr} color="#34d399" icon={TrendingUp} onClick={irParaFinanceiro} />
+          <StatChip label="Faturado" value={faturamentoHojeStr} color="var(--wrap-ok)" icon={TrendingUp} onClick={irParaFinanceiro} />
         </div>
         <div className="min-w-[150px] shrink-0 snap-start">
           <StatChip
             label="Agenda" value={`${todayAgendamentos.length} hoje`}
-            color={todayAgendamentos.length > 0 ? 'var(--wrap-accent)' : '#5a6070'}
+            color={todayAgendamentos.length > 0 ? 'var(--wrap-accent)' : 'var(--wrap-muted)'}
             icon={Calendar} onClick={irParaAgendamento}
           />
         </div>
@@ -504,7 +509,7 @@ export function Patio() {
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveId(null)}
         >
-          <div className="flex gap-4 overflow-x-auto pb-2 -mx-4 px-4 md:-mx-6 md:px-6 snap-x snap-mandatory [&::-webkit-scrollbar]:hidden">
+          <div className="flex gap-4 overflow-x-auto pb-2 -mx-4 px-4 scroll-px-4 md:-mx-6 md:px-6 md:scroll-px-6 snap-x snap-mandatory [&::-webkit-scrollbar]:hidden">
             {(['aguardando', 'execucao', 'concluido'] as EtapaPatio[]).map(etapa => (
               <KanbanColuna
                 key={etapa}
@@ -534,11 +539,11 @@ export function Patio() {
       {concluidasHoje.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-[12px] font-semibold tracking-widest uppercase flex items-center gap-2 text-gray-500">
-            <CheckCircle2 size={12} style={{ color: '#34d399' }} />
+            <CheckCircle2 size={12} style={{ color: 'var(--wrap-ok)' }} />
             Concluídas Hoje
             <span
               className="px-1.5 py-0.5 rounded text-[11px] font-bold"
-              style={{ backgroundColor: 'rgba(52,211,153,0.12)', color: '#34d399' }}
+              style={{ backgroundColor: 'rgba(52,211,153,0.12)', color: 'var(--wrap-ok)' }}
             >
               {concluidasHoje.length}
             </span>
@@ -566,7 +571,7 @@ export function Patio() {
                       {cliente?.nome ?? '—'} · {veiculo?.modelo ?? '—'}
                     </div>
                   </div>
-                  <div className="ml-3 shrink-0 text-[12px] sm:text-[11px] font-semibold" style={{ color: '#34d399' }}>
+                  <div className="ml-3 shrink-0 text-[12px] sm:text-[11px] font-semibold" style={{ color: 'var(--wrap-ok)' }}>
                     {os.valorTotalStr}
                   </div>
                 </button>

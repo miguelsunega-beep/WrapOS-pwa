@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Plus, ChevronLeft, ChevronRight,
   Check, Trash2, Pencil, FilePlus2, CheckCircle2, Repeat,
@@ -53,7 +54,7 @@ function MonthOverview({ monthDate, diaSelecionado, todayISO, getAppointmentsFor
   const dias   = eachDayOfInterval({ start: inicio, end: fim })
 
   return (
-    <div className="bg-surface-800 border border-ui-border rounded-[10px] overflow-hidden">
+    <div className="bg-surface-800 border border-ui-border rounded-[14px] overflow-hidden">
       <div className="grid grid-cols-7 border-b border-ui-border">
         {DIAS_SEMANA.map(d => (
           <div key={d} className="py-2.5 text-center text-[10px] text-gray-600 uppercase tracking-wider">{d}</div>
@@ -112,7 +113,7 @@ interface WeekStripProps {
 
 function WeekStrip({ dias, todayISO, diaSelecionado, onSelectDia }: WeekStripProps) {
   return (
-    <div className="bg-surface-700 border border-ui-border rounded-[10px] p-2 flex gap-1.5">
+    <div className="bg-surface-700 border border-ui-border rounded-[14px] p-2 flex gap-1.5">
       {dias.map((d, i) => {
         const isToday = d.iso === todayISO
         const isSel   = d.iso === diaSelecionado
@@ -181,8 +182,8 @@ function FiltrosContent({ filtroTipos, toggleTipo, filtroStatus, toggleStatus }:
             onClick={() => toggleStatus(s.key)}
             className="flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] border transition-colors"
             style={filtroStatus[s.key]
-              ? { backgroundColor: `${s.cor}1f`, borderColor: `${s.cor}40`, color: s.cor }
-              : { borderColor: 'var(--wrap-border2)', color: '#5a6070' }}
+              ? { backgroundColor: `${s.cor}1f`, borderColor: `${s.cor}40`, color: 'var(--wrap-text)' }
+              : { borderColor: 'var(--wrap-border2)', color: 'var(--wrap-muted)' }}
           >
             <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: s.cor }} />
             {s.label}
@@ -265,8 +266,10 @@ export function Agendamento() {
   const [filtrosSheetOpen, setFiltrosSheetOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
+  // Conta só o que foi desmarcado: com tudo ligado (o normal) o selo do botão não aparece
   const filtrosAtivosCount =
-    Object.values(filtroTipos).filter(Boolean).length + Object.values(filtroStatus).filter(Boolean).length
+    Object.values(filtroTipos).filter(v => !v).length +
+    Object.entries(filtroStatus).filter(([k, v]) => !v && k !== 'os_cancelada').length
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -282,6 +285,18 @@ export function Agendamento() {
     resetNovoForm()
     setNovoOpen(true)
   }
+
+  // Atalho "Agendar" do botão "+" do celular
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const state = location.state as { novoAgendamento?: boolean } | null
+    if (!state?.novoAgendamento) return
+    onAbrirNovo()
+    // Consome o atalho: sem isso, recarregar a página abriria o formulário de novo.
+    navigate(location.pathname, { replace: true })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key])
 
   const onSalvar = async () => {
     if (await handleSalvar()) setNovoOpen(false)
@@ -357,7 +372,7 @@ export function Agendamento() {
           >
             <ChevronLeft size={16} />
           </button>
-          <span className="text-sm font-semibold text-ui-text min-w-[200px] text-center capitalize">{periodoLabel}</span>
+          <span className="text-sm font-semibold text-ui-text min-w-[200px] text-center first-letter:uppercase">{periodoLabel}</span>
           <button
             onClick={() => navPeriodo(1)}
             className="p-1.5 rounded-lg hover:bg-surface-700 text-gray-500 hover:text-ui-text transition-colors"
@@ -380,9 +395,8 @@ export function Agendamento() {
         {/* ── Sidebar ──────────────────────────────────────────── */}
         <aside className="w-full md:w-[262px] shrink-0 flex flex-col gap-4">
 
-          {/* Mini calendário — no mobile, views Dia/Semana trocam por uma tira de 7
-              dias (ilegível manter o mês inteiro só pra navegar dentro da semana
-              corrente); view Mês e desktop mantêm o calendário como sempre foi. */}
+          {/* Mini calendário — só no desktop. No mobile, views Dia/Semana usam uma tira de 7
+              dias, e a view Mês já mostra o mês inteiro logo abaixo. */}
           {view !== 'mes' && (
             <div className="md:hidden">
               <WeekStrip
@@ -393,7 +407,7 @@ export function Agendamento() {
               />
             </div>
           )}
-          <Card padding={false} className={`p-2 ${view !== 'mes' ? 'hidden md:block' : ''}`}>
+          <Card padding={false} className="p-2 hidden md:block">
             <div className="wrapos-daypicker flex justify-center">
               <DayPicker
                 mode="single"
@@ -415,7 +429,7 @@ export function Agendamento() {
               <div className="flex items-center justify-between gap-2">
                 <p
                   className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider"
-                  style={{ color: '#ffd6da' }}
+                  style={{ color: 'rgba(255,255,255,0.85)' }}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0" />
                   Próximo agendamento
@@ -550,13 +564,13 @@ export function Agendamento() {
             </div>
 
             {/* Info grid 2x2 */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="bg-surface-700 rounded-xl p-3.5">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="bg-surface-700 border border-ui-border rounded-xl p-3.5 min-w-0">
                 <p className="text-[10px] text-gray-600 uppercase tracking-wider mb-1.5">Cliente</p>
                 <p className="text-sm font-semibold text-ui-text">{detCliente?.nome ?? '—'}</p>
                 <p className="text-xs text-gray-500 mt-0.5">{getTelCliente(detalhes.clienteId)}</p>
               </div>
-              <div className="bg-surface-700 rounded-xl p-3.5">
+              <div className="bg-surface-700 border border-ui-border rounded-xl p-3.5 min-w-0">
                 <p className="text-[10px] text-gray-600 uppercase tracking-wider mb-1.5">Veículo</p>
                 <p className="text-sm font-semibold text-ui-text">
                   {detVeiculo ? `${detVeiculo.marca} ${detVeiculo.modelo}` : '—'}
@@ -565,12 +579,12 @@ export function Agendamento() {
                   {detVeiculo ? getVeiculoSub(detVeiculo.id) : ''}
                 </p>
               </div>
-              <div className="bg-surface-700 rounded-xl p-3.5">
+              <div className="bg-surface-700 border border-ui-border rounded-xl p-3.5 min-w-0">
                 <p className="text-[10px] text-gray-600 uppercase tracking-wider mb-1.5">Serviço</p>
                 <p className="text-sm font-semibold text-ui-text">{detServico?.nome ?? '—'}</p>
                 <p className="text-xs text-gray-500 mt-0.5">{detValorStr}</p>
               </div>
-              <div className="bg-surface-700 rounded-xl p-3.5">
+              <div className="bg-surface-700 border border-ui-border rounded-xl p-3.5 min-w-0">
                 <p className="text-[10px] text-gray-600 uppercase tracking-wider mb-1.5">Instalador</p>
                 <p className="text-sm font-semibold text-ui-text">{detInstalador?.nome ?? '—'}</p>
                 <p className="text-xs text-gray-500 mt-0.5">
@@ -585,7 +599,7 @@ export function Agendamento() {
                 { label: 'Data',    value: detDataStr       },
                 { label: 'Horário', value: detalhes.horario },
               ] as const).map(item => (
-                <div key={item.label} className="bg-surface-700 rounded-xl p-3 text-center">
+                <div key={item.label} className="bg-surface-700 border border-ui-border rounded-xl p-3 text-center">
                   <p className="text-[10px] text-gray-600 uppercase tracking-wider">{item.label}</p>
                   <p className="text-sm font-bold text-ui-text mt-1.5">{item.value}</p>
                 </div>

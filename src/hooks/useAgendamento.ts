@@ -10,7 +10,7 @@ import { blankVeiculoForm, type VeiculoFormData } from '../components/VeiculoInl
 import type { Agendamento, BadgeVariant, Cliente } from '../types'
 
 // ── Module-level constants ────────────────────────────────────────
-export const todayISO = new Date().toISOString().slice(0, 10)
+export const todayISO = todayLocal()
 export const DIAS_SEMANA = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 
 /** Status "espelhado" exibido na UI — ver src/lib/agendamentoStatus.ts. */
@@ -81,7 +81,9 @@ const startOfWeek = (d: Date): Date => {
   return start
 }
 
-const toISO = (d: Date) => d.toISOString().slice(0, 10)
+// Data LOCAL (não toISOString, que é UTC): na Alemanha a meia-noite local ainda é o dia
+// anterior em UTC, e a grade da semana mostrava cada agendamento um dia depois do certo.
+const toISO = (d: Date) => d.toLocaleDateString('sv-SE')
 
 const fmtCurrency = (v: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v)

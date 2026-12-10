@@ -53,7 +53,7 @@ export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
   const labelCls = 'text-[11px] text-gray-600 font-medium uppercase tracking-wider'
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-4 md:p-6 space-y-5">
 
       {/* Header */}
       <div className="flex items-center gap-2">
@@ -142,7 +142,7 @@ export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
               className={inputCls}
             />
           </div>
-          <div className="col-span-2">
+          <div className="sm:col-span-2">
             <label className={labelCls}>Cor Primária</label>
             <div className="flex items-center gap-3 mt-1">
               <input
@@ -228,7 +228,7 @@ export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
                         {s.tempEstimado !== undefined ? ` · ${s.tempEstimado}h estimadas` : ''}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                    <div className="flex items-center gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0">
                       <button onClick={() => abrirEditarServico(s)} className="p-1.5 rounded-lg hover:bg-surface-500 text-gray-500 hover:text-ui-text transition-colors">
                         <Pencil size={13} />
                       </button>

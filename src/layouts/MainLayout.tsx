@@ -1,47 +1,21 @@
-import { useState, useEffect, CSSProperties } from 'react'
-import { hexToRgb } from '../utils/colors'
+import { useState, useEffect, Suspense, CSSProperties } from 'react'
+import { hexToRgb, corDaLoja, corParaTema } from '../utils/colors'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ClipboardList, Calendar, Users,
   DollarSign, Package, UserCheck, Settings,
   LogOut, Bell, Sun, Moon, ChevronLeft, ChevronRight, Car,
-  Search, Zap, AlertCircle, MoreVertical, Plus, Home,
+  Search, Zap, AlertCircle, Home,
 } from 'lucide-react'
 import { useApp }   from '../context/AppContext'
 import { useTheme } from '../context/ThemeContext'
 import { useAuth }  from '../hooks/useAuth'
+import { useBreakpoint } from '../hooks/useBreakpoint'
 import { CheckinRapido }    from '../components/CheckinRapido'
 import { SearchSpotlight }  from '../components/SearchSpotlight'
+import { BarraMobile }      from '../components/BarraMobile'
 import { todayLocal } from '../lib/dateUtils'
-
-// ── breakpoint com 3 faixas: mobile / tablet / desktop ──────────
-type Breakpoint = 'mobile' | 'tablet' | 'desktop'
-
-function getBreakpoint(w: number): Breakpoint {
-  if (w < 768) return 'mobile'
-  if (w < 1024) return 'tablet'
-  return 'desktop'
-}
-
-function useBreakpoint(): Breakpoint {
-  const [bp, setBp] = useState<Breakpoint>(
-    () => (typeof window !== 'undefined' ? getBreakpoint(window.innerWidth) : 'desktop'),
-  )
-  useEffect(() => {
-    let timeoutId: ReturnType<typeof setTimeout>
-    const onResize = () => {
-      clearTimeout(timeoutId)
-      timeoutId = setTimeout(() => setBp(getBreakpoint(window.innerWidth)), 150)
-    }
-    window.addEventListener('resize', onResize)
-    return () => {
-      window.removeEventListener('resize', onResize)
-      clearTimeout(timeoutId)
-    }
-  }, [])
-  return bp
-}
 
 // ── Nav structure ────────────────────────────────────────────────
 
@@ -102,26 +76,6 @@ const ROUTE_LABELS: Record<string, string> = {
   '/configuracoes': 'Configurações',
 }
 
-// Bottom nav: 4 rotas + botão central de ação (Registrar Carro)
-// Agenda foi movida para DRAWER_ITEMS para abrir espaço para Início
-const BOTTOM_NAV_LEFT: NavItem[] = [
-  { to: '/',      label: 'Início', icon: Home, end: true },
-  { to: '/patio', label: 'Pátio',  icon: Car,  end: true },
-]
-const BOTTOM_NAV_RIGHT: NavItem[] = [
-  { to: '/estoque',       label: 'Estoque', icon: Package,  badgeKey: 'estoque' },
-  { to: '/configuracoes', label: 'Config',  icon: Settings              },
-]
-
-// Itens do menu "⋮" (features que não estão na bottom nav)
-const DRAWER_ITEMS: NavItem[] = [
-  { to: '/agendamento', label: 'Agendamento',       icon: Calendar      },
-  { to: '/ordens',      label: 'Ordens de Serviço', icon: ClipboardList },
-  { to: '/clientes',    label: 'Clientes',          icon: Users         },
-  { to: '/financeiro',  label: 'Financeiro',        icon: DollarSign    },
-  { to: '/equipe',      label: 'Equipe',            icon: UserCheck     },
-]
-
 // ── Styles ───────────────────────────────────────────────────────
 
 const sidebarBg: CSSProperties     = { background: 'var(--wrap-surface)', borderRight: '1px solid var(--wrap-border)' }
@@ -165,13 +119,13 @@ export function MainLayout() {
   const [checkinOpen,   setCheckinOpen]   = useState(false)
   const [bellOpen,      setBellOpen]      = useState(false)
   const [spotlightOpen, setSpotlightOpen] = useState(false)
-  const [drawerOpen,    setDrawerOpen]    = useState(false)
 
   // ── Inject dynamic accent color ──────────────────────────────
   useEffect(() => {
-    document.documentElement.style.setProperty('--wrap-accent', configuracoes.corPrimaria)
-    document.documentElement.style.setProperty('--wrap-accent-rgb', hexToRgb(configuracoes.corPrimaria))
-  }, [configuracoes.corPrimaria])
+    const cor = corParaTema(corDaLoja(configuracoes.corPrimaria), theme)
+    document.documentElement.style.setProperty('--wrap-accent', cor)
+    document.documentElement.style.setProperty('--wrap-accent-rgb', hexToRgb(cor))
+  }, [configuracoes.corPrimaria, theme])
 
   // ── Ctrl+K / Cmd+K → spotlight ───────────────────────────────
   useEffect(() => {
@@ -184,8 +138,6 @@ export function MainLayout() {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [])
-
-  useEffect(() => { setDrawerOpen(false) }, [location.pathname])
 
   // ── Alerts ────────────────────────────────────────────────────
   const todayStr = todayLocal()
@@ -452,33 +404,30 @@ export function MainLayout() {
           </header>
         )}
 
-        {/* ─────────── TOPBAR MOBILE (só mobile) ─────────── */}
-        {isMobile && (
+        {/* ─────────── TOPO MOBILE ─────────── */}
+        {/* Logo e sino só no Início; nas outras telas o título da página já é o topo
+            e sobra só a faixa da barra de status do iPhone (0 fora do atalho). */}
+        {isMobile && location.pathname !== '/' && (
+          <div className="shrink-0" style={{ height: 'var(--safe-top)', background: 'var(--statusbar-bg)' }} />
+        )}
+        {isMobile && location.pathname === '/' && (
           <header
             style={topbarMobileStyle}
-            className="bg-surface-statusbar flex items-center gap-2 px-3 shrink-0"
+            className="bg-surface-statusbar flex items-center gap-2 pl-4 pr-2 shrink-0"
           >
-            <button
-              onClick={() => setDrawerOpen(true)}
-              className="p-2 rounded-lg hover:bg-[var(--wrap-surface2)] transition-colors"
-              style={mutedText}
-              title="Mais opções"
-            >
-              <MoreVertical size={20} />
-            </button>
-            <span className="flex items-baseline gap-0 font-display font-bold text-[16px] tracking-tight">
+            <span className="flex items-baseline gap-0 font-display font-extrabold text-[17px] tracking-tight">
               <span style={wrapText}>Wrap</span>
               <span style={accentText}>OS</span>
             </span>
             <button
               onClick={() => setBellOpen(b => !b)}
-              className="relative p-2 rounded-lg hover:bg-[var(--wrap-surface2)] transition-colors ml-auto"
+              className="relative w-11 h-11 flex items-center justify-center rounded-lg hover:bg-[var(--wrap-surface2)] transition-colors ml-auto"
               style={mutedText}
               title="Alertas"
             >
-              <Bell size={18} />
+              <Bell size={20} />
               {totalAlertas > 0 && (
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500" />
+                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-red-500" />
               )}
             </button>
           </header>
@@ -486,196 +435,33 @@ export function MainLayout() {
 
         {/* ─────────── PAGE CONTENT ─────────── */}
         {/* Mudança 7: pb-2 no mobile para respirar acima da bottom nav */}
-        <AnimatePresence mode="wait">
-          <motion.main
-            key={location.pathname}
-            className={`flex-1 overflow-y-auto bg-surface-900 ${isMobile ? 'pb-2' : ''}`}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-          >
+        {/* Sem animação de saída: com ela o <Outlet /> montava a tela nova duas vezes e a segunda
+            perdia o location.state (os atalhos do "+" não abriam a janela).
+            O Suspense fica aqui dentro pra que o menu e a barra não sumam enquanto a tela carrega. */}
+        <motion.main
+          key={location.pathname}
+          className={`flex-1 overflow-y-auto bg-surface-900 ${isMobile ? 'pb-2' : ''}`}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18, ease: 'easeOut' }}
+        >
+          <Suspense fallback={null}>
             <Outlet />
-          </motion.main>
-        </AnimatePresence>
+          </Suspense>
+        </motion.main>
 
-        {/* Bottom nav (mobile) com botão central de ação */}
         {isMobile && (
-          <nav
-            style={{ background: 'var(--wrap-surface)', borderTop: '1px solid var(--wrap-border)', paddingBottom: 'var(--safe-bottom)' }}
-            className="flex items-stretch justify-around shrink-0 relative"
-          >
-            {BOTTOM_NAV_LEFT.map(item => {
-              const badge = item.badgeKey ? (navBadges[item.to] ?? 0) : 0
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={!!item.end}
-                  className="relative flex flex-col items-center justify-center gap-0.5 flex-1 py-2 text-[10px] font-medium"
-                  style={({ isActive }) =>
-                    isActive
-                      ? { color: 'var(--wrap-accent)' }
-                      : { color: 'var(--wrap-muted)' }
-                  }
-                >
-                  <item.icon size={20} />
-                  <span>{item.label}</span>
-                  {badge > 0 && (
-                    <span className="absolute top-1 right-1/4 min-w-[15px] h-[15px] rounded-full bg-red-500 text-white text-[8px] font-bold flex items-center justify-center px-1">
-                      {badge}
-                    </span>
-                  )}
-                </NavLink>
-              )
-            })}
-
-            {/* Botão central: Registrar Carro (Check-in) */}
-            <div className="flex-1 flex items-center justify-center">
-              <button
-                onClick={() => setCheckinOpen(true)}
-                className="flex items-center justify-center rounded-full shadow-lg -translate-y-3 text-white transition-transform active:scale-95"
-                style={{ background: 'var(--wrap-accent)', width: 52, height: 52 }}
-                title="Registrar carro"
-              >
-                <Plus size={26} />
-              </button>
-            </div>
-
-            {BOTTOM_NAV_RIGHT.map(item => {
-              const badge = item.badgeKey ? (navBadges[item.to] ?? 0) : 0
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={!!item.end}
-                  className="relative flex flex-col items-center justify-center gap-0.5 flex-1 py-2 text-[10px] font-medium"
-                  style={({ isActive }) =>
-                    isActive
-                      ? { color: 'var(--wrap-accent)' }
-                      : { color: 'var(--wrap-muted)' }
-                  }
-                >
-                  <item.icon size={20} />
-                  <span>{item.label}</span>
-                  {badge > 0 && (
-                    <span className="absolute top-1 right-1/4 min-w-[15px] h-[15px] rounded-full bg-red-500 text-white text-[8px] font-bold flex items-center justify-center px-1">
-                      {badge}
-                    </span>
-                  )}
-                </NavLink>
-              )
-            })}
-          </nav>
+          <BarraMobile
+            onDarEntrada={() => setCheckinOpen(true)}
+            temAlerta={totalAlertas > 0}
+            estoqueCritico={estoqueCritico.length}
+            nomeLoja={configuracoes.nomeLoja}
+            avatar={avatar}
+            email={user?.email ?? undefined}
+            onSair={signOut}
+          />
         )}
       </div>
-
-      {/* ─────────── DRAWER MOBILE (menu ⋮) ─────────── */}
-      <AnimatePresence>
-        {drawerOpen && isMobile && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }}
-              className="fixed inset-0 z-40 bg-black/50"
-              onClick={() => setDrawerOpen(false)}
-            />
-            <motion.aside
-              initial={{ x: -280 }}
-              animate={{ x: 0 }}
-              exit={{ x: -280 }}
-              transition={{ type: 'tween', duration: 0.22, ease: 'easeOut' }}
-              style={{ borderRight: '1px solid var(--wrap-border)', paddingTop: 'var(--safe-top)', paddingBottom: 'var(--safe-bottom)' }}
-              className="bg-surface-statusbar fixed left-0 top-0 bottom-0 z-50 w-[260px] flex flex-col"
-            >
-              <div
-                className="flex items-center gap-2.5 px-4"
-                style={{ borderBottom: '1px solid var(--wrap-border)', minHeight: 52 }}
-              >
-                <div
-                  className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                  style={{ background: 'rgb(var(--wrap-accent-rgb) / 0.15)' }}
-                >
-                  <Car size={14} style={accentText} />
-                </div>
-                <span className="flex items-baseline gap-0 font-display font-bold text-[17px] tracking-tight">
-                  <span style={wrapText}>Wrap</span>
-                  <span style={accentText}>OS</span>
-                </span>
-              </div>
-              <nav className="flex-1 overflow-y-auto py-2 px-1.5 space-y-0.5">
-                {DRAWER_ITEMS.map(item => {
-                  const badge = item.badgeKey ? (navBadges[item.to] ?? 0) : 0
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={!!item.end}
-                      style={({ isActive }) =>
-                        isActive ? activeItemStyle() : inactiveItemStyle()
-                      }
-                      className={({ isActive }) =>
-                        [
-                          'flex items-center gap-2.5 px-2.5 py-2.5 text-[14px] font-medium transition-colors border-l-2 rounded-r-lg',
-                          isActive
-                            ? ''
-                            : 'hover:bg-[var(--wrap-surface2)] hover:text-[var(--wrap-text)] text-[var(--wrap-muted)]',
-                        ].join(' ')
-                      }
-                    >
-                      <item.icon size={17} className="shrink-0" />
-                      <span className="flex-1">{item.label}</span>
-                      {badge > 0 && (
-                        <span className="ml-auto min-w-[16px] h-4 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center px-1">
-                          {badge}
-                        </span>
-                      )}
-                    </NavLink>
-                  )
-                })}
-              </nav>
-              <div style={{ borderTop: '1px solid var(--wrap-border)' }} className="p-3 flex items-center gap-2">
-                <div
-                  className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-[10px] font-bold"
-                  style={{ background: 'rgb(var(--wrap-accent-rgb) / 0.18)', color: 'var(--wrap-accent)' }}
-                >
-                  {avatar}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-semibold truncate" style={wrapText}>{configuracoes.nomeLoja}</p>
-                  <p className="text-[10px] truncate" style={mutedText}>{configuracoes.cidade}</p>
-                </div>
-                <button
-                  onClick={toggleTheme}
-                  className="p-1 rounded hover:bg-[var(--wrap-surface2)] transition-colors shrink-0"
-                  style={mutedText}
-                  title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
-                >
-                  {theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
-                </button>
-              </div>
-              <div
-                style={{ borderTop: '1px solid var(--wrap-border)' }}
-                className="px-3 py-2 flex items-center gap-2"
-              >
-                <p className="text-[10px] truncate flex-1" style={mutedText} title={user?.email ?? undefined}>
-                  {user?.email}
-                </p>
-                <button
-                  onClick={signOut}
-                  className="p-1 rounded hover:bg-[var(--wrap-surface2)] transition-colors shrink-0"
-                  style={mutedText}
-                  title="Sair da conta"
-                >
-                  <LogOut size={13} />
-                </button>
-              </div>
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
 
       {/* ─────────── PAINEL DE ALERTAS (overlay único) ─────────── */}
       <AnimatePresence>

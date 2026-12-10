@@ -60,7 +60,14 @@ export interface KpiFinanceiro {
 export interface LancamentoEnriquecido extends LancamentoFinanceiro {
   dataFmt:        string
   valorFormatado: string
+  /** Celular: nome do cliente quando o lançamento veio de uma OS; senão, a descrição inteira. */
+  titulo:         string
+  /** Celular: "OS 62, hoje, PIX". */
+  detalhe:        string
 }
+
+// Formato gerado pelo AppContext ao concluir/receber uma OS: "OS #62 — Fulano" ou "OS #62 — Fulano (pagamento)"
+const DESCRICAO_DE_OS = /^OS #(\d+) — (.+?)(?: \(pagamento\))?$/
 
 export function useFinanceiro() {
   const { lancamentos, ordens, clientes, configuracoes, registrarPagamentoOS, adicionarLancamento, deletarLancamento } = useApp()
@@ -115,7 +122,7 @@ export function useFinanceiro() {
 
   const kpisFinanceiro: KpiFinanceiro[] = [
     { label: 'Receita Bruta', value: receita,     valueStr: fmt(receita),     icon: TrendingUp,   color: 'text-emerald-400', bg: 'bg-emerald-500/10', subtitle: lancCountLabel },
-    { label: 'Despesas',      value: despesas,    valueStr: fmt(despesas),    icon: TrendingDown, color: 'text-accent',      bg: 'bg-accent/10',      subtitle: lancCountLabel },
+    { label: 'Despesas',      value: despesas,    valueStr: fmt(despesas),    icon: TrendingDown, color: 'text-red-400',     bg: 'bg-red-500/10',      subtitle: lancCountLabel },
     { label: 'Lucro Líquido', value: lucro,       valueStr: fmt(lucro),       icon: DollarSign,   color: 'text-blue-400',    bg: 'bg-blue-500/10',    subtitle: lancCountLabel },
     { label: 'Ticket Médio',  value: ticketMedio, valueStr: fmt(ticketMedio), icon: ArrowUpRight, color: 'text-purple-400',  bg: 'bg-purple-500/10',  subtitle: osCountLabel   },
   ]
@@ -136,13 +143,24 @@ export function useFinanceiro() {
   })
 
   // ── Sorted + enriched list ────────────────────────────────────
+  const hojeStr = todayLocal()
+  const ontem   = new Date()
+  ontem.setDate(ontem.getDate() - 1)
+  const ontemStr = ontem.toLocaleDateString('sv-SE')
+
   const lancOrdenados: LancamentoEnriquecido[] = [...lancMes]
     .sort((a, b) => b.data.localeCompare(a.data))
-    .map(l => ({
-      ...l,
-      dataFmt:        fmtDate(l.data),
-      valorFormatado: `${l.tipo === 'entrada' ? '+' : '−'}${fmt(l.valor)}`,
-    }))
+    .map(l => {
+      const os     = l.descricao.match(DESCRICAO_DE_OS)
+      const quando = l.data === hojeStr ? 'hoje' : l.data === ontemStr ? 'ontem' : fmtDate(l.data)
+      return {
+        ...l,
+        dataFmt:        fmtDate(l.data),
+        valorFormatado: `${l.tipo === 'entrada' ? '+' : '−'}${fmt(l.valor)}`,
+        titulo:         os ? os[2] : l.descricao,
+        detalhe:        [os ? `OS ${os[1]}` : l.categoria, quando, l.formaPagamento].filter(Boolean).join(', '),
+      }
+    })
 
   // ── Export CSV ────────────────────────────────────────────────
   const exportarCsv = () => {

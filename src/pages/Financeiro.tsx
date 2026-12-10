@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowUpRight, ArrowDownRight,
   Plus, Trash2, BarChart2, Eye, EyeOff,
@@ -14,9 +15,12 @@ import {
   ResponsiveContainer, Legend,
 } from 'recharts'
 import { Relatorios } from './Relatorios'
+import { FinanceiroMobile } from '../components/FinanceiroMobile'
 import { useFinanceiro } from '../hooks/useFinanceiro'
+import { useIsMobile } from '../hooks/useBreakpoint'
 
 export function Financeiro() {
+  const fin = useFinanceiro()
   const {
     meses, mesSel, setMesSel,
     aba, setAba,
@@ -36,7 +40,8 @@ export function Financeiro() {
     resetForm,
     ordensPendentes,
     confirmarRecebimentoOS,
-  } = useFinanceiro()
+  } = fin
+  const isMobile = useIsMobile()
 
   const [aReceberExpandido, setAReceberExpandido] = useState(false)
   const [modalOpen,   setModalOpen]  = useState(false)
@@ -48,6 +53,25 @@ export function Financeiro() {
 
   const closeModal = () => { setModalOpen(false); resetForm() }
 
+  const abrirNovo = (tipo: 'entrada' | 'saida') => {
+    resetForm()
+    setTipo(tipo)
+    setModalOpen(true)
+  }
+
+  // Atalho "Lançar no caixa" do botão "+" do celular
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const state = location.state as { novoLancamento?: boolean } | null
+    if (!state?.novoLancamento) return
+    setAba('lancamentos')
+    abrirNovo('entrada')
+    // Consome o atalho: sem isso, recarregar a página abriria o formulário de novo.
+    navigate(location.pathname, { replace: true })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key])
+
   const handleDelete = () => {
     if (!confirmar) return
     deletarLancamentoById(confirmar)
@@ -56,6 +80,157 @@ export function Financeiro() {
 
   const inputCls = 'w-full bg-surface-700 border border-ui-border rounded-lg px-3 py-2 text-sm text-ui-text placeholder-gray-500 focus:outline-none focus:border-accent/50 transition-colors'
   const labelCls = 'block text-xs font-medium text-gray-400 mb-1.5'
+
+  // ── Pedaços usados no computador e no celular ─────────────────
+  const grafico = (
+    <Card>
+      <div className="flex items-start justify-between mb-5">
+        <div>
+          <h2 className="text-sm font-semibold text-ui-text">Fluxo de Caixa — Últimos 6 Meses</h2>
+          <p className="text-gray-600 text-xs mt-0.5">Receita vs. Despesas</p>
+        </div>
+      </div>
+      <ResponsiveContainer width="100%" height={220}>
+        <BarChart data={chartData} barSize={18} barGap={4} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+          <XAxis dataKey="mes" tick={{ fill: tickColor, fontSize: 11 }} axisLine={false} tickLine={false} />
+          <YAxis
+            tick={{ fill: tickColor, fontSize: 10 }}
+            axisLine={false}
+            tickLine={false}
+            tickFormatter={(v: number) => `R$${(v / 1000).toFixed(0)}k`}
+            width={46}
+          />
+          <Tooltip
+            contentStyle={{ background: tooltipBg, border: `1px solid ${tooltipBrd}`, borderRadius: 10 }}
+            labelStyle={{ color: tooltipLabel, fontSize: 11 }}
+            itemStyle={{ color: tooltipItem, fontSize: 12 }}
+            formatter={(v: number) => fmt(v)}
+          />
+          <Legend wrapperStyle={{ fontSize: 11, color: '#6b7280' }} />
+          <Bar dataKey="receita" name="Receita" fill="#10b981" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="despesa" name="Despesas" fill="#E94560" radius={[4, 4, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </Card>
+  )
+
+  const modais = (
+    <>
+      {/* Modal Novo Lançamento */}
+      <Modal isOpen={modalOpen} onClose={closeModal} title="Novo Lançamento" size="md">
+        <div className="space-y-4">
+          {/* Tipo toggle */}
+          <div>
+            <label className={labelCls}>Tipo</label>
+            <div className="grid grid-cols-2 gap-2">
+              {(['entrada', 'saida'] as const).map(t => (
+                <button
+                  key={t}
+                  onClick={() => setTipo(t)}
+                  className={`py-2 rounded-lg text-sm font-medium border transition-all ${
+                    form.tipo === t
+                      ? t === 'entrada'
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                        : 'bg-red-500/15 border-red-500/40 text-red-400'
+                      : 'border-ui-border text-gray-500 hover:text-gray-300'
+                  }`}
+                >
+                  {t === 'entrada' ? '▲ Entrada' : '▼ Saída'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Categoria */}
+          <div>
+            <label className={labelCls}>Categoria</label>
+            <select
+              value={form.categoria}
+              onChange={e => setForm(p => ({ ...p, categoria: e.target.value }))}
+              className={inputCls}
+            >
+              {categorias.map(c => <option key={c}>{c}</option>)}
+            </select>
+          </div>
+
+          {/* Descrição */}
+          <div>
+            <label className={labelCls}>Descrição <span className="text-accent">*</span></label>
+            <input
+              value={form.descricao}
+              onChange={e => setForm(p => ({ ...p, descricao: e.target.value }))}
+              placeholder="Ex: Pagamento OS #1090 — João Silva"
+              className={inputCls}
+            />
+          </div>
+
+          {/* Valor + Data */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelCls}>Valor (R$) <span className="text-accent">*</span></label>
+              <input
+                type="number"
+                min={0}
+                step={0.01}
+                value={form.valor}
+                onChange={e => setForm(p => ({ ...p, valor: e.target.value }))}
+                placeholder="0,00"
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Data</label>
+              <input
+                type="date"
+                value={form.data}
+                onChange={e => setForm(p => ({ ...p, data: e.target.value }))}
+                className={inputCls}
+              />
+            </div>
+          </div>
+
+          {/* Forma de pagamento */}
+          <div>
+            <label className={labelCls}>Forma de Pagamento</label>
+            <select
+              value={form.formaPagamento}
+              onChange={e => setForm(p => ({ ...p, formaPagamento: e.target.value }))}
+              className={inputCls}
+            >
+              {FORMAS_PAGAMENTO.map(f => <option key={f}>{f}</option>)}
+            </select>
+          </div>
+
+          {/* Actions */}
+          <div className="flex justify-end gap-2 pt-1 border-t border-ui-border">
+            <Button variant="secondary" onClick={closeModal}>Cancelar</Button>
+            <ActionButton onClick={handleSalvar}>Salvar Lançamento</ActionButton>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Delete confirm modal */}
+      <Modal isOpen={!!confirmar} onClose={() => setConfirmar(null)} title="Excluir Lançamento" size="sm">
+        <p className="text-sm text-gray-400 mb-5">
+          Tem certeza que deseja excluir este lançamento? Essa ação não pode ser desfeita.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setConfirmar(null)}>Cancelar</Button>
+          <Button variant="danger" onClick={handleDelete}>Excluir</Button>
+        </div>
+      </Modal>
+    </>
+  )
+
+  if (isMobile) {
+    return (
+      <>
+        <FinanceiroMobile fin={fin} grafico={grafico} onNovo={abrirNovo} onExcluir={setConfirmar} />
+        {modais}
+      </>
+    )
+  }
 
   return (
     <div>
@@ -210,36 +385,7 @@ export function Financeiro() {
       </div>
 
       {/* Chart */}
-      <Card>
-        <div className="flex items-start justify-between mb-5">
-          <div>
-            <h2 className="text-sm font-semibold text-ui-text">Fluxo de Caixa — Últimos 6 Meses</h2>
-            <p className="text-gray-600 text-xs mt-0.5">Receita vs. Despesas</p>
-          </div>
-        </div>
-        <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={chartData} barSize={18} barGap={4} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-            <XAxis dataKey="mes" tick={{ fill: tickColor, fontSize: 11 }} axisLine={false} tickLine={false} />
-            <YAxis
-              tick={{ fill: tickColor, fontSize: 10 }}
-              axisLine={false}
-              tickLine={false}
-              tickFormatter={(v: number) => `R$${(v / 1000).toFixed(0)}k`}
-              width={46}
-            />
-            <Tooltip
-              contentStyle={{ background: tooltipBg, border: `1px solid ${tooltipBrd}`, borderRadius: 10 }}
-              labelStyle={{ color: tooltipLabel, fontSize: 11 }}
-              itemStyle={{ color: tooltipItem, fontSize: 12 }}
-              formatter={(v: number) => fmt(v)}
-            />
-            <Legend wrapperStyle={{ fontSize: 11, color: '#6b7280' }} />
-            <Bar dataKey="receita" name="Receita" fill="#10b981" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="despesa" name="Despesas" fill="#E94560" radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </Card>
+      {grafico}
 
       {/* Lançamentos */}
       <Card padding={false}>
@@ -255,10 +401,10 @@ export function Financeiro() {
           <div className="divide-y divide-ui-border">
             {lancOrdenados.map(l => (
               <div key={l.id} className="group px-5 py-3.5 flex items-center gap-4 hover:bg-surface-600/40 transition-colors">
-                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${l.tipo === 'entrada' ? 'bg-emerald-500/10' : 'bg-accent/10'}`}>
+                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${l.tipo === 'entrada' ? 'bg-emerald-500/10' : 'bg-red-500/10'}`}>
                   {l.tipo === 'entrada'
                     ? <ArrowUpRight size={14} className="text-emerald-400" />
-                    : <ArrowDownRight size={14} className="text-accent" />}
+                    : <ArrowDownRight size={14} className="text-red-400" />}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-gray-300 truncate">{l.descricao}</p>
@@ -268,7 +414,7 @@ export function Financeiro() {
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="text-right">
-                    <p className={`text-sm font-bold ${l.tipo === 'entrada' ? 'text-emerald-400' : 'text-accent'}`}>
+                    <p className={`text-sm font-bold ${l.tipo === 'entrada' ? 'text-emerald-400' : 'text-red-400'}`}>
                       {l.valorFormatado}
                     </p>
                     <Badge
@@ -292,109 +438,7 @@ export function Financeiro() {
       </div>
       )}
 
-      {/* Modal Novo Lançamento */}
-      <Modal isOpen={modalOpen} onClose={closeModal} title="Novo Lançamento" size="md">
-        <div className="space-y-4">
-          {/* Tipo toggle */}
-          <div>
-            <label className={labelCls}>Tipo</label>
-            <div className="grid grid-cols-2 gap-2">
-              {(['entrada', 'saida'] as const).map(t => (
-                <button
-                  key={t}
-                  onClick={() => setTipo(t)}
-                  className={`py-2 rounded-lg text-sm font-medium border transition-all ${
-                    form.tipo === t
-                      ? t === 'entrada'
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
-                        : 'bg-red-500/15 border-red-500/40 text-red-400'
-                      : 'border-ui-border text-gray-500 hover:text-gray-300'
-                  }`}
-                >
-                  {t === 'entrada' ? '▲ Entrada' : '▼ Saída'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Categoria */}
-          <div>
-            <label className={labelCls}>Categoria</label>
-            <select
-              value={form.categoria}
-              onChange={e => setForm(p => ({ ...p, categoria: e.target.value }))}
-              className={inputCls}
-            >
-              {categorias.map(c => <option key={c}>{c}</option>)}
-            </select>
-          </div>
-
-          {/* Descrição */}
-          <div>
-            <label className={labelCls}>Descrição <span className="text-accent">*</span></label>
-            <input
-              value={form.descricao}
-              onChange={e => setForm(p => ({ ...p, descricao: e.target.value }))}
-              placeholder="Ex: Pagamento OS #1090 — João Silva"
-              className={inputCls}
-            />
-          </div>
-
-          {/* Valor + Data */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>Valor (R$) <span className="text-accent">*</span></label>
-              <input
-                type="number"
-                min={0}
-                step={0.01}
-                value={form.valor}
-                onChange={e => setForm(p => ({ ...p, valor: e.target.value }))}
-                placeholder="0,00"
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>Data</label>
-              <input
-                type="date"
-                value={form.data}
-                onChange={e => setForm(p => ({ ...p, data: e.target.value }))}
-                className={inputCls}
-              />
-            </div>
-          </div>
-
-          {/* Forma de pagamento */}
-          <div>
-            <label className={labelCls}>Forma de Pagamento</label>
-            <select
-              value={form.formaPagamento}
-              onChange={e => setForm(p => ({ ...p, formaPagamento: e.target.value }))}
-              className={inputCls}
-            >
-              {FORMAS_PAGAMENTO.map(f => <option key={f}>{f}</option>)}
-            </select>
-          </div>
-
-          {/* Actions */}
-          <div className="flex justify-end gap-2 pt-1 border-t border-ui-border">
-            <Button variant="secondary" onClick={closeModal}>Cancelar</Button>
-            <ActionButton onClick={handleSalvar}>Salvar Lançamento</ActionButton>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Delete confirm modal */}
-      <Modal isOpen={!!confirmar} onClose={() => setConfirmar(null)} title="Excluir Lançamento" size="sm">
-        <p className="text-sm text-gray-400 mb-5">
-          Tem certeza que deseja excluir este lançamento? Essa ação não pode ser desfeita.
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setConfirmar(null)}>Cancelar</Button>
-          <Button variant="danger" onClick={handleDelete}>Excluir</Button>
-        </div>
-      </Modal>
+      {modais}
     </div>
   )
 }

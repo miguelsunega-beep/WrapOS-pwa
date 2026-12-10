@@ -9,7 +9,9 @@ import { useApp } from '../context/AppContext'
 import { MaterialSelector } from './MaterialSelector'
 import { VeiculoMarcaModeloSelect } from './VeiculoMarcaModeloSelect'
 import { DateField } from './DateField'
-import { fmt, fmtDate, FORMAS_PAGAMENTO } from '../hooks/useOrdemServico'
+import { Badge } from './Badge'
+import { fmt, fmtDate, FORMAS_PAGAMENTO, statusConfig } from '../hooks/useOrdemServico'
+import { useIsMobile } from '../hooks/useBreakpoint'
 import { isOSAtrasada } from '../lib/osStatus'
 import type { OrdemServico, Cliente, Veiculo, Instalador, MaterialUsado, ItemOS, StatusOS } from '../types'
 
@@ -20,24 +22,6 @@ const STATUS_LABEL: Record<string, string> = {
   aguardando_aprovacao: 'Aguard. Aprovação',
   concluido:            'Concluído',
   cancelado:            'Cancelado',
-}
-
-const STATUS_COLOR: Record<string, string> = {
-  checkin:              'rgba(245,158,11,0.15)',
-  em_andamento:         'rgba(52,211,153,0.15)',
-  aguardando_material:  'rgba(255,107,53,0.15)',
-  aguardando_aprovacao: 'rgba(139,92,246,0.15)',
-  concluido:            'rgba(52,211,153,0.15)',
-  cancelado:            'rgba(232,48,74,0.15)',
-}
-
-const STATUS_TEXT: Record<string, string> = {
-  checkin:              '#f59e0b',
-  em_andamento:         '#34d399',
-  aguardando_material:  '#ff6b35',
-  aguardando_aprovacao: '#8b5cf6',
-  concluido:            '#34d399',
-  cancelado:            '#e8304a',
 }
 
 /** Ação de um clique só, equivalente ao "nextAction" que existia na página Ordens de Serviço. */
@@ -78,6 +62,7 @@ const inputCls =
 export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirmarConcluir, onExcluir }: OSModalProps) {
   const { servicos, produtos, configuracoes, editarOS, salvarMateriaisOS, lancamentos, deletarLancamento, cancelarOS, registrarPagamentoOS, mudarStatusOS, editarCliente, editarVeiculo } = useApp()
 
+  const isMobile = useIsMobile()
   const [form, setForm]           = useState<FormState>({ instaladorId: '', formaPagamento: '', observacoes: '', comissao: 0 })
   const [materiais, setMateriais] = useState<MaterialUsado[]>([])
   const [servicosForm, setServicosForm] = useState<ItemOS[]>([])
@@ -286,6 +271,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
 
   const nextAction = os ? NEXT_ACTION[os.status] : undefined
   const atrasada = os ? isOSAtrasada(os) : false
+  const podeCancelar = !!os && os.status !== 'concluido' && os.status !== 'cancelado'
 
   const STATUS_PAGAMENTO_LABEL: Record<string, string> = { pago: 'Pago', a_receber: 'A receber' }
 
@@ -407,7 +393,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                         </p>
                         <div className="flex gap-2">
                           <button onClick={() => setVoltarConfirm(false)} className="flex-1 py-2.5 rounded-lg text-[12px] font-semibold bg-surface-600 text-ui-text border border-ui-border">Cancelar</button>
-                          <button onClick={handleVoltar} className="flex-1 py-2.5 rounded-lg text-[12px] font-bold" style={{ backgroundColor: 'rgba(232,48,74,0.15)', color: '#e8304a', border: '1px solid rgba(232,48,74,0.30)' }}>Confirmar</button>
+                          <button onClick={handleVoltar} className="flex-1 py-2.5 rounded-lg text-[12px] font-bold" style={{ backgroundColor: 'rgb(var(--tom-vermelho) / 0.08)', color: 'var(--wrap-danger)', border: '1px solid rgb(var(--tom-vermelho) / 0.28)' }}>Confirmar</button>
                         </div>
                       </>
                     )}
@@ -417,7 +403,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                         <p className="text-[12px] text-gray-500">Esta ação é irreversível.</p>
                         <div className="flex gap-2">
                           <button onClick={() => setExcluirConfirm(false)} className="flex-1 py-2.5 rounded-lg text-[12px] font-semibold bg-surface-600 text-ui-text border border-ui-border">Cancelar</button>
-                          <button onClick={handleExcluir} className="flex-1 py-2.5 rounded-lg text-[12px] font-bold" style={{ backgroundColor: 'rgba(232,48,74,0.15)', color: '#e8304a', border: '1px solid rgba(232,48,74,0.30)' }}>Excluir</button>
+                          <button onClick={handleExcluir} className="flex-1 py-2.5 rounded-lg text-[12px] font-bold" style={{ backgroundColor: 'rgb(var(--tom-vermelho) / 0.08)', color: 'var(--wrap-danger)', border: '1px solid rgb(var(--tom-vermelho) / 0.28)' }}>Excluir</button>
                         </div>
                       </>
                     )}
@@ -427,7 +413,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                         <p className="text-[12px] text-gray-500">A OS será marcada como cancelada e sairá do fluxo do pátio.</p>
                         <div className="flex gap-2">
                           <button onClick={() => setCancelarConfirm(false)} className="flex-1 py-2.5 rounded-lg text-[12px] font-semibold bg-surface-600 text-ui-text border border-ui-border">Voltar</button>
-                          <button onClick={handleCancelar} className="flex-1 py-2.5 rounded-lg text-[12px] font-bold" style={{ backgroundColor: 'rgba(232,48,74,0.15)', color: '#e8304a', border: '1px solid rgba(232,48,74,0.30)' }}>Confirmar</button>
+                          <button onClick={handleCancelar} className="flex-1 py-2.5 rounded-lg text-[12px] font-bold" style={{ backgroundColor: 'rgb(var(--tom-vermelho) / 0.08)', color: 'var(--wrap-danger)', border: '1px solid rgb(var(--tom-vermelho) / 0.28)' }}>Confirmar</button>
                         </div>
                       </>
                     )}
@@ -444,7 +430,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                         </select>
                         <div className="flex gap-2">
                           <button onClick={() => setPagamentoConfirm(false)} className="flex-1 py-2.5 rounded-lg text-[12px] font-semibold bg-surface-600 text-ui-text border border-ui-border">Cancelar</button>
-                          <button onClick={handleRegistrarPagamento} className="flex-1 py-2.5 rounded-lg text-[12px] font-bold" style={{ backgroundColor: 'rgba(52,211,153,0.15)', color: '#34d399', border: '1px solid rgba(52,211,153,0.30)' }}>Confirmar</button>
+                          <button onClick={handleRegistrarPagamento} className="flex-1 py-2.5 rounded-lg text-[12px] font-bold" style={{ backgroundColor: 'rgb(var(--tom-verde) / 0.10)', color: 'var(--wrap-ok)', border: '1px solid rgb(var(--tom-verde) / 0.28)' }}>Confirmar</button>
                         </div>
                       </>
                     )}
@@ -455,7 +441,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                           <button
                             onClick={() => { persist(); setCloseConfirm(false); onClose() }}
                             className="py-2.5 rounded-lg text-[12px] font-bold"
-                            style={{ backgroundColor: '#34d399', color: '#0a0c12' }}
+                            style={{ backgroundColor: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}
                           >
                             Salvar e fechar
                           </button>
@@ -482,12 +468,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
               <div className="flex items-center justify-between px-5 py-4 shrink-0" style={{ borderBottom: '1px solid var(--wrap-border)' }}>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[17px] font-bold text-ui-text font-display">OS #{os.numero}</span>
-                  <span
-                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
-                    style={{ backgroundColor: STATUS_COLOR[os.status] ?? 'rgba(255,255,255,0.08)', color: STATUS_TEXT[os.status] ?? '#f0f0f4' }}
-                  >
-                    {STATUS_LABEL[os.status]}
-                  </span>
+                  <Badge label={STATUS_LABEL[os.status]} variant={statusConfig[os.status].variant} />
                   {atrasada && (
                     <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/15 text-red-400 border border-red-500/30">ATRASADO</span>
                   )}
@@ -503,12 +484,23 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
               {/* ── Barra de resumo ── */}
               <div className="flex items-center justify-between gap-4 px-5 py-3 shrink-0 bg-surface-700" style={{ borderBottom: '1px solid var(--wrap-border)' }}>
                 <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-ui-text truncate">
-                    {cliente?.nome ?? '—'}
-                    {veiculo && <> · {veiculo.marca} {veiculo.modelo} {veiculo.ano} · {veiculo.cor}{veiculo.placa && <> · <span className="font-mono">{veiculo.placa}</span></>}</>}
-                  </p>
+                  {isMobile ? (
+                    <>
+                      <p className="text-[15px] font-bold text-ui-text truncate">{cliente?.nome ?? '—'}</p>
+                      {veiculo && (
+                        <p className="text-[13px] text-gray-400 truncate">
+                          {veiculo.marca} {veiculo.modelo}{veiculo.placa && <> · {veiculo.placa}</>}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-[13px] font-semibold text-ui-text truncate">
+                      {cliente?.nome ?? '—'}
+                      {veiculo && <> · {veiculo.marca} {veiculo.modelo} {veiculo.ano} · {veiculo.cor}{veiculo.placa && <> · <span className="font-mono">{veiculo.placa}</span></>}</>}
+                    </p>
+                  )}
                   <p className="text-[11px] text-gray-500 truncate mt-0.5">
-                    {os.servicos.map(s => s.nome).join(', ')} · Aberta em {fmtDate(os.dataCriacao)}
+                    {os.servicos.length > 0 && <>{os.servicos.map(s => s.nome).join(', ')} · </>}Aberta em {fmtDate(os.dataCriacao)}
                   </p>
                 </div>
                 <span className="text-[17px] font-bold text-ui-text shrink-0">{fmt(valorTotal)}</span>
@@ -647,7 +639,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                   <div className="flex items-center justify-between mb-3">
                     <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">Materiais Utilizados</p>
                     {custoMateriais > 0 && (
-                      <span className="text-[11px] font-semibold" style={{ color: '#ff6b35' }}>Custo: {fmt(custoMateriais)}</span>
+                      <span className="text-[11px] font-semibold" style={{ color: 'var(--wrap-warn)' }}>Custo: {fmt(custoMateriais)}</span>
                     )}
                   </div>
                   <MaterialSelector materiais={materiais} onChange={setMateriais} produtos={produtos} />
@@ -731,8 +723,8 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                         <button
                           onClick={handleMoverParaAguardando}
                           disabled={!gateOk}
-                          className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-[13px] font-bold transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:opacity-40"
-                          style={{ backgroundColor: '#34d399', color: '#0a0c12' }}
+                          className="w-full flex items-center justify-center gap-2 py-2 max-md:py-3 max-md:text-[15px] rounded-xl text-[13px] font-bold transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:opacity-40"
+                          style={{ backgroundColor: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}
                         >
                           <ArrowRight size={15} />
                           Mover para Aguardando
@@ -741,8 +733,8 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                     ) : os.status === 'em_andamento' ? (
                       <button
                         onClick={handleConcluir}
-                        className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-[13px] font-bold transition-opacity hover:opacity-90 active:scale-[0.98]"
-                        style={{ backgroundColor: '#34d399', color: '#0a0c12' }}
+                        className="w-full flex items-center justify-center gap-2 py-2 max-md:py-3 max-md:text-[15px] rounded-xl text-[13px] font-bold transition-opacity hover:opacity-90 active:scale-[0.98]"
+                        style={{ backgroundColor: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}
                       >
                         <CheckCircle2 size={15} />
                         Concluir
@@ -750,8 +742,8 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                     ) : nextAction && (
                       <button
                         onClick={() => mudarStatusOS(os.id, nextAction.proximo)}
-                        className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-[13px] font-bold transition-opacity hover:opacity-90 active:scale-[0.98]"
-                        style={{ backgroundColor: '#34d399', color: '#0a0c12' }}
+                        className="w-full flex items-center justify-center gap-2 py-2 max-md:py-3 max-md:text-[15px] rounded-xl text-[13px] font-bold transition-opacity hover:opacity-90 active:scale-[0.98]"
+                        style={{ backgroundColor: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}
                       >
                         <nextAction.icon size={15} />
                         {nextAction.label}
@@ -764,7 +756,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                   <button
                     onClick={() => setPagamentoConfirm(true)}
                     className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-[12px] font-semibold transition-opacity hover:opacity-80"
-                    style={{ backgroundColor: 'rgba(52,211,153,0.10)', color: '#34d399', border: '1px solid rgba(52,211,153,0.25)' }}
+                    style={{ backgroundColor: 'rgb(var(--tom-verde) / 0.10)', color: 'var(--wrap-ok)', border: '1px solid rgb(var(--tom-verde) / 0.28)' }}
                   >
                     Registrar pagamento
                   </button>
@@ -774,38 +766,45 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                   <button
                     onClick={() => setVoltarConfirm(true)}
                     className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-[12px] font-semibold transition-opacity hover:opacity-80"
-                    style={{ backgroundColor: 'rgba(232,48,74,0.10)', color: '#e8304a', border: '1px solid rgba(232,48,74,0.25)' }}
+                    style={{ backgroundColor: 'rgb(var(--tom-vermelho) / 0.08)', color: 'var(--wrap-danger)', border: '1px solid rgb(var(--tom-vermelho) / 0.28)' }}
                   >
                     <RotateCcw size={13} />
                     Voltar OS ao pátio
                   </button>
                 )}
 
-                {os.status !== 'concluido' && os.status !== 'cancelado' && (
-                  <button
-                    onClick={() => setCancelarConfirm(true)}
-                    className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-[12px] font-semibold transition-opacity hover:opacity-80"
-                    style={{ backgroundColor: 'rgba(232,48,74,0.10)', color: '#e8304a', border: '1px solid rgba(232,48,74,0.25)' }}
-                  >
-                    Cancelar OS
-                  </button>
-                )}
-
-                <div className={`grid gap-2 ${onExcluir ? 'grid-cols-4' : 'grid-cols-3'}`}>
-                  <button onClick={handleSalvar} className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors bg-surface-600 text-ui-text border border-ui-border hover:bg-surface-500">
-                    <Save size={13} /> Salvar
-                  </button>
-                  <button onClick={() => window.print()} className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors bg-surface-600 text-ui-text border border-ui-border hover:bg-surface-500">
-                    <Printer size={13} /> Imprimir
-                  </button>
-                  <button onClick={attemptClose} className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors bg-surface-600 text-ui-text border border-ui-border hover:bg-surface-500">
-                    Fechar
-                  </button>
-                  {onExcluir && (
-                    <button onClick={() => setExcluirConfirm(true)} className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors" style={{ backgroundColor: 'rgba(232,48,74,0.10)', color: '#e8304a', border: '1px solid rgba(232,48,74,0.25)' }}>
-                      <Trash2 size={13} /> Excluir OS
+                {/* Celular: duas colunas (Salvar/Imprimir em cima, vermelhos embaixo) e sem o Fechar — o X do topo já fecha */}
+                <div className="space-y-2 max-md:space-y-0 max-md:grid max-md:grid-cols-2 max-md:gap-2">
+                  {podeCancelar && (
+                    <button
+                      onClick={() => setCancelarConfirm(true)}
+                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-[12px] font-semibold transition-opacity hover:opacity-80 max-md:order-2 max-md:py-2.5 max-md:text-[13px]"
+                      style={{ backgroundColor: 'rgb(var(--tom-vermelho) / 0.08)', color: 'var(--wrap-danger)', border: '1px solid rgb(var(--tom-vermelho) / 0.28)' }}
+                    >
+                      Cancelar OS
                     </button>
                   )}
+
+                  <div className={`grid gap-2 max-md:contents ${onExcluir ? 'grid-cols-4' : 'grid-cols-3'}`}>
+                    <button onClick={handleSalvar} className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors bg-surface-600 text-ui-text border border-ui-border hover:bg-surface-500 max-md:order-1 max-md:py-2.5 max-md:text-[13px]">
+                      <Save size={13} /> Salvar
+                    </button>
+                    <button onClick={() => window.print()} className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors bg-surface-600 text-ui-text border border-ui-border hover:bg-surface-500 max-md:order-1 max-md:py-2.5 max-md:text-[13px]">
+                      <Printer size={13} /> Imprimir
+                    </button>
+                    <button onClick={attemptClose} className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors bg-surface-600 text-ui-text border border-ui-border hover:bg-surface-500 max-md:hidden">
+                      Fechar
+                    </button>
+                    {onExcluir && (
+                      <button
+                        onClick={() => setExcluirConfirm(true)}
+                        className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors max-md:order-3 max-md:py-2.5 max-md:text-[13px] ${podeCancelar ? '' : 'max-md:col-span-2'}`}
+                        style={{ backgroundColor: 'rgb(var(--tom-vermelho) / 0.08)', color: 'var(--wrap-danger)', border: '1px solid rgb(var(--tom-vermelho) / 0.28)' }}
+                      >
+                        <Trash2 size={13} /> Excluir OS
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </motion.div>

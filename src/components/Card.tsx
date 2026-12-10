@@ -12,8 +12,8 @@ export function Card({ children, className = '', padding = true, onClick }: Card
     <div
       onClick={onClick}
       className={[
-        'bg-surface-700 border border-ui-border rounded-[10px]',
-        padding ? 'p-5' : '',
+        'bg-surface-700 border border-ui-border rounded-[14px] shadow-card',
+        padding ? 'p-4 md:p-5' : '',
         onClick ? 'cursor-pointer hover:border-accent/40 transition-colors' : '',
         className,
       ]

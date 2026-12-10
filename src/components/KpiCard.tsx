@@ -21,7 +21,7 @@ function Sparkline({ data, positive }: SparklineProps) {
   const color = positive ? '#34d399' : '#ff6b35'
 
   return (
-    <svg width={W} height={H} className="overflow-visible opacity-80" aria-hidden>
+    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="overflow-visible opacity-80" aria-hidden>
       <polyline
         points={pts}
         fill="none"
@@ -29,6 +29,7 @@ function Sparkline({ data, positive }: SparklineProps) {
         strokeWidth={1.5}
         strokeLinecap="round"
         strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
       />
     </svg>
   )
@@ -49,7 +50,7 @@ export function KpiCard({ label, value, variacaoPct, variacaoLabel, sparkline, o
   return (
     <button
       onClick={onClick}
-      className="text-left rounded-[10px] p-4 transition-colors hover:border-[var(--wrap-border2)]"
+      className="text-left rounded-[14px] p-4 transition-colors hover:border-[var(--wrap-border2)]"
       style={{ background: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}
     >
       <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'var(--wrap-muted)' }}>
@@ -58,12 +59,12 @@ export function KpiCard({ label, value, variacaoPct, variacaoLabel, sparkline, o
       <p className="text-2xl font-bold mt-1.5" style={{ color: 'var(--wrap-text)' }}>{value}</p>
       <div className="flex items-end justify-between mt-2 gap-2">
         <div className={`flex items-center gap-1 text-xs font-semibold ${up ? 'text-emerald-400' : 'text-red-400'}`}>
-          <span>{up ? '▲' : '▼'} {Math.abs(variacaoPct)}%</span>
+          <span className="whitespace-nowrap">{up ? '▲' : '▼'} {Math.abs(variacaoPct)}%</span>
           <span className="font-normal text-[10px]" style={{ color: 'var(--wrap-muted)' }}>
             {variacaoLabel}
           </span>
         </div>
-        <div className={`hidden md:block ${up ? 'text-emerald-400' : 'text-orange-400'}`}>
+        <div className={`hidden md:block flex-1 min-w-[36px] max-w-[80px] ${up ? 'text-emerald-400' : 'text-orange-400'}`}>
           <Sparkline data={sparkline} positive={up} />
         </div>
       </div>

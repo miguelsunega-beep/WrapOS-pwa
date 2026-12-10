@@ -1,3 +1,6 @@
+/** Cor vinda de variável CSS (canais RGB separados por espaço), pra aceitar /opacidade. */
+const tom = nome => `rgb(var(--${nome}) / <alpha-value>)`
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
@@ -20,10 +23,31 @@ export default {
           border: 'var(--ui-border)',
           text:   'var(--ui-text)',
         },
+        /* Tons de TEXTO: escuros no tema claro, claros no tema escuro (valores em
+           src/index.css). Só os tons usados como texto foram trocados; os de fundo
+           (ex.: bg-emerald-500/10) continuam os padrões do Tailwind. */
+        gray: {
+          300: tom('tom-cinza-300'),
+          400: tom('tom-cinza-400'),
+          500: tom('tom-cinza-500'),
+          600: tom('tom-cinza-600'),
+          700: tom('tom-cinza-700'),
+        },
+        emerald: { 400: tom('tom-verde') },
+        red:     { 400: tom('tom-vermelho') },
+        amber:   { 400: tom('tom-ambar') },
+        orange:  { 400: tom('tom-laranja') },
+        blue:    { 300: tom('tom-azul'), 400: tom('tom-azul') },
+        purple:  { 400: tom('tom-roxo') },
       },
       fontFamily: {
-        sans:    ['DM Sans', 'Inter', 'system-ui', 'sans-serif'],
-        display: ['Syne', 'system-ui', 'sans-serif'],
+        sans:    ['Manrope', 'system-ui', 'sans-serif'],
+        display: ['Manrope', 'system-ui', 'sans-serif'],
+        mono:    ['Manrope', 'system-ui', 'sans-serif'],
+        placa:   ['"Barlow Semi Condensed"', '"Arial Narrow"', 'sans-serif'],
+      },
+      boxShadow: {
+        card: 'var(--card-shadow)',
       },
       keyframes: {
         shake: {

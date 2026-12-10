@@ -136,9 +136,9 @@ export function useRelatorios() {
   const lucro    = receitas - despesas
 
   const kpisFinanceiro: KpiRel[] = [
-    { label: 'Receitas',      value: fmtBRL(receitas), color: '#34d399' },
-    { label: 'Despesas',      value: fmtBRL(despesas), color: '#ff6b35' },
-    { label: 'Lucro Líquido', value: fmtBRL(lucro),    color: lucro >= 0 ? '#34d399' : '#e8304a' },
+    { label: 'Receitas',      value: fmtBRL(receitas), color: 'var(--wrap-ok)' },
+    { label: 'Despesas',      value: fmtBRL(despesas), color: 'var(--wrap-warn)' },
+    { label: 'Lucro Líquido', value: fmtBRL(lucro),    color: lucro >= 0 ? 'var(--wrap-ok)' : 'var(--wrap-danger)' },
   ]
 
   const chartData: ChartDataPoint[] = useMemo(() => {
@@ -192,7 +192,7 @@ export function useRelatorios() {
       valorFmt:  `${l.tipo === 'entrada' ? '+' : '-'}${fmtBRL(l.valor)}`,
       tipoStr:   l.tipo === 'entrada' ? '↑ Entrada' : '↓ Saída',
       tipoBg:    l.tipo === 'entrada' ? 'rgba(52,211,153,0.12)' : 'rgba(255,107,53,0.12)',
-      tipoColor: l.tipo === 'entrada' ? '#34d399' : '#ff6b35',
+      tipoColor: l.tipo === 'entrada' ? 'var(--wrap-ok)' : 'var(--wrap-warn)',
     })),
     [filtered],
   )
@@ -301,7 +301,7 @@ export function useRelatorios() {
         dias,
         badgeLabel: `${dias}d sem contato`,
         badgeBg:    dias >= 90 ? 'rgba(232,48,74,0.12)'  : dias >= 60 ? 'rgba(255,107,53,0.12)' : 'rgba(245,158,11,0.12)',
-        badgeColor: dias >= 90 ? '#e8304a'               : dias >= 60 ? '#ff6b35'               : '#f59e0b',
+        badgeColor: dias >= 90 ? 'var(--wrap-danger)'    : dias >= 60 ? 'var(--wrap-warn)'      : 'var(--wrap-ambar)',
       })
     })
     return result.sort((a, b) => b.dias - a.dias)
@@ -316,9 +316,9 @@ export function useRelatorios() {
 
   const kpisClientes: KpiRel[] = [
     { label: 'Total de Clientes', value: String(clientes.length), color: 'var(--wrap-text)' },
-    { label: 'Sem retorno 30d+',  value: String(sem30),           color: '#ff6b35'          },
-    { label: 'Sem retorno 60d+',  value: String(sem60),           color: '#e8304a'          },
-    { label: 'Taxa de Retorno',   value: `${taxaRetorno}%`,       color: '#34d399'          },
+    { label: 'Sem retorno 30d+',  value: String(sem30),           color: 'var(--wrap-warn)'   },
+    { label: 'Sem retorno 60d+',  value: String(sem60),           color: 'var(--wrap-danger)' },
+    { label: 'Taxa de Retorno',   value: `${taxaRetorno}%`,       color: 'var(--wrap-ok)'     },
   ]
 
   return {

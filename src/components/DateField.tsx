@@ -76,10 +76,10 @@ export function DateField({ value, onChange, min, placeholder = 'Selecione a dat
         type="button"
         onClick={() => setOpen(o => !o)}
         className="w-full flex items-center justify-between bg-surface-700 border border-ui-border rounded-lg px-3 py-2 text-sm text-left transition-colors hover:border-accent/40 focus:border-accent/50 outline-none"
-        style={{ color: selected ? 'var(--wrap-text, #f0f0f4)' : '#5a6070' }}
+        style={{ color: selected ? 'var(--wrap-text, #f0f0f4)' : 'var(--wrap-muted)' }}
       >
         <span>{label}</span>
-        <CalendarIcon size={14} style={{ color: '#5a6070' }} />
+        <CalendarIcon size={14} style={{ color: 'var(--wrap-muted)' }} />
       </button>
 
       {open && createPortal(

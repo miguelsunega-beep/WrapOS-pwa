@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { AbasOS } from '../components/AbasOS'
 import {
   Plus, Search, Trash2, Check, X,
   DollarSign, User, Wrench, MessageSquare, Zap, Link, Link2Off,
@@ -14,6 +15,7 @@ import { CheckinRapido } from '../components/CheckinRapido'
 import { ConcluirOSModal } from '../components/ConcluirOSModal'
 import { OSModal } from '../components/OSModal'
 import { DateField } from '../components/DateField'
+import { Placa } from '../components/Placa'
 import { isOSAtrasada } from '../lib/osStatus'
 import {
   useOrdemServico,
@@ -49,7 +51,7 @@ interface StatusCardsProps {
 
 function OSStatusCards({ counts, statusFilter, onToggle }: StatusCardsProps) {
   return (
-    <div className="flex overflow-x-auto gap-3 -mx-4 px-4 pb-1 snap-x [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-5 md:overflow-visible md:mx-0 md:px-0 md:pb-0">
+    <div className="flex overflow-x-auto gap-2 -mx-4 px-4 [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-5 md:gap-3 md:overflow-visible md:mx-0 md:px-0">
       {([
         { s: 'em_andamento',         label: 'Em Andamento',      color: 'text-amber-400',   ring: 'ring-amber-500/30'   },
         { s: 'aguardando_material',  label: 'Aguard. Material',  color: 'text-blue-400',    ring: 'ring-blue-500/30'    },
@@ -60,14 +62,14 @@ function OSStatusCards({ counts, statusFilter, onToggle }: StatusCardsProps) {
         <button
           key={item.s}
           onClick={() => onToggle(item.s)}
-          className={`text-left p-4 rounded-xl border transition-all shrink-0 min-w-[100px] snap-start md:min-w-0 md:shrink ${
+          className={`text-left transition-all shrink-0 border max-md:h-9 max-md:px-3 max-md:rounded-full max-md:flex max-md:items-center max-md:gap-1.5 md:p-4 md:rounded-xl md:min-w-0 md:shrink ${
             statusFilter === item.s
               ? `bg-surface-700 border-ui-border ring-2 ${item.ring}`
               : 'bg-surface-800 border-ui-border hover:border-gray-600'
           }`}
         >
-          <p className="text-[11px] text-gray-500 font-medium">{item.label}</p>
-          <p className={`text-2xl font-bold mt-1.5 ${item.color}`}>{counts[item.s]}</p>
+          <p className="text-[13px] md:text-[11px] text-gray-500 font-medium whitespace-nowrap">{item.label}</p>
+          <p className={`text-[13px] font-extrabold md:text-2xl md:font-bold md:mt-1.5 ${item.color}`}>{counts[item.s]}</p>
         </button>
       ))}
     </div>
@@ -88,7 +90,7 @@ interface OSListProps {
 function OSList({ filtered, onOpen, onConfirmarDelete, clienteNome, veiculoLabel, getVeiculo }: OSListProps) {
   return (
     <Card padding={false}>
-      <div className="px-4 py-4 border-b border-ui-border flex justify-between items-center">
+      <div className="hidden md:flex px-4 py-4 border-b border-ui-border justify-between items-center">
         <div>
           <h2 className="text-sm font-semibold text-ui-text">Todas as Ordens</h2>
           <p className="text-gray-600 text-xs mt-0.5">{filtered.length} encontradas</p>
@@ -153,29 +155,30 @@ function OSList({ filtered, onOpen, onConfirmarDelete, clienteNome, veiculoLabel
           const v  = getVeiculo(os.veiculoId)
           const sc = statusConfig[os.status]
           return (
-            <button key={os.id} onClick={() => onOpen(os)} className="p-4 text-left hover:bg-surface-600/40 transition-colors flex flex-col gap-2">
-              <div className="flex justify-between items-start w-full">
-                <div>
-                  <span className="text-xs font-mono text-accent font-bold bg-accent/10 px-1.5 py-0.5 rounded mr-2">#{os.numero}</span>
-                  <span className="text-sm font-semibold text-ui-text">{clienteNome(os.clienteId)}</span>
-                </div>
-                <span className="text-sm font-bold text-ui-text">{fmt(os.valorTotal)}</span>
-              </div>
-              <div className="flex justify-between items-end w-full">
-                <div>
-                  <p className="text-xs text-gray-400">{veiculoLabel(os.veiculoId)} <span className="text-[10px] uppercase ml-1">({v?.placa ?? '—'})</span></p>
-                  <p className="text-[11px] text-gray-500 mt-1 truncate max-w-[200px]">{os.servicos.map(s => s.nome).join(', ')}</p>
-                </div>
-                <div className="flex flex-col items-end gap-1">
-                  <Badge label={sc.label} variant={sc.variant} />
-                  {isOSAtrasada(os) && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/15 text-red-400 border border-red-500/30">ATRASADO</span>
-                  )}
-                  {os.status === 'concluido' && os.statusPagamento === 'a_receber' && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">A RECEBER</span>
-                  )}
-                </div>
-              </div>
+            <button
+              key={os.id}
+              onClick={() => onOpen(os)}
+              className="w-full grid grid-cols-[78px_minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-3 text-left active:bg-surface-600"
+            >
+              <Placa placa={v?.placa} />
+              <span className="min-w-0">
+                <span className="line-clamp-2 text-[15px] font-bold leading-snug text-ui-text">
+                  {v ? `${v.marca} ${v.modelo}` : 'Sem veículo'}
+                </span>
+                <span className="block text-[13px] text-gray-500 truncate">{clienteNome(os.clienteId)}</span>
+                <span className="block text-[13px] text-gray-500 truncate">
+                  OS {os.numero}{os.servicos.length > 0 && `, ${os.servicos.map(s => s.nome).join(', ')}`}
+                </span>
+              </span>
+              <span className="flex flex-col items-end gap-1">
+                <Badge label={sc.label} variant={sc.variant} />
+                {isOSAtrasada(os) ? (
+                  <span className="text-[12px] font-bold text-red-400">atrasada</span>
+                ) : os.status === 'concluido' && os.statusPagamento === 'a_receber' ? (
+                  <span className="text-[12px] font-bold text-amber-400">a receber</span>
+                ) : null}
+                <span className="text-[14px] font-extrabold text-ui-text">{fmt(os.valorTotal)}</span>
+              </span>
             </button>
           )
         })}
@@ -215,6 +218,7 @@ export function OrdemServico() {
   const [dropdownOpen, setDropdown]     = useState(false)
   const dropdownRef                     = useRef<HTMLDivElement>(null)
   const location                        = useLocation()
+  const navigate                        = useNavigate()
 
   // ── Click-outside: autocomplete dropdown ──────────────────────
   useEffect(() => {
@@ -229,12 +233,16 @@ export function OrdemServico() {
   // ── Wrapper functions ─────────────────────────────────────────
   const onNova   = () => { resetForm(); setDropdown(false); setNovaOSOpen(true) }
 
-  // ── Auto-open Nova OS from navigation state (Início → Nova OS) ──
+  // ── Auto-open Nova OS from navigation state (Início → Nova OS, atalho "+") ──
+  // location.key muda a cada navegação: o atalho abre mesmo com a tela de OS já aberta.
   useEffect(() => {
     const state = location.state as { novaOS?: boolean } | null
-    if (state?.novaOS) onNova()
+    if (!state?.novaOS) return
+    onNova()
+    // Consome o atalho: sem isso, recarregar a página abriria a Nova OS de novo.
+    navigate(location.pathname, { replace: true })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [location.key])
   const onSalvar = async () => { if (await handleSalvar()) setNovaOSOpen(false) }
   const onCriarClienteInline = async () => { await handleCriarClienteInline() }
 
@@ -250,7 +258,8 @@ export function OrdemServico() {
             {totalOS} OS — {counts.em_andamento + counts.aguardando_material} em aberto
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        {/* No celular estes dois botões ficam no "+" da barra de baixo */}
+        <div className="hidden md:flex items-center gap-2">
           <button
             onClick={() => setCheckinOpen(true)}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all bg-accent/10 text-accent border border-accent/30 hover:bg-accent/15 md:bg-transparent md:text-gray-400 md:border-ui-border md:hover:text-accent md:hover:border-accent/40 md:hover:bg-accent/5"
@@ -262,6 +271,8 @@ export function OrdemServico() {
           </Button>
         </div>
       </div>
+
+      <AbasOS />
 
       {/* Status cards (filtro clicável) */}
       <OSStatusCards
@@ -359,7 +370,7 @@ export function OrdemServico() {
                       <button
                         key={c.id}
                         onMouseDown={() => { selecionarCliente(c.id, c.nome); setDropdown(false) }}
-                        className="w-full text-left px-3 py-2.5 hover:bg-surface-600 border-b border-ui-border/50 last:border-0 transition-colors"
+                        className="w-full text-left px-3 py-2.5 hover:bg-surface-600 border-b border-ui-border last:border-0 transition-colors"
                       >
                         <p className="text-sm font-medium text-ui-text">{c.nome}</p>
                         <p className="text-[11px] text-gray-500 mt-0.5">{c.telefone} · {c.cpf}</p>
@@ -423,7 +434,7 @@ export function OrdemServico() {
                           <input value={novoCli.telefone} onChange={e => setNovoCli(p => ({ ...p, telefone: e.target.value }))} placeholder="(11) 99999-0000" className={inputCls} />
                         </div>
                       </div>
-                      <div className="pt-1 border-t border-ui-border/50">
+                      <div className="pt-1 border-t border-ui-border">
                         <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-2">Veículo (opcional)</p>
                         <div className="grid grid-cols-2 gap-3">
                           <div>
@@ -575,7 +586,7 @@ export function OrdemServico() {
               </div>
 
               {form.comissaoAtiva && (
-                <div className="space-y-2.5 pt-1 border-t border-ui-border/50">
+                <div className="space-y-2.5 pt-1 border-t border-ui-border">
                   <div className="flex gap-2">
                     {(['percentual', 'fixo'] as const).map(tipo => (
                       <button

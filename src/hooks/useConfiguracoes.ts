@@ -4,6 +4,7 @@ import { Palette } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useTheme } from '../context/ThemeContext'
+import { corDaLoja } from '../utils/colors'
 import { resetarDadosTeste } from '../utils/resetDadosTeste'
 import type { Servico } from '../types'
 
@@ -48,7 +49,7 @@ export function useConfiguracoes(role: string) {
   // ── Operacional form ───────────────────────────────────────────
   const [op, setOp] = useState<OpForm>({
     comissaoPadrao: String(configuracoes.comissaoPadrao),
-    corPrimaria:    configuracoes.corPrimaria,
+    corPrimaria:    corDaLoja(configuracoes.corPrimaria),
   })
 
   // `configuracoes` chega assíncrono do Supabase — no mount desta página ele
@@ -68,7 +69,7 @@ export function useConfiguracoes(role: string) {
   useEffect(() => {
     setOp({
       comissaoPadrao: String(configuracoes.comissaoPadrao),
-      corPrimaria:    configuracoes.corPrimaria,
+      corPrimaria:    corDaLoja(configuracoes.corPrimaria),
     })
   }, [configuracoes.comissaoPadrao, configuracoes.corPrimaria])
 

@@ -56,7 +56,7 @@ export function ActionButton({
       onClick={handle}
       disabled={isLoading || disabled}
       className={[
-        'inline-flex items-center gap-2 rounded-lg font-medium transition-all',
+        'inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold transition-all',
         'disabled:opacity-60 disabled:cursor-not-allowed',
         isError ? 'animate-shake' : '',
         isSuccess ? '!bg-emerald-500/15 !border-emerald-500/30 !text-emerald-400' : variants[variant],

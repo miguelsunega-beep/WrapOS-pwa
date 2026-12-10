@@ -5,6 +5,7 @@ import { Search, X, Check, Zap, Loader2, Car, Plus } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { todayLocal } from '../lib/dateUtils'
 import { VeiculoMarcaModeloSelect } from './VeiculoMarcaModeloSelect'
+import { useIsMobile } from '../hooks/useBreakpoint'
 import type { Cliente, Veiculo } from '../types'
 
 // ── Helpers ─────────────────────────────────────────────────────────
@@ -102,7 +103,7 @@ function SecaoCliente({
                   <button
                     key={c.id}
                     onMouseDown={() => onSelecionar(c)}
-                    className="w-full text-left px-3 py-2.5 hover:bg-surface-600 border-b border-ui-border/50 last:border-0 transition-colors"
+                    className="w-full text-left px-3 py-2.5 hover:bg-surface-600 border-b border-ui-border last:border-0 transition-colors"
                   >
                     <p className="text-sm font-medium text-ui-text">{c.nome}</p>
                     <p className="text-[11px] text-gray-500 mt-0.5">{c.telefone}</p>
@@ -229,6 +230,7 @@ export function CheckinRapido({
     adicionarClienteSequencial, adicionarVeiculoSequencial, adicionarOSSequencial,
   } = useApp()
 
+  const isMobile = useIsMobile()
   const [salvando, setSalvando] = useState(false)
 
   // Cliente
@@ -390,7 +392,8 @@ export function CheckinRapido({
                 <div className="w-7 h-7 rounded-lg bg-accent/15 flex items-center justify-center">
                   <Zap size={14} className="text-accent" />
                 </div>
-                <h2 className="text-base font-bold text-ui-text">Check-in Rápido</h2>
+                {/* No celular o atalho se chama "Dar entrada", então a janela também */}
+                <h2 className="text-base font-bold text-ui-text">{isMobile ? 'Dar entrada' : 'Check-in Rápido'}</h2>
               </div>
               <button
                 onClick={onClose}
@@ -462,7 +465,7 @@ export function CheckinRapido({
               >
                 {salvando
                   ? <><Loader2 size={14} className="animate-spin" /> Salvando...</>
-                  : <><Check size={14} /> Confirmar check-in</>
+                  : <><Check size={14} /> {isMobile ? 'Confirmar entrada' : 'Confirmar check-in'}</>
                 }
               </button>
             </div>

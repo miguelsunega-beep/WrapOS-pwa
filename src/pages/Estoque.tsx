@@ -90,7 +90,7 @@ export function Estoque() {
   const editandoProduto = produtoModal === 'editar'
 
   return (
-    <div className="px-6 py-5 space-y-5 md:p-6">
+    <div className="p-4 space-y-5 md:p-6">
 
       {/* Header */}
       <div className="flex items-center justify-between">
@@ -104,19 +104,19 @@ export function Estoque() {
         </Button>
       </div>
 
-      {/* KPIs com Carrossel Mobile */}
-      <div className="flex overflow-x-auto pb-2 -mx-6 px-6 md:mx-0 md:px-0 md:grid md:grid-cols-4 gap-3 snap-x [&::-webkit-scrollbar]:hidden">
+      {/* KPIs: 2 por linha no celular */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {kpisEstoque.map((item) => {
           const Icon = item.icon
           return (
-            <div key={item.label} className="min-w-[220px] md:min-w-0 shrink-0 snap-start">
+            <div key={item.label} className="min-w-0 [&>div]:h-full">
               <Card>
                 <div className="flex items-start justify-between">
                   <div>
                     <p className="text-[11px] text-gray-500 font-medium uppercase tracking-wider">{item.label}</p>
                     <p className={`text-2xl font-bold mt-1.5 ${item.color}`}>{item.value}</p>
                   </div>
-                  <div className={`w-9 h-9 ${item.bg} rounded-xl flex items-center justify-center shrink-0`}>
+                  <div className={`max-md:hidden w-9 h-9 ${item.bg} rounded-xl flex items-center justify-center shrink-0`}>
                     <Icon size={17} className={item.color} />
                   </div>
                 </div>
@@ -176,7 +176,7 @@ export function Estoque() {
                   <td className="py-3.5 px-4">
                     <div className="flex items-center gap-2.5">
                       <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${produto.critico ? 'bg-accent/10' : 'bg-surface-600'}`}>
-                        <Package size={14} className={produto.critico ? 'text-accent' : 'text-gray-500'} />
+                        <Package size={14} className={produto.critico ? 'text-red-400' : 'text-gray-500'} />
                       </div>
                       <div>
                         <p className="text-sm font-medium text-ui-text leading-tight">{produto.nome}</p>
@@ -186,7 +186,7 @@ export function Estoque() {
                   </td>
                   <td className="py-3.5 px-4 text-sm text-gray-400">{produto.categoria}</td>
                   <td className="py-3.5 px-4 text-sm text-gray-500">{produto.fornecedor}</td>
-                  <td className={`py-3.5 px-4 text-sm font-bold ${produto.critico ? 'text-accent' : 'text-ui-text'}`}>
+                  <td className={`py-3.5 px-4 text-sm font-bold ${produto.critico ? 'text-red-400' : 'text-ui-text'}`}>
                     {produto.quantidade}
                   </td>
                   <td className="py-3.5 px-4 text-sm text-gray-500">{produto.minimo}</td>
@@ -222,7 +222,7 @@ export function Estoque() {
               <div className="flex justify-between items-start w-full">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${produto.critico ? 'bg-accent/10' : 'bg-surface-600'}`}>
-                    <Package size={18} className={produto.critico ? 'text-accent' : 'text-gray-500'} />
+                    <Package size={18} className={produto.critico ? 'text-red-400' : 'text-gray-500'} />
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ui-text truncate">{produto.nome}</p>
@@ -234,7 +234,7 @@ export function Estoque() {
               <div className="grid grid-cols-3 gap-2 mt-1">
                 <div className="bg-surface-700 rounded-lg p-2 text-center border border-ui-border">
                   <p className="text-[9px] text-gray-500 uppercase">Estoque</p>
-                  <p className={`text-sm font-bold mt-0.5 ${produto.critico ? 'text-accent' : 'text-ui-text'}`}>{produto.quantidade}</p>
+                  <p className={`text-sm font-bold mt-0.5 ${produto.critico ? 'text-red-400' : 'text-ui-text'}`}>{produto.quantidade}</p>
                 </div>
                 <div className="bg-surface-700 rounded-lg p-2 text-center border border-ui-border">
                   <p className="text-[9px] text-gray-500 uppercase">Mínimo</p>
@@ -246,7 +246,7 @@ export function Estoque() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 mt-2 pt-2 border-t border-ui-border/50">
+              <div className="flex items-center gap-2 mt-2 pt-2 border-t border-ui-border">
                 <button onClick={() => { prepararEditar(produto); setProdutoModal('editar') }} className="flex-1 py-2 rounded-lg bg-surface-600 text-gray-300 text-xs font-medium flex justify-center items-center gap-1.5"><Pencil size={13}/> Editar</button>
                 <button onClick={() => abrirEntrada(produto)} className="flex-1 py-2 rounded-lg bg-emerald-500/10 text-emerald-400 text-xs font-medium flex justify-center items-center gap-1.5"><PackagePlus size={13}/> Entrar</button>
                 <button onClick={() => abrirBaixa(produto)} className="flex-1 py-2 rounded-lg bg-amber-500/10 text-amber-400 text-xs font-medium flex justify-center items-center gap-1.5"><PackageMinus size={13}/> Baixar</button>
@@ -356,7 +356,7 @@ export function Estoque() {
                   style={{ backgroundColor: 'rgba(52,211,153,0.06)', border: '1px solid rgba(52,211,153,0.18)' }}
                 >
                   <span className="text-xs text-gray-500">Custo por metro calculado</span>
-                  <span className="text-sm font-bold" style={{ color: '#34d399' }}>
+                  <span className="text-sm font-bold" style={{ color: 'var(--wrap-ok)' }}>
                     {custoPorMetroStr}
                   </span>
                 </div>
@@ -437,7 +437,7 @@ export function Estoque() {
       >
         {entradaProduto && (
           <div className="space-y-4">
-            <div className="bg-surface-700 rounded-xl px-4 py-3 flex items-center gap-3">
+            <div className="bg-surface-700 border border-ui-border rounded-xl px-4 py-3 flex items-center gap-3">
               <div className="w-8 h-8 bg-emerald-500/10 rounded-lg flex items-center justify-center shrink-0">
                 <Package size={15} className="text-emerald-400" />
               </div>
@@ -478,7 +478,7 @@ export function Estoque() {
       >
         {baixaProduto && (
           <div className="space-y-4">
-            <div className="bg-surface-700 rounded-xl px-4 py-3 flex items-center gap-3">
+            <div className="bg-surface-700 border border-ui-border rounded-xl px-4 py-3 flex items-center gap-3">
               <div className="w-8 h-8 bg-amber-500/10 rounded-lg flex items-center justify-center shrink-0">
                 <Package size={15} className="text-amber-400" />
               </div>
@@ -538,7 +538,7 @@ export function Estoque() {
       >
         {historicoProduto && (
           <div className="space-y-4">
-            <div className="bg-surface-700 rounded-xl px-4 py-3 flex items-center gap-3">
+            <div className="bg-surface-700 border border-ui-border rounded-xl px-4 py-3 flex items-center gap-3">
               <div className="w-8 h-8 bg-blue-500/10 rounded-lg flex items-center justify-center shrink-0">
                 <History size={15} className="text-blue-400" />
               </div>

@@ -15,7 +15,7 @@ export function PulsoPatioBar({ aguardando, execucao, concluido, onAbrir }: Puls
 
   return (
     <div
-      className="rounded-[10px] p-5"
+      className="rounded-[14px] p-5"
       style={{ background: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}
     >
       <div className="flex items-center justify-between mb-3">

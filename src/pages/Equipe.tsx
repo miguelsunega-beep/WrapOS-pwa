@@ -8,6 +8,7 @@ import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Modal } from '../components/Modal'
 import { useEquipe } from '../hooks/useEquipe'
+import { useIsMobile } from '../hooks/useBreakpoint'
 
 export function Equipe() {
   const {
@@ -31,6 +32,7 @@ export function Equipe() {
     resetMetaForm,
     salvarMeta,
   } = useEquipe()
+  const isMobile = useIsMobile()
 
   const [modal,        setModal]        = useState<'novo' | 'editar' | null>(null)
   const [deletarId,    setDeletarId]    = useState<string | null>(null)
@@ -55,10 +57,10 @@ export function Equipe() {
   const labelCls = 'block text-xs font-medium text-gray-400 mb-1.5'
 
   return (
-    <div className="p-6 space-y-5" style={{ backgroundColor: 'var(--wrap-bg)', minHeight: '100%' }}>
+    <div className="p-4 md:p-6 space-y-5" style={{ backgroundColor: 'var(--wrap-bg)', minHeight: '100%' }}>
 
       {/* Header + tabs */}
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-ui-text font-display">Equipe</h1>
           <div className="flex items-center gap-1 mt-3">
@@ -81,8 +83,8 @@ export function Equipe() {
           <Button onClick={abrirNovo}><Plus size={15} /> Novo Instalador</Button>
         )}
         {aba === 'metas' && (
-          <div className="flex items-center gap-3">
-            <span className="text-sm" style={{ color: 'var(--wrap-muted)' }}>
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="text-sm max-md:hidden" style={{ color: 'var(--wrap-muted)' }}>
               <Target size={14} className="inline mr-1" style={{ color: 'var(--wrap-accent)' }} />
               {diasRestantes} dias restantes
             </span>
@@ -95,7 +97,7 @@ export function Equipe() {
       {aba === 'equipe' && (
         <>
           {/* KPIs */}
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {kpisEquipe.map(item => {
               const Icon = item.icon
               return (
@@ -105,7 +107,7 @@ export function Equipe() {
                       <p className="text-[11px] text-gray-500 font-medium uppercase tracking-wider">{item.label}</p>
                       <p className={`text-2xl font-bold mt-1.5 ${item.color}`}>{item.value}</p>
                     </div>
-                    <div className={`w-9 h-9 ${item.bg} rounded-xl flex items-center justify-center shrink-0`}>
+                    <div className={`max-md:hidden w-9 h-9 ${item.bg} rounded-xl flex items-center justify-center shrink-0`}>
                       <Icon size={17} className={item.color} />
                     </div>
                   </div>
@@ -123,10 +125,10 @@ export function Equipe() {
               <Button onClick={abrirNovo}><Plus size={14} /> Adicionar Instalador</Button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {instaladoresComStats.map(inst => (
                 <Card key={inst.id} className="group relative">
-                  <div className="absolute top-3 right-3 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="max-md:hidden absolute top-3 right-3 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button onClick={() => { prepararEditar(inst); setModal('editar') }} className="p-1.5 rounded-lg hover:bg-surface-600 text-gray-600 hover:text-ui-text transition-colors"><Pencil size={13} /></button>
                     <button onClick={() => setDeletarId(inst.id)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-gray-600 hover:text-red-400 transition-colors"><Trash2 size={13} /></button>
                   </div>
@@ -152,6 +154,13 @@ export function Equipe() {
                     <div><p className="text-[10px] text-gray-600 uppercase tracking-wider">OS no Mês</p><p className="text-sm font-bold text-ui-text mt-0.5">{inst.osMesCount}</p></div>
                     <div><p className="text-[10px] text-gray-600 uppercase tracking-wider">Faturado</p><p className="text-sm font-bold text-emerald-400 mt-0.5">{inst.faturadoMesStr}</p></div>
                   </div>
+                  {/* Celular: não existe "passar o mouse", as ações ficam sempre à vista */}
+                  {isMobile && (
+                    <div className="grid grid-cols-2 gap-2 mt-4">
+                      <Button variant="secondary" onClick={() => { prepararEditar(inst); setModal('editar') }}><Pencil size={14} /> Editar</Button>
+                      <Button variant="danger" onClick={() => setDeletarId(inst.id)}><Trash2 size={14} /> Excluir</Button>
+                    </div>
+                  )}
                 </Card>
               ))}
             </div>
@@ -162,10 +171,10 @@ export function Equipe() {
       {/* ── ABA: METAS ── */}
       {aba === 'metas' && (
         <>
-          <p className="text-[12px] capitalize" style={{ color: 'var(--wrap-muted)' }}>Acompanhamento de metas — {mesLabel}</p>
+          <p className="text-[12px] first-letter:uppercase" style={{ color: 'var(--wrap-muted)' }}><span className="max-md:hidden">Acompanhamento de metas — </span>{mesLabel}<span className="md:hidden"> · {diasRestantes} dias restantes</span></p>
 
           {/* Meta cards */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {metaCards.map(m => (
               <Card key={m.titulo}>
                 <div className="flex items-center justify-between mb-3">
@@ -173,7 +182,7 @@ export function Equipe() {
                   <span className={`text-xs font-bold ${m.pct >= 100 ? 'text-emerald-400' : m.pct >= 70 ? 'text-amber-400' : 'text-accent'}`}>{m.pct}%</span>
                 </div>
                 <div className="h-1.5 bg-surface-600 rounded-full overflow-hidden mb-3">
-                  <div className={`h-full rounded-full bg-gradient-to-r ${m.cor} transition-all duration-700`} style={{ width: `${Math.min(m.pct, 100)}%` }} />
+                  <div className={`h-full rounded-full ${m.cor} transition-all duration-700`} style={{ width: `${Math.min(m.pct, 100)}%` }} />
                 </div>
                 <div className="flex justify-between text-[11px] text-gray-600">
                   <span>{m.display(m.atual)}</span>
@@ -191,9 +200,9 @@ export function Equipe() {
             </div>
             <div className="divide-y divide-ui-border">
               {ranking.map(tec => (
-                <div key={tec.id} className="px-5 py-4 flex items-center gap-4">
+                <div key={tec.id} className="px-5 py-4 flex items-center gap-4 max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-2.5 max-md:px-4">
                   <span className="text-xl w-8 shrink-0">{tec.posicao}</span>
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-ui-text">{tec.nome}</p>
                     <p className="text-xs text-gray-500">{tec.osMes} OS concluídas no mês</p>
                   </div>
@@ -201,9 +210,9 @@ export function Equipe() {
                     <p className="text-sm font-bold text-ui-text">{tec.faturadoStr}</p>
                     <p className="text-[11px] text-gray-600">faturados</p>
                   </div>
-                  <div className="w-24">
+                  <div className="w-24 max-md:w-full">
                     <div className="h-1.5 bg-surface-600 rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-accent to-pink-600 rounded-full" style={{ width: `${(tec.faturado / maxFaturado) * 100}%` }} />
+                      <div className="h-full bg-accent rounded-full" style={{ width: `${(tec.faturado / maxFaturado) * 100}%` }} />
                     </div>
                   </div>
                 </div>
