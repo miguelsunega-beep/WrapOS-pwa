@@ -8,17 +8,16 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Wrapos',
-        short_name: 'Wrapos',
-        theme_color: '#0c0c18',
-        background_color: '#0c0c18',
+        name: 'WrapOS',
+        short_name: 'WrapOS',
+        // Visual Acetinado: abertura no fundo claro (o ThemeContext ajusta a cor da barra em tempo real)
+        theme_color: '#f1f2f5',
+        background_color: '#f1f2f5',
         display: 'standalone',
         icons: [
-          {
-            src: '/icon-192.png',
-            sizes: '192x192',
-            type: 'image/png'
-          }
+          { src: '/icon-192.png',          sizes: '192x192', type: 'image/png' },
+          { src: '/icon-512.png',          sizes: '512x512', type: 'image/png' },
+          { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ]
       }
     })
