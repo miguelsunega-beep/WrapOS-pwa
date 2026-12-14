@@ -10,7 +10,7 @@ Testes: Playwright (e2e/) — 6 specs cobrindo fluxo principal de OS, OS a receb
 - src/layouts/MainLayout.tsx — layout principal
 - src/pages/ — Home (Início), Patio, OrdemServico, Agendamento, Clientes, Financeiro, Estoque, Equipe, Metas (⚠️ código morto — ver nota abaixo), Avisos (⚠️ código morto — ver nota abaixo), Relatorios, Configuracoes, MigrarPerfilAntigo
 - src/hooks/ — um hook por página, contém toda a lógica de negócio (useHome, usePatio, useOrdemServico, useAgendamento, useClientes, useFinanceiro, useEstoque, useEquipe, useMetas, useAvisos, useRelatorios, useConfiguracoes, useMigrarPerfilAntigo, + usePlacaLookup, useCepLookup, useClientesSupabase, useVeiculosSupabase, useOrdensServicoSupabase, useProdutosSupabase, useLancamentosSupabase, useAgendamentosSupabase, useInstaladoresSupabase, useGarantiasSupabase, useServicosSupabase, useMetasSupabase, useConfiguracoesSupabase)
-- src/lib/ — funções puras de status/regra reaproveitadas entre hooks (agendamentoStatus.ts, osStatus.ts, patioEtapa.ts)
+- src/lib/ — funções puras de status/regra reaproveitadas entre hooks (agendamentoStatus.ts, osStatus.ts, patioEtapa.ts). `isOSEmAberto` (osStatus.ts) é a regra única de "em aberto": tudo que não está concluído nem cancelado (inclui check-in e aguardando aprovação) — usada no contador e no filtro da tela de OS (dez/2026)
 - src/components/ — ActionButton, Badge, Button, Card, Modal, Table, BoxCard, CarSilhouette, AgendaGrid, CheckinRapido, ConcluirOSModal, DateField, OSDrawer, SearchSpotlight, StatusQuickEdit, LoginPage, ProtectedRoute, ContaNaoVinculada
 - src/types/index.ts — todos os tipos TypeScript
 - src/utils/backup.ts — exportarBackup()/importarBackup() para backup manual do localStorage (ver "Backup manual" abaixo)

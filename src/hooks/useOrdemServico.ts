@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext'
 import { useDraftState } from './useDraftState'
 import { usePersistedViewState, umDe } from './usePersistedViewState'
 import { todayLocal } from '../lib/dateUtils'
+import { isOSEmAberto } from '../lib/osStatus'
 import type { StatusOS, BadgeVariant, OrdemServico, Agendamento } from '../types'
 
 // ── Constants ──────────────────────────────────────────────────────
@@ -163,7 +164,7 @@ export function useOrdemServico() {
       const matchS = statusFilter === 'todos'
         ? true
         : statusFilter === 'abertos'
-          ? (os.status === 'em_andamento' || os.status === 'aguardando_material')
+          ? isOSEmAberto(os)
           : os.status === statusFilter
       return matchQ && matchS
     })
@@ -179,6 +180,7 @@ export function useOrdemServico() {
   }, {} as Record<StatusOS, number>)
 
   const totalOS = ordens.length
+  const emAberto = ordens.filter(isOSEmAberto).length
 
   // ── New OS form derived values ────────────────────────────────
   // clientes inativos não aparecem na busca (silenciosamente, sem aviso)
@@ -448,7 +450,7 @@ export function useOrdemServico() {
     statusFilter, setStatusFilter,
 
     // list
-    filtered, counts, totalOS,
+    filtered, counts, totalOS, emAberto,
 
     // OS aberta no OSModal
     osAberta, setOsAberta,

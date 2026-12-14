@@ -52,8 +52,9 @@ interface StatusCardsProps {
 
 function OSStatusCards({ counts, statusFilter, onToggle }: StatusCardsProps) {
   return (
-    <div className="flex overflow-x-auto gap-2 -mx-4 px-4 [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-5 md:gap-3 md:overflow-visible md:mx-0 md:px-0">
+    <div className="flex overflow-x-auto gap-2 -mx-4 px-4 [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-6 md:gap-3 md:overflow-visible md:mx-0 md:px-0">
       {([
+        { s: 'checkin',              label: 'Check-in',          color: 'text-accent',      ring: 'ring-accent/30'      },
         { s: 'em_andamento',         label: 'Em Andamento',      color: 'text-amber-400',   ring: 'ring-amber-500/30'   },
         { s: 'aguardando_material',  label: 'Aguard. Material',  color: 'text-blue-400',    ring: 'ring-blue-500/30'    },
         { s: 'aguardando_aprovacao', label: 'Aguard. Aprovação', color: 'text-purple-400',  ring: 'ring-purple-500/30'  },
@@ -195,7 +196,7 @@ export function OrdemServico() {
     servicos, instaladores,
     search, setSearch,
     statusFilter, setStatusFilter,
-    filtered, counts, totalOS,
+    filtered, counts, totalOS, emAberto,
     osAberta, setOsAberta,
     confirmarDelete, setConfirmarDelete, handleDelete, excluirOS,
     concluirOSData, setConcluirOSData,
@@ -263,7 +264,7 @@ export function OrdemServico() {
         <div>
           <h1 className="text-xl font-bold text-ui-text">Ordens de Serviço</h1>
           <p className="text-gray-500 text-xs mt-0.5">
-            {totalOS} OS — {counts.em_andamento + counts.aguardando_material} em aberto
+            {totalOS} OS — {emAberto} em aberto
           </p>
         </div>
         {/* No celular estes dois botões ficam no "+" da barra de baixo */}
