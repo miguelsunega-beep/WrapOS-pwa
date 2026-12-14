@@ -493,7 +493,9 @@ export function Clientes() {
                 { key: 'geral',     label: 'Visão Geral',                              icon: LayoutDashboard },
                 { key: 'veiculos',  label: `Veículos (${detVeics.length})`,            icon: Car             },
                 { key: 'historico', label: `Histórico de OS (${detOsCliente.length})`, icon: ClipboardList   },
-                { key: 'garantias', label: `Garantias (${detGarantias.length})`,       icon: Shield          },
+                // Aba Garantias escondida (dez/2026): o Miguel vai repensar garantia depois.
+                // Os dados continuam no banco e a aba volta tirando este comentário.
+                // { key: 'garantias', label: `Garantias (${detGarantias.length})`,       icon: Shield          },
               ] as { key: 'geral' | 'veiculos' | 'historico' | 'garantias'; label: string; icon: typeof Car }[]).map(tab => (
                 <button
                   key={tab.key}

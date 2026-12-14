@@ -54,6 +54,9 @@ function normalizarConfiguracoes(row: Record<string, unknown>): Configuracoes {
     notifEstoque:   (row.notifEstoque as boolean | null) ?? undefined,
     notifGarantia:  (row.notifGarantia as boolean | null) ?? undefined,
     notifPosVenda:  (row.notifPosVenda as boolean | null) ?? undefined,
+    cnpj:           (row.cnpj as string | null) ?? undefined,
+    endereco:       (row.endereco as string | null) ?? undefined,
+    logo:           (row.logo as string | null) ?? undefined,
   }
 }
 
@@ -63,6 +66,7 @@ function paraLinha(id: string, lojaId: string, c: Configuracoes) {
     nomeLoja: c.nomeLoja, cidade: c.cidade, telefone: c.telefone, email: c.email,
     corPrimaria: c.corPrimaria, numeroBoxes: c.numeroBoxes, comissaoPadrao: c.comissaoPadrao,
     notifEstoque: c.notifEstoque ?? null, notifGarantia: c.notifGarantia ?? null, notifPosVenda: c.notifPosVenda ?? null,
+    cnpj: c.cnpj ?? null, endereco: c.endereco ?? null, logo: c.logo ?? null,
   }
 }
 

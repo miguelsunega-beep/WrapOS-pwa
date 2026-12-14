@@ -197,6 +197,11 @@ export interface Configuracoes {
   notifEstoque?: boolean
   notifGarantia?: boolean
   notifPosVenda?: boolean
+  /** Cabeçalho da OS impressa (migration 025). */
+  cnpj?: string
+  endereco?: string
+  /** Data URL da imagem já reduzida no navegador. */
+  logo?: string
 }
 
 // ── Legacy types for backward compatibility ────────────────────

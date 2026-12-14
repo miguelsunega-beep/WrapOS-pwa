@@ -15,7 +15,6 @@ import { useBreakpoint } from '../hooks/useBreakpoint'
 import { CheckinRapido }    from '../components/CheckinRapido'
 import { SearchSpotlight }  from '../components/SearchSpotlight'
 import { BarraMobile }      from '../components/BarraMobile'
-import { todayLocal } from '../lib/dateUtils'
 
 // ── Nav structure ────────────────────────────────────────────────
 
@@ -100,7 +99,7 @@ function inactiveItemStyle(): CSSProperties {
 // ── Component ────────────────────────────────────────────────────
 
 export function MainLayout() {
-  const { configuracoes, produtos, garantias } = useApp()
+  const { configuracoes, produtos } = useApp()
   const { theme, toggleTheme } = useTheme()
   const { user, signOut } = useAuth()
   const location  = useLocation()
@@ -140,22 +139,12 @@ export function MainLayout() {
   }, [])
 
   // ── Alerts ────────────────────────────────────────────────────
-  const todayStr = todayLocal()
-  const em30Str  = (() => {
-    const d = new Date()
-    d.setDate(d.getDate() + 30)
-    return d.toLocaleDateString('sv-SE')
-  })()
-
   const estoqueCritico  = produtos.filter(p => p.quantidade <= p.minimo)
-  const garantiasAlerta = garantias.filter(
-    g => g.status === 'ativa' && g.dataFim >= todayStr && g.dataFim <= em30Str,
-  )
 
   type AlertItem = { id: string; text: string; to: string }
   const allAlerts: AlertItem[] = [
     ...estoqueCritico.map(p  => ({ id: p.id,  text: `${p.nome} — estoque crítico`,     to: '/estoque'  })),
-    ...garantiasAlerta.map(g => ({ id: g.id,  text: `Garantia vencendo em 30 dias`,    to: '/garantia' })),
+    // Aviso de garantia vencendo escondido junto com a garantia (dez/2026)
   ]
   const totalAlertas = allAlerts.length
 

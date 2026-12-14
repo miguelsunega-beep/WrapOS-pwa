@@ -38,7 +38,7 @@ export function PrimeirosPassos({ onConcluir }: { onConcluir: () => void }) {
     {
       eyebrow:    'Como funciona · 3 de 3',
       titulo:     'Concluiu? Entregue e receba',
-      texto:      'Ao concluir a OS, o valor entra no caixa (ou fica a receber), a garantia é criada e a meta do mês anda sozinha.',
+      texto:      'Ao concluir a OS, o valor entra no caixa (ou fica a receber), o carro fica pronto pra entrega e a meta do mês anda sozinha.',
       ilustracao: <IlustraEntrega />,
     },
   ]
@@ -254,7 +254,7 @@ function IlustraEntrega() {
         </div>
       </div>
       <div className="flex gap-1.5">
-        {['Receita lançada', 'Garantia criada'].map(t => (
+        {['Receita lançada', 'Pronto pra entrega'].map(t => (
           <span key={t} className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg text-[10px] font-semibold" style={{ ...cartao, color: 'var(--wrap-ok)' }}>
             <Check size={11} strokeWidth={3} /> {t}
           </span>

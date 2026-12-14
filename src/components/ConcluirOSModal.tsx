@@ -42,7 +42,7 @@ export function ConcluirOSModal({ os, onClose, onConcluded }: ConcluirOSModalPro
     const parts: string[] = ['OS concluída!']
     if (created.includes('receita')) parts.push('Receita lançada')
     if (created.includes('a_receber')) parts.push('Marcada como A RECEBER')
-    if (created.includes('garantia')) parts.push('Garantia criada')
+    // Garantia continua sendo criada no banco, mas está escondida das telas (dez/2026)
     if (mats.some(m => m.origem === 'estoque')) parts.push('Estoque baixado')
     if (created.includes('despesa_material')) parts.push('Despesa de material lançada')
     toast.success(parts.join(' · '))
@@ -59,7 +59,7 @@ export function ConcluirOSModal({ os, onClose, onConcluded }: ConcluirOSModalPro
     >
       <div className="space-y-5">
         <p className="text-sm text-gray-400">
-          A OS será marcada como concluída. Uma garantia será criada automaticamente.
+          A OS será marcada como concluída.
         </p>
 
         {/* Materiais utilizados */}

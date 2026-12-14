@@ -240,6 +240,9 @@ CREATE TABLE "configuracoes" (
     "notifEstoque" BOOLEAN DEFAULT true,
     "notifGarantia" BOOLEAN DEFAULT true,
     "notifPosVenda" BOOLEAN DEFAULT true,
+    "cnpj" TEXT,
+    "endereco" TEXT,
+    "logo" TEXT,
 
     CONSTRAINT "configuracoes_pkey" PRIMARY KEY ("lojaId","id")
 );

@@ -456,6 +456,12 @@ model Configuracoes {
   notifEstoque   Boolean? @default(true)
   notifGarantia  Boolean? @default(true)
   notifPosVenda  Boolean? @default(true)
+  // Dados que saem no cabeçalho da OS impressa (migration 025, dez/2026).
+  // `logo` é a imagem já reduzida no navegador, guardada como data URL (texto) —
+  // sem bucket de Storage; fica pequena (máx. ~360px de largura).
+  cnpj           String?
+  endereco       String?
+  logo           String?
 
   loja Loja @relation(fields: [lojaId], references: [id])
 

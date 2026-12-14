@@ -165,6 +165,11 @@ Loja criada a partir de `PRIMEIROS_PASSOS_DESDE` (`src/lib/primeirosPassos.ts`, 
 - **Formato** (`src/lib/estoqueFormato.ts`): "38,5 m", "3 frascos", nível crítico/baixo/ok (crítico = `quantidade <= minimo`, regra de sempre; baixo = até 1,5× o mínimo, só cor da barra) e preenchimento da barra. Bobina sempre em metros (`unidadeExibicao` em useEstoque.ts): produto bobina criado pelo form fica com `unidade = 'rolo'` no banco mesmo contando metros.
 - **Tela**: celular (`useIsMobile`) = uma linha por produto + Entrar/Baixar + "⋯" (BottomSheet com Editar/Histórico/Excluir). Computador = tabela com Entrar/Baixar sempre visíveis; a ordem dos botões no HTML (Editar, Entrar, Baixar, Histórico, Excluir) é a que os e2e 05/08 usam com `nth()` — a ordem visual muda só por CSS `order`.
 
+## Configurações, OS impressa e garantia escondida (dez/2026)
+- **Meta do mês** também é editada em Configurações (cartão `#meta`, mesma linha de `metas` que Equipe edita). "Configurar agora" do Início vai pra `/configuracoes#meta`.
+- **Migration 025** (aplicada em produção em 13/12/2026 via MCP, antes do push): `configuracoes.cnpj`, `endereco`, `logo` (TEXT, NULL). Escrita à mão porque o `prisma migrate diff` não baixa o schema-engine neste ambiente; `schema.sql` atualizado à mão também. `logo` é data URL da imagem reduzida no navegador (`src/utils/imagem.ts`, máx. 480×200, ~180 KB) — sem bucket de Storage. Logo grava na hora (sem "Salvar"); CNPJ/endereço vão com "Salvar Alterações" dos Dados da Loja. Cabeçalho da OS impressa (`OSModal.tsx`): logo, nome, CNPJ, endereço · cidade, telefone · e-mail.
+- **Garantia escondida das telas** (decisão do Miguel, vai repensar depois): sem aba Garantias no cliente (linha comentada em `Clientes.tsx`), sem aviso no sino, sem menção na conclusão da OS e no tutorial. **O banco continua criando garantia** na conclusão (`concluir_os_atomica`) e os dados ficam guardados; o e2e 07 ainda confere isso.
+
 ## Regras
 - **AppContext.tsx e types/index.ts**: não alterar sem antes parar e confirmar comigo o motivo e o escopo da mudança. Não é proibição absoluta — é "avise antes", porque afetam o sistema inteiro.
 - NUNCA quebrar lógica existente das páginas.

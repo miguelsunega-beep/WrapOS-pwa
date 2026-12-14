@@ -357,6 +357,6 @@ export function useHome() {
     irParaAgendamento: () => navigate('/agendamento'),
     irParaPatio:       () => navigate('/patio'),
     irParaNovaOS:      () => navigate('/ordens', { state: { novaOS: true } }),
-    irParaMetas:       () => navigate('/metas'),
+    irParaMetas:       () => navigate('/configuracoes#meta'),
   }
 }

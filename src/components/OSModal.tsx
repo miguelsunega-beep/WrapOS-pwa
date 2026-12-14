@@ -227,7 +227,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
   const handleExcluir = () => {
     if (!os || !onExcluir) return
     if (os.status === 'concluido') {
-      toast.error('OS concluída não pode ser excluída — os registros financeiros e de garantia dependem dela.')
+      toast.error('OS concluída não pode ser excluída — os registros financeiros dependem dela.')
       setExcluirConfirm(false)
       return
     }
@@ -296,6 +296,9 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                 background: #fff;
                 font-family: Arial, Helvetica, sans-serif;
               }
+              .os-print-only .cabecalho { display: flex; align-items: center; gap: 16px; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid #000; }
+              .os-print-only .logo { max-height: 64px; max-width: 160px; object-fit: contain; }
+              .os-print-only .os-titulo { font-size: 14px; font-weight: bold; margin: 0 0 4px; }
               .os-print-only h1 { font-size: 18px; margin: 0 0 2px; }
               .os-print-only h2 { font-size: 13px; margin: 20px 0 6px; text-transform: uppercase; letter-spacing: 0.05em; }
               .os-print-only p { margin: 2px 0; font-size: 12px; }
@@ -307,11 +310,20 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
             }
           `}</style>
           <div className="os-print-only">
-            <h1>{configuracoes.nomeLoja}</h1>
-            {(configuracoes.cidade || configuracoes.telefone) && (
-              <p>{[configuracoes.cidade, configuracoes.telefone].filter(Boolean).join(' · ')}</p>
-            )}
-            <p>Ordem de Serviço #{os.numero} — {fmtDate(os.dataCriacao)}</p>
+            <div className="cabecalho">
+              {configuracoes.logo && <img src={configuracoes.logo} alt="" className="logo" />}
+              <div>
+                <h1>{configuracoes.nomeLoja}</h1>
+                {configuracoes.cnpj && <p>CNPJ: {configuracoes.cnpj}</p>}
+                {(configuracoes.endereco || configuracoes.cidade) && (
+                  <p>{[configuracoes.endereco, configuracoes.cidade].filter(Boolean).join(' · ')}</p>
+                )}
+                {(configuracoes.telefone || configuracoes.email) && (
+                  <p>{[configuracoes.telefone, configuracoes.email].filter(Boolean).join(' · ')}</p>
+                )}
+              </div>
+            </div>
+            <p className="os-titulo">Ordem de Serviço #{os.numero} — {fmtDate(os.dataCriacao)}</p>
 
             <h2>Cliente e veículo</h2>
             <p>Cliente: {cliente?.nome ?? '—'}{cliente?.telefone && ` — ${cliente.telefone}`}</p>

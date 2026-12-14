@@ -6,6 +6,7 @@ import { useApp } from '../context/AppContext'
 import { useTheme } from '../context/ThemeContext'
 import { corDaLoja } from '../utils/colors'
 import { resetarDadosTeste } from '../utils/resetDadosTeste'
+import { reduzirImagem, mascaraCnpj } from '../utils/imagem'
 import type { Servico } from '../types'
 
 const inferirCategoria = (nome: string): string => {
@@ -20,7 +21,8 @@ const inferirCategoria = (nome: string): string => {
 
 const blankServico = () => ({ nome: '', preco: '', tempEstimado: '' })
 
-interface LojaForm    { nomeLoja: string; cidade: string; telefone: string; email: string }
+interface LojaForm    { nomeLoja: string; cidade: string; telefone: string; email: string; cnpj: string; endereco: string }
+interface MetaForm    { faturamento: string; numeroOS: string; ticketMedio: string; novosClientes: string }
 interface OpForm      { comissaoPadrao: string; corPrimaria: string }
 interface ServicoForm { nome: string; preco: string; tempEstimado: string }
 
@@ -35,6 +37,7 @@ export function useConfiguracoes(role: string) {
   const {
     configuracoes, atualizarConfiguracoes,
     servicos, adicionarServico, editarServico, deletarServico,
+    meta, atualizarMeta,
   } = useApp()
   const { theme, toggleTheme } = useTheme()
 
@@ -44,6 +47,8 @@ export function useConfiguracoes(role: string) {
     cidade:    configuracoes.cidade,
     telefone:  configuracoes.telefone,
     email:     configuracoes.email,
+    cnpj:      configuracoes.cnpj ?? '',
+    endereco:  configuracoes.endereco ?? '',
   })
 
   // ── Operacional form ───────────────────────────────────────────
@@ -63,8 +68,10 @@ export function useConfiguracoes(role: string) {
       cidade:   configuracoes.cidade,
       telefone: configuracoes.telefone,
       email:    configuracoes.email,
+      cnpj:     configuracoes.cnpj ?? '',
+      endereco: configuracoes.endereco ?? '',
     })
-  }, [configuracoes.nomeLoja, configuracoes.cidade, configuracoes.telefone, configuracoes.email])
+  }, [configuracoes.nomeLoja, configuracoes.cidade, configuracoes.telefone, configuracoes.email, configuracoes.cnpj, configuracoes.endereco])
 
   useEffect(() => {
     setOp({
@@ -73,6 +80,30 @@ export function useConfiguracoes(role: string) {
     })
   }, [configuracoes.comissaoPadrao, configuracoes.corPrimaria])
 
+  // ── Meta do mês (mesma linha de `metas` que Equipe edita) ───────
+  const metaParaForm = (): MetaForm => ({
+    faturamento:   meta.faturamento   ? String(meta.faturamento)   : '',
+    numeroOS:      meta.numeroOS      ? String(meta.numeroOS)      : '',
+    ticketMedio:   meta.ticketMedio   ? String(meta.ticketMedio)   : '',
+    novosClientes: meta.novosClientes ? String(meta.novosClientes) : '',
+  })
+  const [metaForm, setMetaForm] = useState<MetaForm>(metaParaForm)
+  // `meta` chega assíncrono do Supabase — mesmo motivo do efeito dos forms acima.
+  useEffect(() => {
+    setMetaForm(metaParaForm())
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meta.faturamento, meta.numeroOS, meta.ticketMedio, meta.novosClientes])
+
+  const handleSalvarMeta = () => {
+    atualizarMeta({
+      faturamento:   Math.max(0, parseFloat(metaForm.faturamento)   || 0),
+      numeroOS:      Math.max(0, parseInt(metaForm.numeroOS)         || 0),
+      ticketMedio:   Math.max(0, parseFloat(metaForm.ticketMedio)    || 0),
+      novosClientes: Math.max(0, parseInt(metaForm.novosClientes)    || 0),
+    })
+    toast.success('Meta do mês salva!')
+  }
+
   // ── Save handlers ──────────────────────────────────────────────
   const handleSalvarLoja = () => {
     atualizarConfiguracoes({
@@ -80,8 +111,33 @@ export function useConfiguracoes(role: string) {
       cidade:    loja.cidade.trim(),
       telefone:  loja.telefone.trim(),
       email:     loja.email.trim(),
+      cnpj:      loja.cnpj.trim(),
+      endereco:  loja.endereco.trim(),
     })
     toast.success('Dados da loja salvos com sucesso!')
+  }
+
+  const setCnpj = (valor: string) => setLoja(p => ({ ...p, cnpj: mascaraCnpj(valor) }))
+
+  // ── Logo (sai na OS impressa) — grava na hora, sem depender do "Salvar" ──
+  const logo = configuracoes.logo || ''
+  const [enviandoLogo, setEnviandoLogo] = useState(false)
+  const enviarLogo = async (file: File | undefined) => {
+    if (!file) return
+    setEnviandoLogo(true)
+    try {
+      const dataUrl = await reduzirImagem(file)
+      atualizarConfiguracoes({ logo: dataUrl })
+      toast.success('Logo salvo! Ele sai no cabeçalho da OS impressa.')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não foi possível usar essa imagem.')
+    } finally {
+      setEnviandoLogo(false)
+    }
+  }
+  const removerLogo = () => {
+    atualizarConfiguracoes({ logo: '' })
+    toast.success('Logo removido.')
   }
 
   const handleSalvarOp = () => {
@@ -187,6 +243,8 @@ export function useConfiguracoes(role: string) {
   }
 
   return {
+    setCnpj, logo, enviandoLogo, enviarLogo, removerLogo,
+    metaForm, setMetaForm, handleSalvarMeta,
     loja,        setLoja,       handleSalvarLoja,
     op,          setOp,         handleSalvarOp,
     toggles,

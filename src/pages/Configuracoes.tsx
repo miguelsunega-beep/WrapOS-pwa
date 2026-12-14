@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { Settings, Store, Palette, Tag, Plus, Pencil, Trash2, AlertTriangle } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { Settings, Store, Palette, Tag, Plus, Pencil, Trash2, AlertTriangle, Target, ImagePlus, Printer } from 'lucide-react'
 import { Card } from '../components/Card'
 import { Button } from '../components/Button'
 import { ActionButton } from '../components/ActionButton'
@@ -14,7 +15,9 @@ interface ConfiguracoesProps {
 
 export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
   const {
+    metaForm,    setMetaForm,   handleSalvarMeta,
     loja,        setLoja,       handleSalvarLoja,
+    setCnpj, logo, enviandoLogo, enviarLogo, removerLogo,
     op,          setOp,         handleSalvarOp,
     toggles,
     servicos,
@@ -32,6 +35,13 @@ export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
   } = useConfiguracoes(usuarioRole)
 
   const [servModalOpen, setServModalOpen] = useState(false)
+
+  // Início → "Configurar agora" abre direto na meta (/configuracoes#meta)
+  const location = useLocation()
+  const metaRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (location.hash === '#meta') metaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [location.hash])
   const [servDeletarId, setServDeletarId] = useState<string | null>(null)
 
   const abrirEditarServico = (s: Servico) => {
@@ -72,7 +82,7 @@ export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
           </div>
           <div>
             <h2 className="text-sm font-semibold text-ui-text">Dados da Loja</h2>
-            <p className="text-[11px] text-gray-600">Nome, cidade, contato e informações gerais</p>
+            <p className="text-[11px] text-gray-600">Nome, contato, CNPJ e endereço. CNPJ, endereço e logo saem na OS impressa.</p>
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -112,11 +122,103 @@ export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
               className={inputCls}
             />
           </div>
+          <div>
+            <label className={labelCls}>CNPJ</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={loja.cnpj}
+              onChange={e => setCnpj(e.target.value)}
+              placeholder="00.000.000/0000-00"
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Endereço</label>
+            <input
+              type="text"
+              value={loja.endereco}
+              onChange={e => setLoja(p => ({ ...p, endereco: e.target.value }))}
+              placeholder="Rua, número e bairro"
+              className={inputCls}
+            />
+          </div>
+        </div>
+
+        {/* Logo: grava na hora que escolhe a imagem */}
+        <div className="mt-4 pt-4 border-t border-ui-border flex items-center gap-4 flex-wrap">
+          <div
+            className="w-[150px] h-[64px] rounded-lg border border-dashed border-ui-border bg-surface-700 flex items-center justify-center overflow-hidden shrink-0"
+          >
+            {logo
+              ? <img src={logo} alt="Logo da loja" className="max-w-full max-h-full object-contain p-1.5" />
+              : <span className="text-[11px] text-gray-500 flex items-center gap-1.5"><ImagePlus size={14} /> Sem logo</span>}
+          </div>
+          <div className="flex-1 min-w-[180px]">
+            <p className="text-sm font-medium text-ui-text flex items-center gap-1.5"><Printer size={13} className="text-gray-500" /> Logo da OS impressa</p>
+            <p className="text-[11px] text-gray-500 mt-0.5">PNG ou JPG. A gente reduz o tamanho sozinho.</p>
+            <div className="flex items-center gap-2 mt-2">
+              <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-semibold bg-surface-600 hover:bg-surface-500 text-ui-text border border-ui-border cursor-pointer ${enviandoLogo ? 'opacity-50 pointer-events-none' : ''}`}>
+                <ImagePlus size={13} /> {enviandoLogo ? 'Enviando...' : logo ? 'Trocar logo' : 'Escolher logo'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="sr-only"
+                  onChange={e => { enviarLogo(e.target.files?.[0]); e.target.value = '' }}
+                />
+              </label>
+              {logo && (
+                <button onClick={removerLogo} className="px-3 py-1.5 rounded-[10px] text-xs font-semibold text-red-400 hover:bg-red-500/10 transition-colors">
+                  Remover
+                </button>
+              )}
+            </div>
+          </div>
         </div>
         <div className="mt-4 flex justify-end">
           <Button size="sm" onClick={handleSalvarLoja} className="w-full md:w-auto">Salvar Alterações</Button>
         </div>
       </Card>
+
+      {/* Meta do mês */}
+      <div ref={metaRef} id="meta" className="scroll-mt-20">
+      <Card>
+        <div className="flex items-center gap-2.5 mb-4">
+          <div className="w-8 h-8 bg-accent/10 rounded-lg flex items-center justify-center shrink-0">
+            <Target size={15} className="text-accent" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold text-ui-text">Meta do mês</h2>
+            <p className="text-[11px] text-gray-600">Aparece no Início e em Equipe. Deixe em branco o que não quiser acompanhar.</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {([
+            { label: 'Faturamento (R$)', key: 'faturamento',   step: 100, placeholder: 'Ex: 60000' },
+            { label: 'Número de OS',     key: 'numeroOS',      step: 1,   placeholder: 'Ex: 25'    },
+            { label: 'Ticket médio (R$)', key: 'ticketMedio',  step: 50,  placeholder: 'Ex: 2400'  },
+            { label: 'Clientes novos',   key: 'novosClientes', step: 1,   placeholder: 'Ex: 10'    },
+          ] as const).map(f => (
+            <div key={f.key}>
+              <label className={labelCls}>{f.label}</label>
+              <input
+                type="number"
+                min={0}
+                step={f.step}
+                inputMode="decimal"
+                value={metaForm[f.key]}
+                onChange={e => setMetaForm(p => ({ ...p, [f.key]: e.target.value }))}
+                placeholder={f.placeholder}
+                className={inputCls}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 flex justify-end">
+          <Button size="sm" onClick={handleSalvarMeta} className="w-full md:w-auto">Salvar meta</Button>
+        </div>
+      </Card>
+      </div>
 
       {/* Operacional */}
       <Card>
