@@ -1,4 +1,5 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Plus, Search, Star, Pencil, Trash2, Car, ClipboardList,
   User, Phone, Mail, CheckCircle, RotateCcw,
@@ -63,13 +64,33 @@ export function Clientes() {
   const [addVeiculoOpen, setAddVeiculoOpen] = useState(false)
   const [garEditOpen,   setGarEditOpen]   = useState(false)
   const cepInputRef = useRef<HTMLInputElement>(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  /** Veio do "Comece por aqui": depois de salvar, volta pro Início (próximo passo). */
+  const voltarAoInicio = useRef(false)
 
   // ── Wrapper handlers (data action + UI modal close) ───────────
-  const onAbrirNovo = () => { prepararNovo(); setNovoOpen(true) }
+  const onAbrirNovo = () => { voltarAoInicio.current = false; prepararNovo(); setNovoOpen(true) }
 
-  const onAbrirEditar = (c: typeof filtered[number]) => { prepararEditar(c); setNovoOpen(true) }
+  // ── Abre "Novo Cliente" vindo do "Comece por aqui" do Início ──
+  // Mesmo padrão do atalho da Nova OS: location.key muda a cada navegação.
+  useEffect(() => {
+    const state = location.state as { novoCliente?: boolean; voltarAoInicio?: boolean } | null
+    if (!state?.novoCliente) return
+    onAbrirNovo()
+    voltarAoInicio.current = !!state.voltarAoInicio
+    // Consome o atalho: sem isso, recarregar a página abriria o cadastro de novo.
+    navigate(location.pathname, { replace: true })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key])
 
-  const onSalvarCliente = async () => { if (await handleSalvarCliente()) setNovoOpen(false) }
+  const onAbrirEditar = (c: typeof filtered[number]) => { voltarAoInicio.current = false; prepararEditar(c); setNovoOpen(true) }
+
+  const onSalvarCliente = async () => {
+    if (!(await handleSalvarCliente())) return
+    setNovoOpen(false)
+    if (voltarAoInicio.current) { voltarAoInicio.current = false; navigate('/') }
+  }
 
   const onSalvarVeiculo = () => { if (handleSalvarVeiculo()) setAddVeiculoOpen(false) }
 

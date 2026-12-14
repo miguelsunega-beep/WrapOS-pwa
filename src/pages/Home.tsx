@@ -5,6 +5,10 @@ import { AcaoCard } from '../components/AcaoCard'
 import { KpiCard } from '../components/KpiCard'
 import { PulsoPatioBar } from '../components/PulsoPatioBar'
 import { CheckinRapido } from '../components/CheckinRapido'
+import { ChecklistInicio } from '../components/ChecklistInicio'
+import { EscolherServicos } from '../components/EscolherServicos'
+import { Modal } from '../components/Modal'
+import { useBoasVindas } from '../hooks/useBoasVindas'
 
 export function Home() {
   const {
@@ -27,6 +31,8 @@ export function Home() {
     irParaNovaOS,
     irParaMetas,
   } = useHome()
+
+  const boasVindas = useBoasVindas()
 
   const [checkinAgendamentoId, setCheckinAgendamentoId] = useState<string | null>(null)
 
@@ -67,6 +73,18 @@ export function Home() {
           </button>
         </div>
       </div>
+
+      {/* ── Comece por aqui (loja nova) ───────────────────────── */}
+      {boasVindas.mostrarChecklist && (
+        <ChecklistInicio
+          passos={boasVindas.passos}
+          feitos={boasVindas.feitos}
+          total={boasVindas.total}
+          proximo={boasVindas.proximo}
+          tudoPronto={boasVindas.tudoPronto}
+          onFechar={boasVindas.fecharChecklist}
+        />
+      )}
 
       {/* ── 2-col grid ──────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_288px] gap-5">
@@ -311,6 +329,18 @@ export function Home() {
         onClose={() => setCheckinAgendamentoId(null)}
         agendamentoId={checkinAgendamentoId ?? undefined}
       />
+
+      <Modal
+        isOpen={boasVindas.servicosOpen}
+        onClose={boasVindas.fecharServicos}
+        title="Quais serviços sua loja faz?"
+        size="lg"
+      >
+        <EscolherServicos
+          onConcluido={boasVindas.fecharServicos}
+          classeLista="overflow-y-auto pr-2 -mr-2 max-h-[calc(100dvh_-_17rem_-_var(--safe-top)_-_var(--safe-bottom))] md:max-h-[58vh]"
+        />
+      </Modal>
     </div>
   )
 }

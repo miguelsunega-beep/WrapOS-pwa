@@ -12,6 +12,7 @@ import { Button } from '../components/Button'
 import { ActionButton } from '../components/ActionButton'
 import { Modal } from '../components/Modal'
 import { CheckinRapido } from '../components/CheckinRapido'
+import { EscolherServicos } from '../components/EscolherServicos'
 import { ConcluirOSModal } from '../components/ConcluirOSModal'
 import { OSModal } from '../components/OSModal'
 import { DateField } from '../components/DateField'
@@ -217,6 +218,8 @@ export function OrdemServico() {
   const [checkinOpen, setCheckinOpen]   = useState(false)
   const [dropdownOpen, setDropdown]     = useState(false)
   const dropdownRef                     = useRef<HTMLDivElement>(null)
+  /** Veio do "Comece por aqui": depois de salvar a 1ª OS, volta pro Início. */
+  const voltarAoInicio                  = useRef(false)
   const location                        = useLocation()
   const navigate                        = useNavigate()
 
@@ -231,19 +234,24 @@ export function OrdemServico() {
   }, [])
 
   // ── Wrapper functions ─────────────────────────────────────────
-  const onNova   = () => { resetForm(); setDropdown(false); setNovaOSOpen(true) }
+  const onNova   = () => { voltarAoInicio.current = false; resetForm(); setDropdown(false); setNovaOSOpen(true) }
 
   // ── Auto-open Nova OS from navigation state (Início → Nova OS, atalho "+") ──
   // location.key muda a cada navegação: o atalho abre mesmo com a tela de OS já aberta.
   useEffect(() => {
-    const state = location.state as { novaOS?: boolean } | null
+    const state = location.state as { novaOS?: boolean; voltarAoInicio?: boolean } | null
     if (!state?.novaOS) return
     onNova()
+    voltarAoInicio.current = !!state.voltarAoInicio
     // Consome o atalho: sem isso, recarregar a página abriria a Nova OS de novo.
     navigate(location.pathname, { replace: true })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key])
-  const onSalvar = async () => { if (await handleSalvar()) setNovaOSOpen(false) }
+  const onSalvar = async () => {
+    if (!(await handleSalvar())) return
+    setNovaOSOpen(false)
+    if (voltarAoInicio.current) { voltarAoInicio.current = false; navigate('/') }
+  }
   const onCriarClienteInline = async () => { await handleCriarClienteInline() }
 
   // ── Render ────────────────────────────────────────────────────
@@ -485,6 +493,17 @@ export function OrdemServico() {
             <p className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
               <Wrench size={12} /> Serviços<span className="text-accent">*</span>
             </p>
+
+            {/* Loja sem nenhum serviço: antes a lista ficava vazia e a OS não salvava */}
+            {servicos.length === 0 && (
+              <div className="p-4 rounded-xl border border-dashed border-ui-border space-y-3">
+                <div>
+                  <p className="text-sm font-semibold text-ui-text">Sua loja ainda não tem serviços cadastrados</p>
+                  <p className="text-xs text-gray-500 mt-0.5">Marque os que você faz e depois escolha o desta OS. O que você já preencheu continua aqui.</p>
+                </div>
+                <EscolherServicos />
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {servicos.map(s => {

@@ -5,6 +5,7 @@ import { ThemeProvider } from './context/ThemeContext'
 import { AppProvider } from './context/AppContext'
 import { MainLayout }      from './layouts/MainLayout'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { PortaoPrimeirosPassos } from './components/PortaoPrimeirosPassos'
 import { RedefinirSenha } from './components/RedefinirSenha'
 import { Cadastro } from './components/Cadastro'
 import type { Usuario } from './hooks/useAuth'
@@ -35,6 +36,8 @@ function AppAutenticado({ usuario }: { usuario: Usuario }) {
 
   return (
     <AppProvider usuarioId={usuario.id} usuarioNome={usuario.nome}>
+      {/* Conta nova sem serviço: tela de primeiros passos antes do sistema */}
+      <PortaoPrimeirosPassos>
       <Suspense fallback={<div className="flex h-app items-center justify-center text-ui-text font-medium text-sm">Carregando módulo...</div>}>
         <Routes>
           <Route path="/" element={<MainLayout />}>
@@ -57,6 +60,7 @@ function AppAutenticado({ usuario }: { usuario: Usuario }) {
           </Route>
         </Routes>
       </Suspense>
+      </PortaoPrimeirosPassos>
     </AppProvider>
   )
 }

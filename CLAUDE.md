@@ -153,6 +153,13 @@ O único usuário real hoje (loja Germany) usa **iPhone**, tanto no Safari quant
 - `theme-color` acompanha o tema: o `ThemeContext` copia `--wrap-bg` pro `<meta name="theme-color">`.
 - **Como testar sem iPhone**: o Chromium não emula áreas seguras — pra simular o atalho do iPhone 13, sobrescrever `:root{--safe-top:47px!important;--safe-bottom:34px!important}`. Tamanhos de referência: iPhone SE 375×667 (Safari visível ≈ 375×548), iPhone 13/14/15 390×844 (Safari ≈ 390×664), Pro Max 430×932. A confirmação final é sempre num iPhone de verdade.
 
+## Primeiros passos da conta nova (dez/2026)
+Loja criada a partir de `PRIMEIROS_PASSOS_DESDE` (`src/lib/primeirosPassos.ts`, 13/12/2026, compara com `lojas.createdAt`) e ainda sem nenhum serviço passa por uma tela cheia antes do sistema: 3 telas de "como funciona" (dá pra pular) + escolha de serviços pelos modelos prontos (`src/lib/modelosServicos.ts`), obrigatório marcar pelo menos 1. Depois entra no Início com o cartão "Comece por aqui" (1º cliente e 1ª OS), que some quando os dois estão feitos (mostra "Sua loja está pronta!") ou quando a loja fecha.
+- **Sem mudança no banco**: progresso vem dos dados da loja (contagem `head` em `servicos`/`clientes`/`ordens_servico`). No navegador, por loja: `wrapos_loja_nova_<lojaId>` ('1'/'0'), `wrapos_portao_ok_<lojaId>`, `wrapos_checklist_fechado_<lojaId>`. Loja antiga: 1 consulta a `lojas.createdAt` na primeira abertura e nunca mais. Erro de rede = libera (nunca trava).
+- **Arquivos**: `PortaoPrimeirosPassos.tsx` (em volta das rotas, dentro do `AppProvider`, em `App.tsx`) + `usePrimeirosPassos.ts`; `PrimeirosPassos.tsx` (tela cheia); `ChecklistInicio.tsx` + `useBoasVindas.ts` (cartão do Início); `EscolherServicos.tsx` + `useEscolherServicos.ts` (lista de modelos, grava com `adicionarServico` normal).
+- **Nova OS sem serviço** (qualquer loja): a seção Serviços mostra a mesma lista de modelos em vez de ficar vazia.
+- Atalhos com `location.state`: `/clientes` aceita `novoCliente`; `novoCliente`/`novaOS` aceitam `voltarAoInicio` (depois de salvar, volta pro Início).
+
 ## Regras
 - **AppContext.tsx e types/index.ts**: não alterar sem antes parar e confirmar comigo o motivo e o escopo da mudança. Não é proibição absoluta — é "avise antes", porque afetam o sistema inteiro.
 - NUNCA quebrar lógica existente das páginas.
