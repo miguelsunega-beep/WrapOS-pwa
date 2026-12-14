@@ -160,6 +160,11 @@ Loja criada a partir de `PRIMEIROS_PASSOS_DESDE` (`src/lib/primeirosPassos.ts`, 
 - **Nova OS sem serviço** (qualquer loja): a seção Serviços mostra a mesma lista de modelos em vez de ficar vazia.
 - Atalhos com `location.state`: `/clientes` aceita `novoCliente`; `novoCliente`/`novaOS` aceitam `voltarAoInicio` (depois de salvar, volta pro Início).
 
+## Estoque (dez/2026)
+- **`ajustarQuantidade` (useProdutosSupabase.ts)**: lê o produto de uma ref da última lista renderizada, nunca de dentro do updater do `setProdutos`. Antes saía cedo quando o React adiava o updater (havia outra atualização pendente no AppProvider) e a RPC `ajustar_estoque_atomica` nunca rodava: tela mostrava o ajuste, banco não. Mesmo cuidado pra qualquer função nova que precise decidir algo antes da chamada de rede.
+- **Formato** (`src/lib/estoqueFormato.ts`): "38,5 m", "3 frascos", nível crítico/baixo/ok (crítico = `quantidade <= minimo`, regra de sempre; baixo = até 1,5× o mínimo, só cor da barra) e preenchimento da barra. Bobina sempre em metros (`unidadeExibicao` em useEstoque.ts): produto bobina criado pelo form fica com `unidade = 'rolo'` no banco mesmo contando metros.
+- **Tela**: celular (`useIsMobile`) = uma linha por produto + Entrar/Baixar + "⋯" (BottomSheet com Editar/Histórico/Excluir). Computador = tabela com Entrar/Baixar sempre visíveis; a ordem dos botões no HTML (Editar, Entrar, Baixar, Histórico, Excluir) é a que os e2e 05/08 usam com `nth()` — a ordem visual muda só por CSS `order`.
+
 ## Regras
 - **AppContext.tsx e types/index.ts**: não alterar sem antes parar e confirmar comigo o motivo e o escopo da mudança. Não é proibição absoluta — é "avise antes", porque afetam o sistema inteiro.
 - NUNCA quebrar lógica existente das páginas.

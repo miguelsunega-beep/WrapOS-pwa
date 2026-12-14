@@ -5,6 +5,8 @@ import type { LucideIcon } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { usePersistedViewState } from './usePersistedViewState'
 import type { MovimentacaoEstoque, Produto } from '../types'
+import { formatarQtdUnidade, nivelEstoque, preenchimentoEstoque } from '../lib/estoqueFormato'
+import type { NivelEstoque } from '../lib/estoqueFormato'
 
 const fmt = (v: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v)
@@ -49,7 +51,19 @@ export interface KpiEstoque {
 export interface ProdutoEnriquecido extends Produto {
   critico:          boolean
   valorUnitarioStr: string
+  /** "38,5 m", "3 un" — bobina sempre em metros (a coluna unidade dela pode estar 'rolo'). */
+  qtdStr:           string
+  minimoStr:        string
+  /** Bobina com metragem original: "de 45 m". */
+  bobinaStr:        string | null
+  nivel:            NivelEstoque
+  /** 0 a 1, pra barra de nível. */
+  nivelPct:         number
 }
+
+/** Bobina conta em metros, mesmo se a coluna `unidade` tiver ficado 'rolo' no cadastro. */
+export const unidadeExibicao = (p: Pick<Produto, 'tipoControle' | 'unidade'>) =>
+  p.tipoControle === 'bobina' ? 'metro' : p.unidade
 
 export function useEstoque() {
   const {
@@ -67,11 +81,22 @@ export function useEstoque() {
         || p.categoria.toLowerCase().includes(q)
         || p.fornecedor.toLowerCase().includes(q)
     })
-    .map(p => ({
-      ...p,
-      critico:          p.quantidade <= p.minimo,
-      valorUnitarioStr: fmt(p.valorUnitario),
-    }))
+    .map(p => {
+      const un = unidadeExibicao(p)
+      return {
+        ...p,
+        critico:          p.quantidade <= p.minimo,
+        valorUnitarioStr: fmt(p.valorUnitario) + (p.tipoControle === 'bobina' ? '/m' : ''),
+        qtdStr:           formatarQtdUnidade(p.quantidade, un),
+        minimoStr:        formatarQtdUnidade(p.minimo, un),
+        // Depois de uma entrada (rolo novo) a quantidade passa do original: aí "de X m" não faz sentido.
+        bobinaStr:        p.tipoControle === 'bobina' && p.quantidadeOriginal && p.quantidade <= p.quantidadeOriginal
+          ? `de ${formatarQtdUnidade(p.quantidadeOriginal, 'metro')}`
+          : null,
+        nivel:            nivelEstoque(p),
+        nivelPct:         preenchimentoEstoque(p),
+      }
+    })
 
   // ── KPIs ───────────────────────────────────────────────────────
   const criticosCount      = produtos.filter(p => p.quantidade <= p.minimo).length
@@ -199,7 +224,7 @@ export function useEstoque() {
     const quantidade = parseFloat(qtd)
     if (!quantidade || quantidade <= 0) { toast.error('Informe uma quantidade válida.'); return false }
     registrarEntradaEstoque(p.id, quantidade)
-    toast.success(`+${quantidade} ${p.unidade}(s) adicionado(s) ao estoque.`)
+    toast.success(`+${formatarQtdUnidade(quantidade, unidadeExibicao(p))} no estoque de ${p.nome}.`)
     return true
   }
 
@@ -209,7 +234,7 @@ export function useEstoque() {
     if (!quantidade || quantidade <= 0)  { toast.error('Informe uma quantidade válida.');              return false }
     if (quantidade > p.quantidade)       { toast.error('Quantidade maior que o estoque disponível.'); return false }
     baixarEstoque(p.id, quantidade, motivo.trim() || undefined)
-    toast.success(`-${quantidade} ${p.unidade}(s) baixados do estoque.`)
+    toast.success(`-${formatarQtdUnidade(quantidade, unidadeExibicao(p))} baixado de ${p.nome}.`)
     return true
   }
 

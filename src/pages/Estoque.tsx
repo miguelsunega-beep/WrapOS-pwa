@@ -1,15 +1,38 @@
 import { useState } from 'react'
 import {
   Package, AlertTriangle, Plus, Pencil, PackagePlus, PackageMinus, Trash2,
-  Search, History, ChevronDown,
+  Search, History, ChevronDown, MoreHorizontal, Minus,
 } from 'lucide-react'
 import { Card } from '../components/Card'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { ActionButton } from '../components/ActionButton'
 import { Modal } from '../components/Modal'
+import { BottomSheet } from '../components/BottomSheet'
 import type { Produto } from '../types'
-import { useEstoque } from '../hooks/useEstoque'
+import { useEstoque, unidadeExibicao } from '../hooks/useEstoque'
+import type { ProdutoEnriquecido } from '../hooks/useEstoque'
+import { useIsMobile } from '../hooks/useBreakpoint'
+import { formatarQtdUnidade } from '../lib/estoqueFormato'
+import type { NivelEstoque } from '../lib/estoqueFormato'
+
+const COR_NIVEL: Record<NivelEstoque, string> = {
+  critico: 'var(--wrap-danger)',
+  baixo:   'var(--wrap-ambar)',
+  ok:      'var(--wrap-ok)',
+}
+
+/** Barrinha de nível: quanto sobrou da bobina, ou onde está em relação ao mínimo. */
+function BarraNivel({ produto, className = '' }: { produto: ProdutoEnriquecido; className?: string }) {
+  return (
+    <div className={`h-1.5 rounded-full overflow-hidden ${className}`} style={{ background: 'var(--wrap-border2)' }}>
+      <div
+        className="h-full rounded-full transition-all duration-500"
+        style={{ width: `${Math.max(produto.nivelPct * 100, produto.quantidade > 0 ? 4 : 0)}%`, background: COR_NIVEL[produto.nivel] }}
+      />
+    </div>
+  )
+}
 
 export function Estoque() {
   const {
@@ -48,6 +71,10 @@ export function Estoque() {
   const [entradaQtd,     setEntradaQtd]     = useState('1')
 
   const [deletarId, setDeletarId] = useState<string | null>(null)
+
+  const isMobile = useIsMobile()
+  /** Celular: "⋯" de um produto abre Editar / Histórico / Excluir. */
+  const [menuProduto, setMenuProduto] = useState<ProdutoEnriquecido | null>(null)
 
   const abrirBaixa = (p: Produto) => {
     setBaixaProduto(p)
@@ -152,12 +179,15 @@ export function Estoque() {
           </div>
         </div>
 
-        {/* Visão Desktop */}
-        <div className="hidden md:block overflow-x-auto">
+        {/* Computador: tabela com Entrar/Baixar sempre à vista.
+            Ordem dos botões no HTML (Editar, Entrar, Baixar, Histórico, Excluir) é a que
+            o e2e usa (nth); a ordem na tela muda só pelo CSS `order`. */}
+        {!isMobile && (
+        <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="border-b border-ui-border">
-                {['Produto', 'Categoria', 'Fornecedor', 'Qtd.', 'Mín.', 'Unidade', 'Valor Unit.', 'Status', ''].map((h) => (
+                {['Produto', 'Categoria', 'Em estoque', 'Mín.', 'Valor Unit.', 'Status', ''].map((h) => (
                   <th key={h} className="text-left py-2.5 px-4 text-[10px] font-semibold text-gray-600 uppercase tracking-wider">
                     {h}
                   </th>
@@ -167,41 +197,45 @@ export function Estoque() {
             <tbody className="divide-y divide-ui-border">
               {filtrados.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-10 text-center text-gray-600 text-sm">
+                  <td colSpan={7} className="py-10 text-center text-gray-600 text-sm">
                     Nenhum produto encontrado.
                   </td>
                 </tr>
               ) : filtrados.map((produto) => (
-                <tr key={produto.id} className="group hover:bg-surface-600/40 transition-colors">
+                <tr key={produto.id} className="hover:bg-[var(--wrap-surface2)] transition-colors">
                   <td className="py-3.5 px-4">
                     <div className="flex items-center gap-2.5">
-                      <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${produto.critico ? 'bg-accent/10' : 'bg-surface-600'}`}>
+                      <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${produto.critico ? 'bg-red-500/10' : 'bg-surface-600'}`}>
                         <Package size={14} className={produto.critico ? 'text-red-400' : 'text-gray-500'} />
                       </div>
-                      <div>
+                      <div className="min-w-[170px]">
                         <p className="text-sm font-medium text-ui-text leading-tight">{produto.nome}</p>
-                        {produto.sku && <p className="text-[10px] text-gray-600 mt-0.5">{produto.sku}</p>}
+                        {(produto.sku || produto.fornecedor) && (
+                          <p className="text-[11px] text-gray-500 mt-0.5">{[produto.fornecedor, produto.sku].filter(Boolean).join(' · ')}</p>
+                        )}
                       </div>
                     </div>
                   </td>
                   <td className="py-3.5 px-4 text-sm text-gray-400">{produto.categoria}</td>
-                  <td className="py-3.5 px-4 text-sm text-gray-500">{produto.fornecedor}</td>
-                  <td className={`py-3.5 px-4 text-sm font-bold ${produto.critico ? 'text-red-400' : 'text-ui-text'}`}>
-                    {produto.quantidade}
+                  <td className="py-3.5 px-4 min-w-[150px]">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className={`text-sm font-bold whitespace-nowrap ${produto.critico ? 'text-red-400' : 'text-ui-text'}`}>{produto.qtdStr}</span>
+                      {produto.bobinaStr && <span className="text-[11px] text-gray-500 whitespace-nowrap">{produto.bobinaStr}</span>}
+                    </div>
+                    <BarraNivel produto={produto} className="mt-1.5 w-32" />
                   </td>
-                  <td className="py-3.5 px-4 text-sm text-gray-500">{produto.minimo}</td>
-                  <td className="py-3.5 px-4 text-sm text-gray-500">{produto.unidade}</td>
-                  <td className="py-3.5 px-4 text-sm font-semibold text-ui-text">{produto.valorUnitarioStr}</td>
+                  <td className="py-3.5 px-4 text-sm text-gray-500 whitespace-nowrap">{produto.minimoStr}</td>
+                  <td className="py-3.5 px-4 text-sm font-semibold text-ui-text whitespace-nowrap">{produto.valorUnitarioStr}</td>
                   <td className="py-3.5 px-4">
                     <Badge label={produto.critico ? 'Crítico' : 'Normal'} variant={produto.critico ? 'danger' : 'success'} />
                   </td>
                   <td className="py-3.5 px-4">
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button onClick={() => { prepararEditar(produto); setProdutoModal('editar') }} className="p-1.5 rounded-lg hover:bg-surface-500 text-gray-500 hover:text-ui-text transition-colors"><Pencil size={13} /></button>
-                      <button onClick={() => abrirEntrada(produto)} className="p-1.5 rounded-lg hover:bg-emerald-500/10 text-gray-500 hover:text-emerald-400 transition-colors"><PackagePlus size={13} /></button>
-                      <button onClick={() => abrirBaixa(produto)} className="p-1.5 rounded-lg hover:bg-amber-500/10 text-gray-500 hover:text-amber-400 transition-colors"><PackageMinus size={13} /></button>
-                      <button onClick={() => abrirHistorico(produto)} className="p-1.5 rounded-lg hover:bg-blue-500/10 text-gray-500 hover:text-blue-400 transition-colors"><History size={13} /></button>
-                      <button onClick={() => setDeletarId(produto.id)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition-colors"><Trash2 size={13} /></button>
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => { prepararEditar(produto); setProdutoModal('editar') }} title="Editar" aria-label="Editar" className="order-3 p-1.5 rounded-lg hover:bg-surface-500 text-gray-500 hover:text-ui-text transition-colors"><Pencil size={14} /></button>
+                      <button onClick={() => abrirEntrada(produto)} className="order-1 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-colors whitespace-nowrap"><PackagePlus size={13} /> Entrar</button>
+                      <button onClick={() => abrirBaixa(produto)} className="order-2 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 transition-colors whitespace-nowrap mr-1"><PackageMinus size={13} /> Baixar</button>
+                      <button onClick={() => abrirHistorico(produto)} title="Histórico" aria-label="Histórico" className="order-4 p-1.5 rounded-lg hover:bg-blue-500/10 text-gray-500 hover:text-blue-400 transition-colors"><History size={14} /></button>
+                      <button onClick={() => setDeletarId(produto.id)} title="Excluir" aria-label="Excluir" className="order-5 p-1.5 rounded-lg hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition-colors"><Trash2 size={14} /></button>
                     </div>
                   </td>
                 </tr>
@@ -209,54 +243,74 @@ export function Estoque() {
             </tbody>
           </table>
         </div>
+        )}
 
-        {/* Visão Mobile */}
-        <div className="md:hidden flex flex-col gap-6 p-4">
+        {/* Celular: uma linha por produto, quantidade grande + barra de nível,
+            Entrar/Baixar à vista e o resto no "⋯". */}
+        {isMobile && (
+        <div className="divide-y divide-ui-border">
           {filtrados.length === 0 ? (
             <div className="py-10 text-center text-gray-600 text-sm">Nenhum produto encontrado.</div>
           ) : filtrados.map((produto) => (
-            <div
-              key={produto.id}
-              className="p-4 flex flex-col gap-3 rounded-xl border border-ui-border shadow-sm hover:bg-surface-600/40 transition-colors"
-            >
-              <div className="flex justify-between items-start w-full">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${produto.critico ? 'bg-accent/10' : 'bg-surface-600'}`}>
-                    <Package size={18} className={produto.critico ? 'text-red-400' : 'text-gray-500'} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-ui-text truncate">{produto.nome}</p>
-                    <p className="text-[11px] text-gray-500 mt-0.5 truncate">{produto.categoria} · {produto.fornecedor}</p>
-                  </div>
+            <div key={produto.id} className="px-4 py-3.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[15px] font-semibold text-ui-text leading-snug">{produto.nome}</p>
+                  <p className="text-xs text-gray-500 mt-0.5 truncate">
+                    {[produto.categoria, produto.fornecedor].filter(Boolean).join(' · ')}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className={`text-lg font-extrabold leading-tight whitespace-nowrap ${produto.critico ? 'text-red-400' : 'text-ui-text'}`}>
+                    {produto.qtdStr}
+                  </p>
+                  <p className="text-[11px] text-gray-500 whitespace-nowrap">
+                    {produto.bobinaStr ?? `mín. ${produto.minimoStr}`}
+                  </p>
                 </div>
               </div>
-
-              <div className="grid grid-cols-3 gap-2 mt-1">
-                <div className="bg-surface-700 rounded-lg p-2 text-center border border-ui-border">
-                  <p className="text-[9px] text-gray-500 uppercase">Estoque</p>
-                  <p className={`text-sm font-bold mt-0.5 ${produto.critico ? 'text-red-400' : 'text-ui-text'}`}>{produto.quantidade}</p>
-                </div>
-                <div className="bg-surface-700 rounded-lg p-2 text-center border border-ui-border">
-                  <p className="text-[9px] text-gray-500 uppercase">Mínimo</p>
-                  <p className="text-sm font-bold text-gray-400 mt-0.5">{produto.minimo} {produto.unidade}</p>
-                </div>
-                <div className="bg-surface-700 rounded-lg p-2 text-center border border-ui-border">
-                  <p className="text-[9px] text-gray-500 uppercase">Valor Un.</p>
-                  <p className="text-sm font-bold text-ui-text mt-0.5">{produto.valorUnitarioStr}</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 mt-2 pt-2 border-t border-ui-border">
-                <button onClick={() => { prepararEditar(produto); setProdutoModal('editar') }} className="flex-1 py-2 rounded-lg bg-surface-600 text-gray-300 text-xs font-medium flex justify-center items-center gap-1.5"><Pencil size={13}/> Editar</button>
-                <button onClick={() => abrirEntrada(produto)} className="flex-1 py-2 rounded-lg bg-emerald-500/10 text-emerald-400 text-xs font-medium flex justify-center items-center gap-1.5"><PackagePlus size={13}/> Entrar</button>
-                <button onClick={() => abrirBaixa(produto)} className="flex-1 py-2 rounded-lg bg-amber-500/10 text-amber-400 text-xs font-medium flex justify-center items-center gap-1.5"><PackageMinus size={13}/> Baixar</button>
-                <button onClick={() => abrirHistorico(produto)} className="p-2 rounded-lg bg-blue-500/10 text-blue-400 flex justify-center items-center shrink-0"><History size={15}/></button>
-                <button onClick={() => setDeletarId(produto.id)} className="p-2 rounded-lg bg-red-500/10 text-red-400 flex justify-center items-center shrink-0"><Trash2 size={15}/></button>
+              <BarraNivel produto={produto} className="mt-2.5" />
+              <div className="flex items-center gap-2 mt-3">
+                <button onClick={() => abrirEntrada(produto)} className="flex-1 h-9 rounded-lg bg-emerald-500/10 text-emerald-400 text-[13px] font-semibold flex items-center justify-center gap-1.5">
+                  <Plus size={15} /> Entrar
+                </button>
+                <button onClick={() => abrirBaixa(produto)} className="flex-1 h-9 rounded-lg bg-amber-500/10 text-amber-400 text-[13px] font-semibold flex items-center justify-center gap-1.5">
+                  <Minus size={15} /> Baixar
+                </button>
+                <button onClick={() => setMenuProduto(produto)} aria-label={`Mais opções de ${produto.nome}`} className="w-9 h-9 rounded-lg bg-surface-600 text-gray-400 flex items-center justify-center shrink-0">
+                  <MoreHorizontal size={17} />
+                </button>
               </div>
             </div>
           ))}
         </div>
+        )}
       </Card>
+
+      {/* Celular: Editar / Histórico / Excluir de um produto */}
+      <BottomSheet aberto={menuProduto !== null} onFechar={() => setMenuProduto(null)} titulo={menuProduto?.nome ?? ''}>
+        {menuProduto && (
+          <div className="space-y-1.5">
+            {[
+              { label: 'Editar cadastro',     icon: Pencil,  cor: 'var(--wrap-text)',   acao: () => { prepararEditar(menuProduto); setProdutoModal('editar') } },
+              { label: 'Ver histórico',       icon: History, cor: 'var(--wrap-text)',   acao: () => abrirHistorico(menuProduto) },
+              { label: 'Excluir produto',     icon: Trash2,  cor: 'var(--wrap-danger)', acao: () => setDeletarId(menuProduto.id) },
+            ].map(item => {
+              const Icon = item.icon
+              return (
+                <button
+                  key={item.label}
+                  onClick={() => { setMenuProduto(null); item.acao() }}
+                  className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] font-semibold bg-surface-700 border border-ui-border"
+                  style={{ color: item.cor }}
+                >
+                  <Icon size={17} /> {item.label}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </BottomSheet>
 
       {/* Modal Novo / Editar Produto */}
       <Modal
@@ -444,7 +498,7 @@ export function Estoque() {
               <div>
                 <p className="text-sm font-medium text-ui-text">{entradaProduto.nome}</p>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Estoque atual: <span className="text-ui-text font-semibold">{entradaProduto.quantidade}</span> {entradaProduto.unidade}(s)
+                  Estoque atual: <span className="text-ui-text font-semibold">{formatarQtdUnidade(entradaProduto.quantidade, unidadeExibicao(entradaProduto))}</span>
                 </p>
               </div>
             </div>
@@ -485,7 +539,7 @@ export function Estoque() {
               <div>
                 <p className="text-sm font-medium text-ui-text">{baixaProduto.nome}</p>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Estoque atual: <span className="text-ui-text font-semibold">{baixaProduto.quantidade}</span> {baixaProduto.unidade}(s)
+                  Estoque atual: <span className="text-ui-text font-semibold">{formatarQtdUnidade(baixaProduto.quantidade, unidadeExibicao(baixaProduto))}</span>
                 </p>
               </div>
             </div>
@@ -545,7 +599,7 @@ export function Estoque() {
               <div>
                 <p className="text-sm font-medium text-ui-text">{historicoProduto.nome}</p>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Estoque atual: <span className="text-ui-text font-semibold">{historicoProduto.quantidade}</span> {historicoProduto.unidade}(s)
+                  Estoque atual: <span className="text-ui-text font-semibold">{formatarQtdUnidade(historicoProduto.quantidade, unidadeExibicao(historicoProduto))}</span>
                 </p>
               </div>
             </div>
@@ -580,7 +634,7 @@ export function Estoque() {
                           />
                         </td>
                         <td className={`py-2 px-2 text-sm font-semibold whitespace-nowrap ${mov.delta > 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
-                          {mov.delta > 0 ? '+' : ''}{mov.delta} {historicoProduto.unidade}(s)
+                          {mov.delta > 0 ? '+' : ''}{formatarQtdUnidade(mov.delta, unidadeExibicao(historicoProduto))}
                         </td>
                         <td className="py-2 px-2 text-xs text-gray-500">
                           {mov.motivo || (mov.origem !== 'ajuste_manual' ? 'Consumo em OS' : '—')}

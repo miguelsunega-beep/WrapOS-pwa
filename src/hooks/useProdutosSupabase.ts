@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import type { Produto, TipoControleEstoque, TipoMovimentacaoEstoque } from '../types'
@@ -48,6 +48,9 @@ function paraLinha(id: string, lojaId: string, p: Omit<Produto, 'id'>) {
  */
 export function useProdutosSupabase(lojaId: string, usuarioId: string) {
   const [produtos, setProdutos] = useState<Produto[]>([])
+  // Última lista renderizada — lida fora do setState (ver ajustarQuantidade).
+  const produtosRef = useRef<Produto[]>(produtos)
+  produtosRef.current = produtos
 
   useEffect(() => {
     let cancelado = false
@@ -100,18 +103,23 @@ export function useProdutosSupabase(lojaId: string, usuarioId: string) {
    * Aplica um delta de quantidade (sinal natural: positivo = entrada, negativo = saída)
    * via supabase.rpc('ajustar_estoque_atomica', ...) (migration 019) — grava
    * produtos.quantidade + a linha de histórico em movimentacoes_estoque numa única
-   * transação, com o mesmo clamp (nunca abaixo de 0) que o client já aplicava. Estado
-   * local atualizado otimisticamente primeiro (functional update, evita closure
-   * obsoleta), revertido se a RPC falhar.
+   * transação, com o mesmo clamp (nunca abaixo de 0) que o client já aplicava.
+   *
+   * Bug corrigido (dez/2026): antes, o produto era lido DENTRO do updater do
+   * setProdutos e a função saía cedo se ele não tivesse sido encontrado. O React
+   * nem sempre roda o updater na hora (só quando não há outra atualização
+   * pendente no AppProvider); quando adiava, a tela mostrava a quantidade nova e
+   * o toast de sucesso, mas a RPC nunca era chamada — o ajuste sumia ao recarregar.
+   * Agora o produto vem da última lista renderizada (ref) e a RPC sempre roda.
+   * Se falhar, desfaz só o que foi aplicado (não apaga outros ajustes feitos nesse
+   * meio tempo).
    */
   const ajustarQuantidade = (id: string, delta: number, tipo: TipoMovimentacaoEstoque, motivo?: string) => {
-    let anterior: Produto | undefined
-    setProdutos(prev => prev.map(x => {
-      if (x.id !== id) return x
-      anterior = x
-      return { ...x, quantidade: Math.max(0, x.quantidade + delta) }
-    }))
-    if (anterior === undefined) return
+    const atual = produtosRef.current.find(x => x.id === id)
+    if (!atual) return
+    const aplicado = Math.max(0, atual.quantidade + delta) - atual.quantidade
+
+    setProdutos(prev => prev.map(x => x.id === id ? { ...x, quantidade: Math.max(0, x.quantidade + aplicado) } : x))
 
     supabase.rpc('ajustar_estoque_atomica', {
       p_produto_id: id,
@@ -122,9 +130,8 @@ export function useProdutosSupabase(lojaId: string, usuarioId: string) {
       p_motivo: motivo ?? null,
       p_usuario_id: usuarioId,
     }).then(({ error }) => {
-      if (error && anterior) {
-        const snapshot = anterior
-        setProdutos(prev => prev.map(x => x.id === id ? snapshot : x))
+      if (error) {
+        setProdutos(prev => prev.map(x => x.id === id ? { ...x, quantidade: Math.max(0, x.quantidade - aplicado) } : x))
         toast.error('Não foi possível atualizar o estoque na nuvem.')
       }
     })
