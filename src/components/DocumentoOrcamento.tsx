@@ -4,7 +4,7 @@ import {
   type DadosLojaDocumento, type OrcamentoDocumento,
 } from '../lib/orcamento'
 import { hexToRgb } from '../utils/colors'
-import { CORES_VEICULO_OS } from '../hooks/useOrdemServico'
+import { corDaLista } from '../lib/coresVeiculo'
 
 /** Folha A4 em pixels de tela (96 dpi). O PDF e a impressão usam este mesmo tamanho. */
 export const LARGURA_A4 = 794
@@ -70,7 +70,7 @@ export const DocumentoOrcamento = forwardRef<HTMLDivElement, DocumentoProps>(fun
   const { subtotal, desconto, total } = calcularTotais(o.itens, o.descontoTipo, o.descontoValor)
   const itens = o.itens.filter(i => i.nome.trim())
   const carro = descricaoVeiculo(o.veiculo)
-  const corCarro = CORES_VEICULO_OS.find(c => c.nome.toLowerCase() === o.veiculo?.cor?.toLowerCase())?.hex
+  const corCarro = corDaLista(o.veiculo?.cor)?.hex
   const iniciais = loja.nome.trim().split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase() ?? '').join('') || 'W'
   const contatoLoja = [loja.telefone, loja.email].filter(Boolean).join('  ·  ')
   const enderecoLoja = [loja.endereco, loja.cidade].filter(Boolean).join(' · ')

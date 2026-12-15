@@ -4,7 +4,7 @@ import { TelaCheia } from './TelaCheia'
 import { DocumentoEscalado } from './DocumentoOrcamento'
 import { VeiculoMarcaModeloSelect } from './VeiculoMarcaModeloSelect'
 import { useIsMobile } from '../hooks/useBreakpoint'
-import { CORES_VEICULO_OS } from '../hooks/useOrdemServico'
+import { SeletorCorVeiculo } from './SeletorCorVeiculo'
 import type { useOrcamentoEditor } from '../hooks/useOrcamentoEditor'
 import {
   ATALHOS_PAGAMENTO, ATALHOS_PRAZO, OPCOES_VALIDADE, reais, reaisCurto, type DadosLojaDocumento,
@@ -177,20 +177,7 @@ export function OrcamentoEditor({ aberta, titulo, editor, loja, cor, salvando, o
             />
             <div>
               <label className={labelCls}>Cor</label>
-              <div className="flex flex-wrap gap-2">
-                {CORES_VEICULO_OS.map(c => (
-                  <button
-                    key={c.nome}
-                    type="button"
-                    onClick={() => set('cor', form.cor === c.nome ? '' : c.nome)}
-                    title={c.nome}
-                    aria-label={c.nome}
-                    className={`w-8 h-8 rounded-full border-2 transition-transform ${form.cor === c.nome ? 'scale-110' : 'border-transparent'}`}
-                    style={{ background: c.hex, borderColor: form.cor === c.nome ? 'var(--wrap-accent)' : 'rgba(0,0,0,0.12)', boxShadow: form.cor === c.nome ? '0 0 0 2px var(--wrap-surface) inset' : undefined }}
-                  />
-                ))}
-              </div>
-              {form.cor && <p className="mt-1.5 text-[12px] text-gray-500">{form.cor}</p>}
+              <SeletorCorVeiculo valor={form.cor} onChange={c => set('cor', c)} inputCls={inputCls} />
             </div>
             <div className="grid grid-cols-2 gap-3 max-w-[340px]">
               <div>

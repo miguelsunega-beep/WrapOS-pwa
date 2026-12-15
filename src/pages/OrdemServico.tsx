@@ -20,11 +20,12 @@ import { Placa } from '../components/Placa'
 import { isOSAtrasada } from '../lib/osStatus'
 import {
   useOrdemServico,
-  statusConfig, fmt, FORMAS_PAGAMENTO, CORES_VEICULO_OS,
+  statusConfig, fmt, FORMAS_PAGAMENTO,
 } from '../hooks/useOrdemServico'
 import type { StatusOS, OrdemServico, Veiculo } from '../types'
 import type { FiltroStatus } from '../hooks/useOrdemServico'
 import type { OrcamentoParaOS } from '../lib/orcamento'
+import { SeletorCorVeiculo } from '../components/SeletorCorVeiculo'
 
 // ── Visual helpers ────────────────────────────────────────────────
 
@@ -468,18 +469,7 @@ export function OrdemServico() {
                         </div>
                         <div className="mt-3">
                           <Label>Cor</Label>
-                          <div className="flex flex-wrap gap-1.5">
-                            {CORES_VEICULO_OS.map(c => {
-                              const sel = novoCli.cor.trim().toLowerCase() === c.nome.toLowerCase()
-                              return (
-                                <button key={c.nome} type="button" onClick={() => setNovoCli(p => ({ ...p, cor: c.nome }))} title={c.nome}
-                                  className={`flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-lg border text-[11px] font-medium transition-all ${sel ? 'border-accent/50 bg-accent/10 text-ui-text' : 'border-ui-border bg-surface-600 text-gray-400 hover:border-gray-500'}`}>
-                                  <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ backgroundColor: c.hex, border: '1px solid rgba(128,128,128,0.35)' }} />
-                                  {c.nome}
-                                </button>
-                              )
-                            })}
-                          </div>
+                          <SeletorCorVeiculo valor={novoCli.cor} onChange={cor => setNovoCli(p => ({ ...p, cor }))} inputCls={inputCls} />
                         </div>
                       </div>
                       <ActionButton onClick={onCriarClienteInline} className="w-full">

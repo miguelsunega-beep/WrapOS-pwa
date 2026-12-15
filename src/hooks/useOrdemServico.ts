@@ -6,6 +6,7 @@ import { useDraftState } from './useDraftState'
 import { usePersistedViewState, umDe } from './usePersistedViewState'
 import { todayLocal } from '../lib/dateUtils'
 import { isOSEmAberto } from '../lib/osStatus'
+import { CORES_VEICULO } from '../lib/coresVeiculo'
 import type { OrcamentoParaOS } from '../lib/orcamento'
 import { vincularOSAoOrcamento } from './useOrcamentosSupabase'
 import type { StatusOS, BadgeVariant, OrdemServico, Agendamento } from '../types'
@@ -28,15 +29,8 @@ export const FORMAS_PAGAMENTO = [
   'PIX', 'Dinheiro', 'Cartão de Débito', 'Cartão de Crédito', 'Parcelado',
 ]
 
-export const CORES_VEICULO_OS: { nome: string; hex: string }[] = [
-  { nome: 'Preto', hex: '#1a1a1a' }, { nome: 'Branco', hex: '#e5e5e5' },
-  { nome: 'Prata', hex: '#c4c8cc' }, { nome: 'Cinza', hex: '#6b7280' },
-  { nome: 'Vermelho', hex: '#c0392b' }, { nome: 'Azul', hex: '#2563eb' },
-  { nome: 'Verde', hex: '#16a34a' }, { nome: 'Amarelo', hex: '#eab308' },
-  { nome: 'Laranja', hex: '#ea580c' }, { nome: 'Marrom', hex: '#78350f' },
-  { nome: 'Bege', hex: '#d6c7a1' }, { nome: 'Dourado', hex: '#c8a44d' },
-  { nome: 'Vinho', hex: '#7b1e3a' }, { nome: 'Grafite', hex: '#3a3f44' },
-]
+/** Mesma lista da escolha de cor (src/lib/coresVeiculo.ts), mantida com este nome por compatibilidade. */
+export const CORES_VEICULO_OS = CORES_VEICULO
 
 export const fmt = (v: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v)
