@@ -247,6 +247,7 @@ CREATE TABLE "configuracoes" (
     "cnpj" TEXT,
     "endereco" TEXT,
     "logo" TEXT,
+    "maquininha" JSONB,
 
     CONSTRAINT "configuracoes_pkey" PRIMARY KEY ("lojaId","id")
 );

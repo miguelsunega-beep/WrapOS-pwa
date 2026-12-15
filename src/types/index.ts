@@ -202,6 +202,24 @@ export interface Configuracoes {
   endereco?: string
   /** Data URL da imagem já reduzida no navegador. */
   logo?: string
+  /** Taxas da maquininha da loja (migration 027). Ausente = loja não configurou. */
+  maquininha?: TaxasMaquininha
+}
+
+/**
+ * Taxas da maquininha de cartão da loja, em % (ex.: 3.19 = 3,19%), copiadas
+ * do app da maquininha — já com a antecipação, se a loja recebe na hora.
+ */
+export interface TaxasMaquininha {
+  /** Cliente paga a taxa: o preço no cartão sobe pra loja receber o valor cheio. */
+  repassar: boolean
+  pix: number
+  debito: number
+  creditoVista: number
+  /** Taxa do crédito parcelado por número de parcelas: chaves '2' a '12'. */
+  parcelado: Record<string, number>
+  /** Até quantas vezes a loja parcela (usado no orçamento). */
+  parcelasMax: number
 }
 
 // ── Orçamento (migration 026) ──────────────────────────────────

@@ -72,7 +72,7 @@ function OpcaoPainel({ icone, titulo, sub, onClick, perigo, destaque }: {
 export function OrcamentoAberto({ tela }: { tela: Tela }) {
   const isMobile = useIsMobile()
   const {
-    aberto: o, docAberto, setAbertoId, loja, cor, pdf,
+    aberto: o, docAberto, setAbertoId, loja, cor, pdf, cartaoAberto,
     abrirEdicao, marcarAprovado, marcarRecusado, voltarParaAguardando, excluir, duplicar,
     abrirOS, abrindoOS, osDoOrcamento, verOS,
   } = tela
@@ -187,7 +187,7 @@ export function OrcamentoAberto({ tela }: { tela: Tela }) {
         ) : undefined}
       >
         <div className="md:grid md:grid-cols-[minmax(0,1fr)_300px] md:gap-6 md:max-w-[1180px] md:mx-auto p-3 md:p-6">
-          <DocumentoEscalado orcamento={docAberto} loja={loja} cor={cor} className="md:max-w-[794px]" />
+          <DocumentoEscalado orcamento={docAberto} loja={loja} cor={cor} cartao={cartaoAberto} className="md:max-w-[794px]" />
 
           {/* Computador: resumo e resposta do cliente ao lado da folha */}
           {!isMobile && (
@@ -217,7 +217,7 @@ export function OrcamentoAberto({ tela }: { tela: Tela }) {
       {/* Folha em tamanho real fora da tela: vira o PDF e é o que sai na impressão */}
       {createPortal(
         <div className="orc-folha-fora" aria-hidden="true">
-          <DocumentoOrcamento ref={pdf.folhaRef} orcamento={docAberto} loja={loja} cor={cor} />
+          <DocumentoOrcamento ref={pdf.folhaRef} orcamento={docAberto} loja={loja} cor={cor} cartao={cartaoAberto} />
         </div>,
         document.body,
       )}

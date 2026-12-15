@@ -6,6 +6,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useTheme } from '../context/ThemeContext'
 import { todayLocal } from '../lib/dateUtils'
+import { CATEGORIA_TAXA_MAQUININHA, maquininhaConfigurada } from '../lib/maquininha'
 import { buildCsv, formatCsvValor, slugifyForFilename, downloadCsv } from '../lib/csvExport'
 import type { LancamentoFinanceiro } from '../types'
 
@@ -27,7 +28,7 @@ const FORMAS_PAGAMENTO = [
   'Transferência', 'Boleto', 'Débito automático',
 ]
 const CATEGORIAS_ENTRADA = ['OS', 'Adiantamento', 'Outros']
-const CATEGORIAS_SAIDA   = ['Estoque', 'Folha', 'Aluguel', 'Marketing', 'Utilities', 'Manutenção', 'Outros']
+const CATEGORIAS_SAIDA   = ['Estoque', 'Folha', 'Aluguel', 'Marketing', 'Utilities', 'Manutenção', CATEGORIA_TAXA_MAQUININHA, 'Outros']
 
 export interface LancForm {
   tipo: 'entrada' | 'saida'
@@ -107,6 +108,10 @@ export function useFinanceiro() {
   const receita  = lancMes.filter(l => l.tipo === 'entrada').reduce((s, l) => s + l.valor, 0)
   const despesas = lancMes.filter(l => l.tipo === 'saida').reduce((s, l) => s + l.valor, 0)
   const lucro    = receita - despesas
+  // Parte das despesas que foi taxa da maquininha (lançada sozinha ao receber OS no cartão)
+  const taxasMaquininha = lancMes
+    .filter(l => l.tipo === 'saida' && l.categoria === CATEGORIA_TAXA_MAQUININHA)
+    .reduce((s, l) => s + l.valor, 0)
 
   const osConcluidas = ordens.filter(o => o.status === 'concluido' && o.dataFinalizacao?.startsWith(mesSel))
   const ticketMedio  = osConcluidas.length > 0
@@ -122,7 +127,8 @@ export function useFinanceiro() {
 
   const kpisFinanceiro: KpiFinanceiro[] = [
     { label: 'Receita Bruta', value: receita,     valueStr: fmt(receita),     icon: TrendingUp,   color: 'text-emerald-400', bg: 'bg-emerald-500/10', subtitle: lancCountLabel },
-    { label: 'Despesas',      value: despesas,    valueStr: fmt(despesas),    icon: TrendingDown, color: 'text-red-400',     bg: 'bg-red-500/10',      subtitle: lancCountLabel },
+    { label: 'Despesas',      value: despesas,    valueStr: fmt(despesas),    icon: TrendingDown, color: 'text-red-400',     bg: 'bg-red-500/10',
+      subtitle: taxasMaquininha > 0 ? `${fmt(taxasMaquininha)} em taxa da maquininha` : lancCountLabel },
     { label: 'Lucro Líquido', value: lucro,       valueStr: fmt(lucro),       icon: DollarSign,   color: 'text-blue-400',    bg: 'bg-blue-500/10',    subtitle: lancCountLabel },
     { label: 'Ticket Médio',  value: ticketMedio, valueStr: fmt(ticketMedio), icon: ArrowUpRight, color: 'text-purple-400',  bg: 'bg-purple-500/10',  subtitle: osCountLabel   },
   ]
@@ -224,10 +230,16 @@ export function useFinanceiro() {
       valorFormatado: fmt(o.valorTotal),
     }))
 
+  // Loja com maquininha configurada: abre a janela de receber (forma e parcelas → taxa certa).
+  // Sem maquininha: confirma direto, como sempre.
+  const [recebendoId, setRecebendoId] = useState<string | null>(null)
+  const recebendoOS = recebendoId ? ordens.find(o => o.id === recebendoId) ?? null : null
   const confirmarRecebimentoOS = (id: string) => {
+    if (maquininhaConfigurada(configuracoes.maquininha)) { setRecebendoId(id); return }
     registrarPagamentoOS(id)
     toast.success('Pagamento registrado! Receita lançada no Financeiro.')
   }
+  const fecharRecebimento = () => setRecebendoId(null)
 
   return {
     meses,
@@ -259,6 +271,6 @@ export function useFinanceiro() {
     salvarLancamento,
     resetForm,
     ordensPendentes,
-    confirmarRecebimentoOS,
+    confirmarRecebimentoOS, recebendoOS, fecharRecebimento,
   }
 }

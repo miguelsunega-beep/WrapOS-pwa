@@ -59,7 +59,7 @@ export function Orcamentos() {
   const {
     carregando, lista, contagem, filtro, setFiltro, busca, setBusca, valorAguardando, taxaAprovacao,
     editor, editorAberto, editando, abrirNovo, fecharEditor, salvar, salvando,
-    setAbertoId, loja, cor,
+    setAbertoId, loja, cor, cartaoDe,
   } = tela
 
   const vazio = !carregando && contagem.todos === 0
@@ -127,7 +127,7 @@ export function Orcamentos() {
               </button>
             </div>
             <div className="order-1 md:order-2 max-w-[260px] md:max-w-[340px] mx-auto w-full md:rotate-[1.5deg]">
-              <DocumentoEscalado orcamento={EXEMPLO} loja={loja} cor={cor} />
+              <DocumentoEscalado orcamento={EXEMPLO} loja={loja} cor={cor} cartao={cartaoDe(4300)} />
               <p className="mt-2 text-center text-[11px] text-gray-500">Exemplo</p>
             </div>
           </div>
@@ -233,6 +233,7 @@ export function Orcamentos() {
         editor={editor}
         loja={loja}
         cor={cor}
+        cartaoDe={cartaoDe}
         salvando={salvando}
         onFechar={fecharEditor}
         onSalvar={salvar}

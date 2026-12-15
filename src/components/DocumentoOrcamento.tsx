@@ -15,6 +15,8 @@ interface DocumentoProps {
   loja: DadosLojaDocumento
   /** Cor da loja (corDaLoja). */
   cor: string
+  /** Preço no cartão com a taxa repassada (precoNoCartao); ausente = loja não repassa. */
+  cartao?: { parcelas: number; valorParcela: number; total: number } | null
 }
 
 // Cores fixas de propósito: o documento é papel branco nos dois temas do app.
@@ -64,7 +66,7 @@ function PlacaDoc({ placa }: { placa: string }) {
  * impressão — por isso tudo é estilo inline com cores fixas (nada de tema).
  */
 export const DocumentoOrcamento = forwardRef<HTMLDivElement, DocumentoProps>(function DocumentoOrcamento(
-  { orcamento: o, loja, cor }, ref,
+  { orcamento: o, loja, cor, cartao }, ref,
 ) {
   const sobreCor = textoSobreCor(cor)
   const { subtotal, desconto, total } = calcularTotais(o.itens, o.descontoTipo, o.descontoValor)
@@ -77,7 +79,15 @@ export const DocumentoOrcamento = forwardRef<HTMLDivElement, DocumentoProps>(fun
 
   const infos = [
     o.prazoExecucao?.trim() && { titulo: 'Prazo de execução', texto: o.prazoExecucao.trim() },
-    o.condicoesPagamento?.trim() && { titulo: 'Pagamento', texto: o.condicoesPagamento.trim() },
+    (o.condicoesPagamento?.trim() || cartao) && {
+      titulo: 'Pagamento',
+      texto: [
+        o.condicoesPagamento?.trim(),
+        cartao && (cartao.parcelas > 1
+          ? `No cartão: até ${cartao.parcelas}x de ${reais(cartao.valorParcela)}\nTotal no cartão: ${reais(cartao.total)}`
+          : `No cartão: ${reais(cartao.total)}`),
+      ].filter(Boolean).join('\n'),
+    },
     { titulo: 'Validade', texto: `${o.validadeDias} dias · até ${dataBR(somarDias(o.dataCriacao, o.validadeDias))}` },
   ].filter(Boolean) as { titulo: string; texto: string }[]
 
@@ -266,7 +276,7 @@ export function DocumentoEscalado(props: DocumentoProps & { className?: string }
         boxShadow: '0 1px 2px rgba(16,18,23,0.08), 0 8px 24px -8px rgba(16,18,23,0.18)',
       }}>
         <div style={{ width: LARGURA_A4, transform: `scale(${escala})`, transformOrigin: 'top left' }}>
-          <DocumentoOrcamento ref={folha} orcamento={props.orcamento} loja={props.loja} cor={props.cor} />
+          <DocumentoOrcamento ref={folha} orcamento={props.orcamento} loja={props.loja} cor={props.cor} cartao={props.cartao} />
         </div>
       </div>
     </div>

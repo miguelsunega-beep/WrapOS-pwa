@@ -6,7 +6,8 @@ import { Button } from './Button'
 import { ActionButton } from './ActionButton'
 import { MaterialSelector } from './MaterialSelector'
 import { useApp } from '../context/AppContext'
-import { FORMAS_PAGAMENTO } from '../hooks/useOrdemServico'
+import { useRecebimento } from '../hooks/useRecebimento'
+import { CampoRecebimento } from './CampoRecebimento'
 import type { OrdemServico, MaterialUsado } from '../types'
 
 interface ConcluirOSModalProps {
@@ -20,13 +21,15 @@ export function ConcluirOSModal({ os, onClose, onConcluded }: ConcluirOSModalPro
   const { produtos, concluirOS } = useApp()
   const [materiais, setMateriais] = useState<MaterialUsado[]>([])
   const [pago, setPago] = useState(true)
-  const [formaPagamentoRecebida, setFormaPagamentoRecebida] = useState('')
+  // Forma recebida + taxa da maquininha (se a loja configurou)
+  const rec = useRecebimento(os?.valorTotal ?? 0)
 
   // Ao abrir, parte dos materiais já salvos na OS (via OSModal > Salvar) para não perdê-los.
   // Forma de pagamento recebida começa igual à prevista da OS — usuário corrige se o
   // cliente pagou diferente do combinado (ver CLAUDE.md / relatório Bug 5).
   useEffect(() => {
-    if (os) { setMateriais(os.materiaisUsados ?? []); setPago(true); setFormaPagamentoRecebida(os.formaPagamento) }
+    if (os) { setMateriais(os.materiaisUsados ?? []); setPago(true); rec.iniciar(os.formaPagamento) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [os?.id])
 
   const confirmar = () => {
@@ -38,9 +41,10 @@ export function ConcluirOSModal({ os, onClose, onConcluded }: ConcluirOSModalPro
         (m.origem === 'retalho' && m.nome?.trim())
       )
     )
-    const { created } = concluirOS(os.id, mats, pago, pago ? formaPagamentoRecebida : undefined)
+    const { created } = concluirOS(os.id, mats, pago, pago ? rec.forma : undefined, pago ? rec.recebimento : undefined)
     const parts: string[] = ['OS concluída!']
     if (created.includes('receita')) parts.push('Receita lançada')
+    if (created.includes('taxa_maquininha')) parts.push('Taxa da maquininha lançada')
     if (created.includes('a_receber')) parts.push('Marcada como A RECEBER')
     // Garantia continua sendo criada no banco, mas está escondida das telas (dez/2026)
     if (mats.some(m => m.origem === 'estoque')) parts.push('Estoque baixado')
@@ -87,13 +91,10 @@ export function ConcluirOSModal({ os, onClose, onConcluded }: ConcluirOSModalPro
         {pago && (
           <div>
             <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-2">Forma de pagamento recebida</p>
-            <select
-              value={formaPagamentoRecebida}
-              onChange={e => setFormaPagamentoRecebida(e.target.value)}
-              className="w-full bg-surface-700 border border-ui-border rounded-lg px-3 py-2 text-sm text-ui-text focus:border-accent/50 outline-none"
-            >
-              {FORMAS_PAGAMENTO.map(fp => <option className="bg-surface-700 text-ui-text" key={fp}>{fp}</option>)}
-            </select>
+            <CampoRecebimento
+              rec={rec}
+              selectCls="w-full bg-surface-700 border border-ui-border rounded-lg px-3 py-2 text-sm text-ui-text focus:border-accent/50 outline-none"
+            />
           </div>
         )}
 

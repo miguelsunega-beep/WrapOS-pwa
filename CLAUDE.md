@@ -181,6 +181,15 @@ Tela própria (`/orcamentos`; no celular é a 3ª aba de OS em `AbasOS.tsx` e at
 - Prazo, pagamento e validade do último orçamento ficam lembrados por loja (`localStorage['wrapos_orcamento_padrao_<lojaId>']`).
 - **`useDraftState`** passou a gravar no sessionStorage na hora (antes gravava dentro do updater do setState e se perdia quando a tela fechava no mesmo clique — o orçamento reabria sozinho).
 
+## Taxas da maquininha (dez/2026, migration 027)
+Regra única (padrão de sistema de gestão): ao receber a OS no cartão entra no Financeiro **o que o cliente pagou** e sai, separada, a **taxa da maquininha** (categoria `Taxa da maquininha`, com o nº da OS). Se a loja repassa, o cliente paga o acréscimo e o que sobra é exatamente o valor da OS. Loja sem taxa preenchida: nada muda (entra o valor da OS, nenhuma taxa).
+- **Banco** (migration 027, aplicada e testada em produção antes do push): `configuracoes.maquininha` (JSONB: `repassar`, `pix`, `debito`, `creditoVista`, `parcelado` {"2".."12"}, `parcelasMax`). `concluir_os_atomica` e `registrar_pagamento_os_atomica` ganharam `p_lancamento_taxa jsonb DEFAULT NULL` (DROP + CREATE; o DEFAULT mantém o app antigo funcionando), gravada **só junto com a receita** (nunca repetida) na mesma transação. As duas agora são só de `authenticated` (anon revogado).
+- **Contas** em `src/lib/maquininha.ts` (puras): `calcularRecebimento` (repassando: cobrado = valor ÷ (1 − taxa), arredondado pra cima no centavo, e a taxa é o acréscimo — sobra exatamente o valor da OS), `precoNoCartao` (linha do orçamento), `normalizarTaxas`. 'Parcelado' conta como crédito.
+- **Tela**: `useRecebimento` + `CampoRecebimento` (forma, parcelas, "Cliente paga a taxa", resumo) em `ConcluirOSModal`, `OSModal` (Registrar pagamento) e `ReceberPagamentoModal` (botão do Financeiro abre a janela só se a loja configurou; senão confirma direto como antes). Configurações → `CartaoMaquininha` + `useMaquininhaForm` (âncora `#maquininha`). Financeiro: subtítulo de Despesas mostra quanto foi taxa no mês. Orçamento: linha "No cartão: até Nx de R$ X" quando a loja repassa.
+- **AppContext**: `concluirOS(..., recebimento?)` e `registrarPagamentoOS(..., recebimento?)` (parâmetro opcional no fim; sem ele, comportamento antigo). Tipo `TaxasMaquininha` em `types/index.ts`.
+- Fica de fora de propósito: taxa por bandeira, prazo de recebimento/antecipação (a loja põe a taxa total do app), várias maquininhas.
+- **Cor do carro**: lista (`SeletorCorVeiculo` + `src/lib/coresVeiculo.ts`, 23 cores + "Outra cor") no orçamento e no cliente novo da Nova OS.
+
 ## Regras
 - **AppContext.tsx e types/index.ts**: não alterar sem antes parar e confirmar comigo o motivo e o escopo da mudança. Não é proibição absoluta — é "avise antes", porque afetam o sistema inteiro.
 - NUNCA quebrar lógica existente das páginas.

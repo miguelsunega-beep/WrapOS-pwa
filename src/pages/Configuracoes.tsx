@@ -5,6 +5,7 @@ import { Card } from '../components/Card'
 import { Button } from '../components/Button'
 import { ActionButton } from '../components/ActionButton'
 import { Modal } from '../components/Modal'
+import { CartaoMaquininha } from '../components/CartaoMaquininha'
 import { useConfiguracoes } from '../hooks/useConfiguracoes'
 import { fmt } from '../hooks/useOrdemServico'
 import type { Servico } from '../types'
@@ -41,6 +42,7 @@ export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
   const metaRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (location.hash === '#meta') metaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (location.hash === '#maquininha') document.getElementById('maquininha')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [location.hash])
   const [servDeletarId, setServDeletarId] = useState<string | null>(null)
 
@@ -219,6 +221,9 @@ export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
         </div>
       </Card>
       </div>
+
+      {/* Maquininha de cartão (taxas) */}
+      <CartaoMaquininha inputCls={inputCls} labelCls={labelCls} />
 
       {/* Operacional */}
       <Card>

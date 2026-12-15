@@ -13,6 +13,7 @@ import {
   statusEfetivo, type DadosLojaDocumento, type StatusOrcamentoEfetivo,
 } from '../lib/orcamento'
 import { corDaLoja } from '../utils/colors'
+import { precoNoCartao } from '../lib/maquininha'
 import type { Orcamento } from '../types'
 
 export type FiltroOrcamento = 'todos' | StatusOrcamentoEfetivo
@@ -126,10 +127,13 @@ export function useOrcamentos() {
     telefone: configuracoes.telefone, email: configuracoes.email, logo: configuracoes.logo,
   }
   const cor = corDaLoja(configuracoes.corPrimaria)
+  /** Preço no cartão (só quando a loja repassa a taxa da maquininha). */
+  const cartaoDe = (total: number) => precoNoCartao(total, configuracoes.maquininha)
 
   // PDF do orçamento aberto (refeito se o orçamento ou os dados da loja mudarem)
   const docAberto = aberto ? documentoDe(aberto) : null
-  const chavePdf = docAberto ? JSON.stringify([docAberto, loja, cor]) : null
+  const cartaoAberto = aberto ? cartaoDe(aberto.valorTotal) : null
+  const chavePdf = docAberto ? JSON.stringify([docAberto, loja, cor, cartaoAberto]) : null
   const pdf = usePdfOrcamento(
     chavePdf,
     aberto ? nomeArquivoOrcamento(aberto, loja.nome) : 'Orcamento.pdf',
@@ -223,7 +227,7 @@ export function useOrcamentos() {
     // formulário
     editor, editorAberto, editando, abrirNovo, abrirEdicao, fecharEditor, salvar, salvando,
     // documento
-    aberto, docAberto, setAbertoId, loja, cor, pdf,
+    aberto, docAberto, setAbertoId, loja, cor, pdf, cartaoDe, cartaoAberto,
     // respostas
     marcarAprovado, marcarRecusado, voltarParaAguardando, excluir, duplicar,
     abrirOS, abrindoOS, osDoOrcamento, verOS,

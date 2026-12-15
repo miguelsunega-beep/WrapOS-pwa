@@ -473,6 +473,8 @@ model Configuracoes {
   cnpj           String?
   endereco       String?
   logo           String?
+  // Taxas da maquininha (migration 027): { repassar, pix, debito, creditoVista, parcelado: {"2".."12"}, parcelasMax }
+  maquininha     Json?
 
   loja Loja @relation(fields: [lojaId], references: [id])
 

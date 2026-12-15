@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import { todayLocal } from '../lib/dateUtils'
+import { CATEGORIA_TAXA_MAQUININHA, formatarPercentual, type RecebimentoCalculado } from '../lib/maquininha'
 import { useClientesSupabase } from '../hooks/useClientesSupabase'
 import { useVeiculosSupabase } from '../hooks/useVeiculosSupabase'
 import { useOrdensServicoSupabase } from '../hooks/useOrdensServicoSupabase'
@@ -382,8 +383,9 @@ interface AppContextType {
   registrarAcionamento: (id: string) => void
 
   // Eventos centrais de OS
-  concluirOS: (id: string, materiaisUsados?: MaterialUsado[], pago?: boolean, formaPagamentoRecebida?: string) => { created: string[] }
-  registrarPagamentoOS: (id: string, formaPagamentoRecebida?: string) => void
+  /** `recebimento`: valor cobrado e taxa da maquininha (src/lib/maquininha.ts); sem ele, entra o valor da OS e nenhuma taxa. */
+  concluirOS: (id: string, materiaisUsados?: MaterialUsado[], pago?: boolean, formaPagamentoRecebida?: string, recebimento?: RecebimentoCalculado) => { created: string[] }
+  registrarPagamentoOS: (id: string, formaPagamentoRecebida?: string, recebimento?: RecebimentoCalculado) => void
   cancelarOS: (id: string) => void
   entregarVeiculo: (id: string) => void
 
@@ -403,6 +405,22 @@ const AppContext = createContext<AppContextType | null>(null)
  * pra registrar quem fez um ajuste manual de estoque ou um consumo de
  * material em OS — não afeta nenhuma outra entidade.
  */
+/**
+ * Saída "Taxa da maquininha" que acompanha a receita da OS (gravada na mesma
+ * transação — concluir_os_atomica/registrar_pagamento_os_atomica, migration 027).
+ * Null quando não houve taxa (dinheiro, Pix sem taxa, loja sem maquininha configurada).
+ */
+function lancamentoDaTaxa(
+  r: RecebimentoCalculado | undefined, numeroOS: number, osId: string, data: string, forma: string,
+): LancamentoFinanceiro | null {
+  if (!r || r.taxa <= 0) return null
+  return {
+    id: uid(), tipo: 'saida', categoria: CATEGORIA_TAXA_MAQUININHA,
+    descricao: `Taxa da maquininha — OS #${numeroOS} (${r.rotulo}, ${formatarPercentual(r.percentual)})`,
+    valor: r.taxa, data, formaPagamento: forma, osId,
+  }
+}
+
 export function AppProvider({ children, usuarioId, usuarioNome }: { children: ReactNode; usuarioId: string; usuarioNome: string }) {
   // clientes: primeira entidade migrada de localStorage pro Supabase — ver
   // useClientesSupabase.ts e CLAUDE.md ("Migração de entidades pro Supabase").
@@ -654,7 +672,7 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
    * toda outra mutação no app), e revertido por completo se a chamada
    * atômica falhar — já que, nesse caso, nada foi persistido no banco.
    */
-  const concluirOS = (id: string, materiaisUsados?: MaterialUsado[], pago: boolean = true, formaPagamentoRecebida?: string): { created: string[] } => {
+  const concluirOS = (id: string, materiaisUsados?: MaterialUsado[], pago: boolean = true, formaPagamentoRecebida?: string, recebimento?: RecebimentoCalculado): { created: string[] } => {
     const os = ordens.find(x => x.id === id)
     if (!os || os.status === 'concluido') return { created: [] }
     const today = todayLocal()
@@ -673,13 +691,18 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
     // o lançamento financeiro usa a forma realmente recebida, confirmada agora pelo usuário
     // (cai no previsto se ele não corrigir nada).
     let lancamentoReceita: LancamentoFinanceiro | null = null
+    let lancamentoTaxa: LancamentoFinanceiro | null = null
     if (pago && !lancamentos.some(l => l.osId === id && l.tipo === 'entrada')) {
+      const forma = formaPagamentoRecebida ?? os.formaPagamento
       lancamentoReceita = {
         id: uid(), tipo: 'entrada', categoria: 'OS',
         descricao: `OS #${os.numero} — ${nomeCliente}`,
-        valor: os.valorTotal, data: today, formaPagamento: formaPagamentoRecebida ?? os.formaPagamento, osId: id,
+        // Entra o que o cliente pagou (com acréscimo, se a loja repassou a taxa da maquininha)
+        valor: recebimento?.valorCobrado ?? os.valorTotal, data: today, formaPagamento: forma, osId: id,
       }
       created.push('receita')
+      lancamentoTaxa = lancamentoDaTaxa(recebimento, os.numero, id, today, forma)
+      if (lancamentoTaxa) created.push('taxa_maquininha')
     } else if (!pago) {
       created.push('a_receber')
     }
@@ -740,6 +763,7 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
     // de toda outra mutação do app) ────────────────────────────────
     aplicarPatchLocalOS(id, osPatch)
     if (lancamentoReceita) adicionarLancamentoLocal(lancamentoReceita)
+    if (lancamentoTaxa) adicionarLancamentoLocal(lancamentoTaxa)
     if (garantia) adicionarGarantiaLocal(garantia)
     if (clienteAtual) aplicarPatchLocalCliente(os.clienteId, { totalGasto: clienteAtual.totalGasto + os.valorTotal })
     aplicarPatchLocalMeta({ numeroOS: meta.numeroOS + 1 })
@@ -761,6 +785,7 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
       p_lancamento_despesa_material: lancamentoDespesaMaterial,
       p_agendamento_id: os.agendamentoId ?? null,
       p_usuario_id: usuarioId,
+      p_lancamento_taxa: lancamentoTaxa,
     }).then(({ error }) => {
       if (!error) return
 
@@ -771,6 +796,7 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
         entregue: os.entregue,
       })
       if (lancamentoReceita) removerLancamentoLocal(lancamentoReceita.id)
+      if (lancamentoTaxa) removerLancamentoLocal(lancamentoTaxa.id)
       if (garantia) removerGarantiaLocal(garantia.id)
       if (clienteAtual) aplicarPatchLocalCliente(os.clienteId, { totalGasto: clienteAtual.totalGasto })
       aplicarPatchLocalMeta({ numeroOS: meta.numeroOS })
@@ -792,7 +818,7 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
    * Estado local aplicado otimisticamente primeiro, revertido se a RPC falhar
    * — já que, nesse caso, nada foi persistido no banco.
    */
-  const registrarPagamentoOS = (id: string, formaPagamentoRecebida?: string): void => {
+  const registrarPagamentoOS = (id: string, formaPagamentoRecebida?: string, recebimento?: RecebimentoCalculado): void => {
     const os = ordens.find(x => x.id === id)
     if (!os) return
     const today = todayLocal()
@@ -801,28 +827,34 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
     const osPatch = { statusPagamento: 'pago' as StatusPagamento }
 
     let lancamentoReceita: LancamentoFinanceiro | null = null
+    let lancamentoTaxa: LancamentoFinanceiro | null = null
     if (!lancamentos.some(l => l.osId === id && l.tipo === 'entrada')) {
+      const forma = formaPagamentoRecebida ?? os.formaPagamento
       lancamentoReceita = {
         id: uid(), tipo: 'entrada', categoria: 'OS',
         descricao: `OS #${os.numero} — ${nomeCliente} (pagamento)`,
-        valor: os.valorTotal, data: today, formaPagamento: formaPagamentoRecebida ?? os.formaPagamento, osId: id,
+        valor: recebimento?.valorCobrado ?? os.valorTotal, data: today, formaPagamento: forma, osId: id,
       }
+      lancamentoTaxa = lancamentoDaTaxa(recebimento, os.numero, id, today, forma)
     }
 
     aplicarPatchLocalOS(id, osPatch)
     if (lancamentoReceita) adicionarLancamentoLocal(lancamentoReceita)
+    if (lancamentoTaxa) adicionarLancamentoLocal(lancamentoTaxa)
 
     supabase.rpc('registrar_pagamento_os_atomica', {
       p_os_id: id,
       p_loja_id: lojaIdAtual,
       p_os_patch: osPatch,
       p_lancamento_receita: lancamentoReceita,
+      p_lancamento_taxa: lancamentoTaxa,
     }).then(({ error }) => {
       if (!error) return
 
       // Nada foi persistido (a função é transacional) — desfaz tudo do estado local.
       aplicarPatchLocalOS(id, { statusPagamento: os.statusPagamento })
       if (lancamentoReceita) removerLancamentoLocal(lancamentoReceita.id)
+      if (lancamentoTaxa) removerLancamentoLocal(lancamentoTaxa.id)
 
       toast.error('Não foi possível registrar o pagamento. Nenhuma alteração foi salva.')
     })

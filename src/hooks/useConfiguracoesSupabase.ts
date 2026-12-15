@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import type { Configuracoes } from '../types'
+import { normalizarTaxas } from '../lib/maquininha'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -57,6 +58,7 @@ function normalizarConfiguracoes(row: Record<string, unknown>): Configuracoes {
     cnpj:           (row.cnpj as string | null) ?? undefined,
     endereco:       (row.endereco as string | null) ?? undefined,
     logo:           (row.logo as string | null) ?? undefined,
+    maquininha:     normalizarTaxas(row.maquininha),
   }
 }
 
@@ -67,6 +69,7 @@ function paraLinha(id: string, lojaId: string, c: Configuracoes) {
     corPrimaria: c.corPrimaria, numeroBoxes: c.numeroBoxes, comissaoPadrao: c.comissaoPadrao,
     notifEstoque: c.notifEstoque ?? null, notifGarantia: c.notifGarantia ?? null, notifPosVenda: c.notifPosVenda ?? null,
     cnpj: c.cnpj ?? null, endereco: c.endereco ?? null, logo: c.logo ?? null,
+    maquininha: c.maquininha ?? null,
   }
 }
 

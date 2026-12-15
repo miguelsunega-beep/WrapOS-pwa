@@ -16,6 +16,8 @@ interface OrcamentoEditorProps {
   editor: ReturnType<typeof useOrcamentoEditor>
   loja: DadosLojaDocumento
   cor: string
+  /** Preço no cartão com a taxa repassada (null = loja não repassa). */
+  cartaoDe: (total: number) => { parcelas: number; valorParcela: number; total: number } | null
   salvando: boolean
   onFechar: () => void
   onSalvar: () => void
@@ -60,7 +62,7 @@ function Chip({ ativo, onClick, children }: { ativo: boolean; onClick: () => voi
 }
 
 /** Formulário do orçamento. No computador, a folha do orçamento vai se montando ao lado. */
-export function OrcamentoEditor({ aberta, titulo, editor, loja, cor, salvando, onFechar, onSalvar }: OrcamentoEditorProps) {
+export function OrcamentoEditor({ aberta, titulo, editor, loja, cor, cartaoDe, salvando, onFechar, onSalvar }: OrcamentoEditorProps) {
   const isMobile = useIsMobile()
   const {
     form, set,
@@ -407,7 +409,7 @@ export function OrcamentoEditor({ aberta, titulo, editor, loja, cor, salvando, o
             <p className="max-w-[794px] mx-auto mb-3 text-[12px] font-semibold text-gray-500">
               Prévia: é assim que o cliente recebe
             </p>
-            <DocumentoEscalado className="max-w-[794px] mx-auto" orcamento={previa} loja={loja} cor={cor} />
+            <DocumentoEscalado className="max-w-[794px] mx-auto" orcamento={previa} loja={loja} cor={cor} cartao={cartaoDe(totais.total)} />
           </div>
         </div>
       )}

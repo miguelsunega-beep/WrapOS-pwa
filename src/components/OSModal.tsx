@@ -11,6 +11,8 @@ import { VeiculoMarcaModeloSelect } from './VeiculoMarcaModeloSelect'
 import { DateField } from './DateField'
 import { Badge } from './Badge'
 import { fmt, fmtDate, FORMAS_PAGAMENTO, statusConfig } from '../hooks/useOrdemServico'
+import { useRecebimento } from '../hooks/useRecebimento'
+import { CampoRecebimento } from './CampoRecebimento'
 import { useIsMobile } from '../hooks/useBreakpoint'
 import { isOSAtrasada } from '../lib/osStatus'
 import type { OrdemServico, Cliente, Veiculo, Instalador, MaterialUsado, ItemOS, StatusOS } from '../types'
@@ -78,7 +80,8 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
   const [cancelarConfirm, setCancelarConfirm] = useState(false)
   const [closeConfirm, setCloseConfirm]       = useState(false)
   const [pagamentoConfirm, setPagamentoConfirm]           = useState(false)
-  const [formaPagamentoRecebida, setFormaPagamentoRecebida] = useState('')
+  // Forma recebida + taxa da maquininha (se a loja configurou)
+  const rec = useRecebimento(os?.valorTotal ?? 0)
 
   useEffect(() => {
     if (os) {
@@ -96,7 +99,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
       setCancelarConfirm(false)
       setCloseConfirm(false)
       setPagamentoConfirm(false)
-      setFormaPagamentoRecebida(os.formaPagamento)
+      rec.iniciar(os.formaPagamento)
       setEnriquecimento({
         telefone: cliente?.telefone ?? '',
         marca:    veiculo?.marca    ?? '',
@@ -244,7 +247,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
 
   const handleRegistrarPagamento = () => {
     if (!os) return
-    registrarPagamentoOS(os.id, formaPagamentoRecebida)
+    registrarPagamentoOS(os.id, rec.forma, rec.recebimento)
     setPagamentoConfirm(false)
   }
 
@@ -433,13 +436,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                       <>
                         <p className="text-[14px] font-bold text-ui-text">Registrar pagamento recebido</p>
                         <p className="text-[12px] text-gray-500">Confirme a forma de pagamento que o cliente realmente usou.</p>
-                        <select
-                          value={formaPagamentoRecebida}
-                          onChange={e => setFormaPagamentoRecebida(e.target.value)}
-                          className={inputCls}
-                        >
-                          {FORMAS_PAGAMENTO.map(f => <option className="bg-surface-700 text-ui-text" key={f}>{f}</option>)}
-                        </select>
+                        <CampoRecebimento rec={rec} selectCls={inputCls} />
                         <div className="flex gap-2">
                           <button onClick={() => setPagamentoConfirm(false)} className="flex-1 py-2.5 rounded-lg text-[12px] font-semibold bg-surface-600 text-ui-text border border-ui-border">Cancelar</button>
                           <button onClick={handleRegistrarPagamento} className="flex-1 py-2.5 rounded-lg text-[12px] font-bold" style={{ backgroundColor: 'rgb(var(--tom-verde) / 0.10)', color: 'var(--wrap-ok)', border: '1px solid rgb(var(--tom-verde) / 0.28)' }}>Confirmar</button>

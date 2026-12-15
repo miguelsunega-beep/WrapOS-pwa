@@ -16,6 +16,7 @@ import {
 } from 'recharts'
 import { Relatorios } from './Relatorios'
 import { FinanceiroMobile } from '../components/FinanceiroMobile'
+import { ReceberPagamentoModal } from '../components/ReceberPagamentoModal'
 import { useFinanceiro } from '../hooks/useFinanceiro'
 import { useIsMobile } from '../hooks/useBreakpoint'
 
@@ -117,6 +118,8 @@ export function Financeiro() {
 
   const modais = (
     <>
+      {/* Receber OS com a taxa da maquininha (só abre se a loja configurou) */}
+      <ReceberPagamentoModal os={fin.recebendoOS} onClose={fin.fecharRecebimento} />
       {/* Modal Novo Lançamento */}
       <Modal isOpen={modalOpen} onClose={closeModal} title="Novo Lançamento" size="md">
         <div className="space-y-4">
