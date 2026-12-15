@@ -7,6 +7,11 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Bibliotecas do PDF do orçamento (~200 KB) só baixam quando alguém abre um
+      // orçamento — fora da instalação/atualização do app no celular.
+      workbox: {
+        globIgnores: ['**/jspdf*.js', '**/html2canvas*.js'],
+      },
       manifest: {
         name: 'WrapOS',
         short_name: 'WrapOS',

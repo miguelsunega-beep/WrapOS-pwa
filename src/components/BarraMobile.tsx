@@ -1,7 +1,7 @@
 import { useEffect, useState, ElementType } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Banknote, Calendar, CalendarPlus, Car, ChevronRight, ClipboardList, DollarSign, FilePlus2,
+  Banknote, Calendar, CalendarPlus, Car, ChevronRight, ClipboardList, DollarSign, FilePlus2, FileText,
   Home, LayoutGrid, LogOut, Moon, Package, Plus, Settings, Sun, UserCheck, Users,
 } from 'lucide-react'
 import { BottomSheet } from './BottomSheet'
@@ -29,7 +29,7 @@ const ITENS_MAIS: { to: string; label: string; icon: ElementType }[] = [
 ]
 // O Pátio aparece na lista do "Mais", mas quem acende na barra é a aba OS.
 const ROTAS_MAIS = ['/clientes', '/financeiro', '/estoque', '/equipe', '/configuracoes']
-const ROTAS_OS   = ['/ordens', '/patio']
+const ROTAS_OS   = ['/ordens', '/patio', '/orcamentos']
 
 /** Navegação do celular: barra de baixo, atalhos do botão "+" e menu "Mais". */
 export function BarraMobile({
@@ -49,6 +49,7 @@ export function BarraMobile({
   const atalhos: { label: string; sub: string; icon: ElementType; acao: () => void; destaque?: boolean }[] = [
     { label: 'Dar entrada',     sub: 'o carro chegou',  icon: Car,          acao: () => { fechar(); onDarEntrada() }, destaque: true },
     { label: 'Nova OS',         sub: 'serviço e valor', icon: FilePlus2,    acao: () => navigate('/ordens',      { state: { novaOS: true } }) },
+    { label: 'Orçamento',       sub: 'PDF pro cliente', icon: FileText,     acao: () => navigate('/orcamentos',  { state: { novoOrcamento: true } }) },
     { label: 'Agendar',         sub: 'dia e horário',   icon: CalendarPlus, acao: () => navigate('/agendamento', { state: { novoAgendamento: true } }) },
     { label: 'Lançar no caixa', sub: 'entrou ou saiu',  icon: Banknote,     acao: () => navigate('/financeiro',  { state: { novoLancamento: true } }) },
   ]
@@ -68,7 +69,7 @@ export function BarraMobile({
               key={a.label}
               onClick={a.acao}
               className={`flex flex-col items-start gap-3 p-3.5 rounded-2xl text-left transition-transform active:scale-[0.98] ${
-                a.destaque ? 'text-white' : 'bg-surface-600 text-ui-text'
+                a.destaque ? 'text-white col-span-2 !flex-row !items-center' : 'bg-surface-600 text-ui-text'
               }`}
               style={a.destaque ? { background: 'var(--wrap-accent)' } : undefined}
             >

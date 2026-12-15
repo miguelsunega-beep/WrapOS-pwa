@@ -24,6 +24,7 @@ import {
 } from '../hooks/useOrdemServico'
 import type { StatusOS, OrdemServico, Veiculo } from '../types'
 import type { FiltroStatus } from '../hooks/useOrdemServico'
+import type { OrcamentoParaOS } from '../lib/orcamento'
 
 // ── Visual helpers ────────────────────────────────────────────────
 
@@ -206,7 +207,7 @@ export function OrdemServico() {
     novoCli, setNovoCli,
     clientesFiltrados, veiculosDoCliente,
     valorTotalNova, comissaoValor,
-    resetForm, selecionarCliente, handleCriarClienteInline,
+    resetForm, selecionarCliente, handleCriarClienteInline, prefillDoOrcamento,
     toggleServico, setValorServico,
     handleInstaladorChange, handleSalvar,
     agendamentoSugerido, setAgendamentoSugerido,
@@ -240,9 +241,11 @@ export function OrdemServico() {
   // ── Auto-open Nova OS from navigation state (Início → Nova OS, atalho "+") ──
   // location.key muda a cada navegação: o atalho abre mesmo com a tela de OS já aberta.
   useEffect(() => {
-    const state = location.state as { novaOS?: boolean; voltarAoInicio?: boolean } | null
+    const state = location.state as { novaOS?: boolean; voltarAoInicio?: boolean; doOrcamento?: OrcamentoParaOS } | null
     if (!state?.novaOS) return
     onNova()
+    // Veio de um orçamento aprovado: já abre preenchida
+    if (state.doOrcamento) prefillDoOrcamento(state.doOrcamento)
     voltarAoInicio.current = !!state.voltarAoInicio
     // Consome o atalho: sem isso, recarregar a página abriria a Nova OS de novo.
     navigate(location.pathname, { replace: true })

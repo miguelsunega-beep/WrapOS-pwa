@@ -6,6 +6,8 @@ import { useDraftState } from './useDraftState'
 import { usePersistedViewState, umDe } from './usePersistedViewState'
 import { todayLocal } from '../lib/dateUtils'
 import { isOSEmAberto } from '../lib/osStatus'
+import type { OrcamentoParaOS } from '../lib/orcamento'
+import { vincularOSAoOrcamento } from './useOrcamentosSupabase'
 import type { StatusOS, BadgeVariant, OrdemServico, Agendamento } from '../types'
 
 // ── Constants ──────────────────────────────────────────────────────
@@ -63,6 +65,8 @@ export interface FormState {
   dataSaidaPrevista: string
   /** Preenchido automaticamente quando o usuário vincula a OS a um agendamento existente. */
   agendamentoId?:    string
+  /** OS aberta a partir de um orçamento aprovado: ao salvar, o orçamento fica marcado com o número da OS. */
+  orcamentoId?:      string
 }
 
 const blankForm: FormState = {
@@ -209,6 +213,19 @@ export function useOrdemServico() {
     setNovoCli({ nome: '', telefone: '', marca: '', modelo: '', ano: new Date().getFullYear(), cor: '', placa: '' })
   }
 
+  /** Nova OS já preenchida com o orçamento que o cliente aprovou (tela de Orçamentos → "Abrir OS"). */
+  const prefillDoOrcamento = (p: OrcamentoParaOS) => {
+    setForm({
+      ...blankForm,
+      clienteId:     p.clienteId,
+      clienteSearch: p.clienteNome,
+      veiculoId:     p.veiculoId ?? '',
+      servicosSel:   p.servicosSel,
+      observacoes:   p.observacoes,
+      orcamentoId:   p.orcamentoId,
+    })
+  }
+
   const selecionarCliente = (id: string, nome: string) => {
     setForm(f => ({ ...f, clienteId: id, clienteSearch: nome, veiculoId: '' }))
   }
@@ -296,7 +313,7 @@ export function useOrdemServico() {
         return { servicoId: sel.servicoId, nome: s.nome, preco: sel.valor }
       })
 
-      await adicionarOSSequencial({
+      const numero = await adicionarOSSequencial({
         clienteId:         form.clienteId,
         veiculoId:         form.veiculoId,
         servicos:          servicosMapeados,
@@ -310,6 +327,9 @@ export function useOrdemServico() {
         status:            'aguardando_aprovacao',
         agendamentoId,
       })
+      if (form.orcamentoId) {
+        void vincularOSAoOrcamento(sessionStorage.getItem('wrapos_perfil_ativo') ?? '', form.orcamentoId, numero)
+      }
       return true
     } catch (err: any) {
       toast.error(err.message || 'Erro ao salvar a OS.')
@@ -468,7 +488,7 @@ export function useOrdemServico() {
     novoCli, setNovoCli,
     clientesFiltrados, veiculosDoCliente,
     valorTotalNova, comissaoValor,
-    resetForm, selecionarCliente, handleCriarClienteInline,
+    resetForm, selecionarCliente, handleCriarClienteInline, prefillDoOrcamento,
     toggleServico, setValorServico,
     handleInstaladorChange, handleSalvar,
 

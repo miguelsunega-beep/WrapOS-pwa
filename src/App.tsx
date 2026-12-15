@@ -13,6 +13,7 @@ import { useIsMobile } from './hooks/useBreakpoint'
 
 // Lazy Loading das páginas pesadas (Code Splitting)
 const OrdemServico  = lazy(() => import('./pages/OrdemServico').then(m => ({ default: m.OrdemServico })))
+const Orcamentos    = lazy(() => import('./pages/Orcamentos').then(m => ({ default: m.Orcamentos })))
 const Agendamento   = lazy(() => import('./pages/Agendamento').then(m => ({ default: m.Agendamento })))
 const Clientes      = lazy(() => import('./pages/Clientes').then(m => ({ default: m.Clientes })))
 const Financeiro    = lazy(() => import('./pages/Financeiro').then(m => ({ default: m.Financeiro })))
@@ -44,6 +45,7 @@ function AppAutenticado({ usuario }: { usuario: Usuario }) {
             <Route index               element={<Home />} />
             <Route path="patio"        element={<Patio />}         />
             <Route path="ordens"       element={<OrdemServico />}  />
+            <Route path="orcamentos"   element={<Orcamentos />}    />
             <Route path="agendamento"  element={<Agendamento />}   />
             <Route path="clientes"     element={<Clientes />}      />
             <Route path="financeiro"   element={<Financeiro />}    />

@@ -3,7 +3,7 @@ import { hexToRgb, corDaLoja, corParaTema } from '../utils/colors'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  ClipboardList, Calendar, Users,
+  ClipboardList, FileText, Calendar, Users,
   DollarSign, Package, UserCheck, Settings,
   LogOut, Bell, Sun, Moon, ChevronLeft, ChevronRight, Car,
   Search, Zap, AlertCircle, Home,
@@ -43,6 +43,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'GESTÃO',
     items: [
       { to: '/ordens',      label: 'Ordens de Serviço', icon: ClipboardList                    },
+      { to: '/orcamentos',  label: 'Orçamentos',         icon: FileText                         },
       { to: '/agendamento', label: 'Agendamento',        icon: Calendar                         },
       { to: '/clientes',    label: 'Clientes',           icon: Users                            },
       { to: '/financeiro',  label: 'Financeiro',         icon: DollarSign                       },
@@ -67,6 +68,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/':              'Início',
   '/patio':         'Pátio',
   '/ordens':        'Ordens de Serviço',
+  '/orcamentos':    'Orçamentos',
   '/agendamento':   'Agendamento',
   '/clientes':      'Clientes',
   '/financeiro':    'Financeiro',

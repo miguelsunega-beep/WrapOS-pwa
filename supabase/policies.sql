@@ -343,3 +343,20 @@ USING (
    FROM usuarios
    WHERE (usuarios."authUserId" = (auth.uid())::text)))
 );
+
+
+-- ── orcamentos (migration 026) ──────────────────────────────────────────
+-- Mesmo padrão de sempre, aplicado já na própria migration 026 — replicado
+-- aqui só pra manter este arquivo como fonte da verdade completa.
+ALTER TABLE orcamentos ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "orcamentos_por_loja" ON "public"."orcamentos";
+CREATE POLICY "orcamentos_por_loja"
+ON "public"."orcamentos"
+FOR ALL
+TO public
+USING (
+  ("lojaId" IN ( SELECT usuarios."lojaId"
+   FROM usuarios
+   WHERE (usuarios."authUserId" = (auth.uid())::text)))
+);

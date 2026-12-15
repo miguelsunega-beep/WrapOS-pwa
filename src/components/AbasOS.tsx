@@ -1,16 +1,17 @@
 import { NavLink } from 'react-router-dom'
 import { useIsMobile } from '../hooks/useBreakpoint'
 
-/** Celular: alterna entre a lista de OS e o quadro do Pátio (no computador os dois estão no menu lateral). */
+/** Celular: alterna entre a lista de OS, o quadro do Pátio e os Orçamentos (no computador estão no menu lateral). */
 export function AbasOS() {
   const isMobile = useIsMobile()
   if (!isMobile) return null
 
   return (
-    <div className="grid grid-cols-2 gap-0.5 p-[3px] rounded-[13px] bg-surface-500">
+    <div className="grid grid-cols-3 gap-0.5 p-[3px] rounded-[13px] bg-surface-500">
       {[
-        { to: '/ordens', label: 'Lista' },
-        { to: '/patio',  label: 'Pátio' },
+        { to: '/ordens',     label: 'Lista'      },
+        { to: '/patio',      label: 'Pátio'      },
+        { to: '/orcamentos', label: 'Orçamentos' },
       ].map(aba => (
         <NavLink
           key={aba.to}

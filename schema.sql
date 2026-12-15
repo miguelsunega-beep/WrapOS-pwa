@@ -31,6 +31,9 @@ CREATE TYPE "TipoMovimentacaoEstoque" AS ENUM ('entrada', 'saida', 'ajuste');
 -- CreateEnum
 CREATE TYPE "OrigemMovimentacaoEstoque" AS ENUM ('ajuste_manual', 'os_materiais', 'os_conclusao');
 
+-- CreateEnum
+CREATE TYPE "StatusOrcamento" AS ENUM ('pendente', 'aprovado', 'recusado');
+
 -- CreateTable
 CREATE TABLE "lojas" (
     "id" TEXT NOT NULL,
@@ -38,6 +41,7 @@ CREATE TABLE "lojas" (
     "plano" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "proximoNumero" INTEGER NOT NULL DEFAULT 1,
+    "proximoNumeroOrcamento" INTEGER NOT NULL DEFAULT 1,
 
     CONSTRAINT "lojas_pkey" PRIMARY KEY ("id")
 );
@@ -259,6 +263,32 @@ CREATE TABLE "servicos" (
     CONSTRAINT "servicos_pkey" PRIMARY KEY ("lojaId","id")
 );
 
+-- CreateTable
+CREATE TABLE "orcamentos" (
+    "id" TEXT NOT NULL,
+    "lojaId" TEXT NOT NULL,
+    "numero" INTEGER NOT NULL,
+    "clienteId" TEXT,
+    "veiculoId" TEXT,
+    "clienteNome" TEXT NOT NULL,
+    "clienteTelefone" TEXT,
+    "veiculo" JSONB,
+    "itens" JSONB NOT NULL,
+    "descontoTipo" TEXT NOT NULL DEFAULT 'valor',
+    "descontoValor" DOUBLE PRECISION NOT NULL DEFAULT 0,
+    "valorTotal" DOUBLE PRECISION NOT NULL DEFAULT 0,
+    "condicoesPagamento" TEXT,
+    "prazoExecucao" TEXT,
+    "validadeDias" INTEGER NOT NULL DEFAULT 7,
+    "observacoes" TEXT,
+    "status" "StatusOrcamento" NOT NULL DEFAULT 'pendente',
+    "osNumero" INTEGER,
+    "dataCriacao" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "orcamentos_pkey" PRIMARY KEY ("lojaId","id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "usuarios_authUserId_key" ON "usuarios"("authUserId");
 
@@ -273,6 +303,9 @@ CREATE INDEX "movimentacoes_estoque_lojaId_produtoId_createdAt_idx" ON "moviment
 
 -- CreateIndex
 CREATE UNIQUE INDEX "configuracoes_lojaId_key" ON "configuracoes"("lojaId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "orcamentos_lojaId_numero_key" ON "orcamentos"("lojaId", "numero");
 
 -- AddForeignKey
 ALTER TABLE "usuarios" ADD CONSTRAINT "usuarios_lojaId_fkey" FOREIGN KEY ("lojaId") REFERENCES "lojas"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -325,3 +358,5 @@ ALTER TABLE "configuracoes" ADD CONSTRAINT "configuracoes_lojaId_fkey" FOREIGN K
 -- AddForeignKey
 ALTER TABLE "servicos" ADD CONSTRAINT "servicos_lojaId_fkey" FOREIGN KEY ("lojaId") REFERENCES "lojas"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+-- AddForeignKey
+ALTER TABLE "orcamentos" ADD CONSTRAINT "orcamentos_lojaId_fkey" FOREIGN KEY ("lojaId") REFERENCES "lojas"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

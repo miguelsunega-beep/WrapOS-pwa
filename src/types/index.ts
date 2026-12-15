@@ -204,6 +204,53 @@ export interface Configuracoes {
   logo?: string
 }
 
+// ── Orçamento (migration 026) ──────────────────────────────────
+/** "vencido" não é gravado: é pendente com a validade passada (ver src/lib/orcamento.ts). */
+export type StatusOrcamento = 'pendente' | 'aprovado' | 'recusado'
+export type TipoDesconto = 'valor' | 'percentual'
+
+export interface ItemOrcamento {
+  servicoId: string
+  nome: string
+  valor: number
+  /** Linha menor embaixo do serviço no documento (ex.: "Película Beaver Gloss Black"). */
+  detalhe?: string
+}
+
+/** Carro como ficou gravado no orçamento (pode ser de quem ainda não é cliente). */
+export interface VeiculoOrcamento {
+  marca: string
+  modelo: string
+  ano?: number
+  cor?: string
+  placa?: string
+}
+
+export interface Orcamento {
+  id: string
+  numero: number
+  /** Preenchido quando o orçamento é pra um cliente já cadastrado. */
+  clienteId?: string
+  veiculoId?: string
+  clienteNome: string
+  clienteTelefone?: string
+  veiculo?: VeiculoOrcamento
+  itens: ItemOrcamento[]
+  descontoTipo: TipoDesconto
+  descontoValor: number
+  /** Total já com desconto. */
+  valorTotal: number
+  condicoesPagamento?: string
+  prazoExecucao?: string
+  validadeDias: number
+  observacoes?: string
+  status: StatusOrcamento
+  /** OS aberta a partir deste orçamento, quando o cliente aprovou. */
+  osNumero?: number
+  /** 'YYYY-MM-DD' */
+  dataCriacao: string
+}
+
 // ── Legacy types for backward compatibility ────────────────────
 export interface Alerta {
   id: string

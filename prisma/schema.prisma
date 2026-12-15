@@ -23,6 +23,13 @@ enum StatusOS {
   cancelado
 }
 
+// "vencido" não é gravado: é pendente + validade passada (src/lib/orcamento.ts).
+enum StatusOrcamento {
+  pendente
+  aprovado
+  recusado
+}
+
 enum StatusPagamento {
   pago
   a_receber
@@ -99,6 +106,9 @@ model Loja {
   // em supabase/migrations/008_numero_os_por_loja.sql. Cada loja conta a
   // partir de 1, em vez de uma sequência global compartilhada entre lojas.
   proximoNumero Int      @default(1)
+  // Próximo número de orçamento — ver proximo_numero_orcamento() em
+  // supabase/migrations/026_orcamentos.sql (contagem separada da OS).
+  proximoNumeroOrcamento Int @default(1)
 
   usuarios      Usuario[]
   clientes      Cliente[]
@@ -113,6 +123,7 @@ model Loja {
   configuracoes Configuracoes?
   servicos      Servico[]
   movimentacoesEstoque MovimentacaoEstoque[]
+  orcamentos    Orcamento[]
 
   @@map("lojas")
 }
@@ -494,4 +505,37 @@ model Servico {
   // removido por redundante.
   @@id([lojaId, id])
   @@map("servicos")
+}
+
+// Orçamento (migration 026, dez/2026). Só vira OS quando o cliente aprova
+// (osNumero guarda a OS aberta a partir dele). clienteId/veiculoId são
+// referências soltas (sem FK), e nome/telefone/carro ficam gravados no
+// próprio orçamento — pode ser pra alguém que ainda não é cliente.
+model Orcamento {
+  id                 String          @default(uuid())
+  lojaId             String
+  numero             Int
+  clienteId          String?
+  veiculoId          String?
+  clienteNome        String
+  clienteTelefone    String?
+  veiculo            Json? // { marca, modelo, ano?, cor?, placa? }
+  itens              Json // Array de { servicoId, nome, valor, detalhe? }
+  descontoTipo       String          @default("valor") // 'valor' | 'percentual'
+  descontoValor      Float           @default(0)
+  valorTotal         Float           @default(0)
+  condicoesPagamento String?
+  prazoExecucao      String?
+  validadeDias       Int             @default(7)
+  observacoes        String?
+  status             StatusOrcamento @default(pendente)
+  osNumero           Int?
+  dataCriacao        DateTime        @default(now())
+  createdAt          DateTime        @default(now())
+
+  loja Loja @relation(fields: [lojaId], references: [id])
+
+  @@id([lojaId, id])
+  @@unique([lojaId, numero])
+  @@map("orcamentos")
 }

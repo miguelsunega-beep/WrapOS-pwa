@@ -235,3 +235,27 @@ html.dark .agenda-card {
 /* Linhas das horas na grade: no claro, mesma cor das divisórias entre colunas. */
 :root { --agenda-linha-hora: var(--ui-border); }
 html.dark { --agenda-linha-hora: rgba(255, 255, 255, 0.05); }
+
+/* ── Orçamento: folha em tamanho real fora da tela (gera o PDF) e impressão ── */
+.orc-folha-fora {
+  position: fixed;
+  left: -12000px;
+  top: 0;
+  pointer-events: none;
+}
+@media print {
+  @page { size: A4; margin: 0; }
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+  body.imprimindo-orcamento > *:not(.orc-folha-fora) { display: none !important; }
+  body.imprimindo-orcamento .orc-folha-fora {
+    position: static !important;
+    left: auto !important;
+  }
+  /* Uma folha A4 tem 1122,5px: a folha encolhe um tico pra não sobrar uma 2ª página em branco */
+  body.imprimindo-orcamento .orc-folha-fora > div { min-height: 1110px !important; }
+  body.imprimindo-orcamento * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+}
+
+/* Faixa que rola de lado sem mostrar barra (filtros no celular) */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
