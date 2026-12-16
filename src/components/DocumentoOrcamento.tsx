@@ -110,7 +110,7 @@ export const DocumentoOrcamento = forwardRef<HTMLDivElement, DocumentoProps>(fun
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 32, padding: '40px 56px 0' }}>
         <div style={{ minWidth: 0, flex: 1 }}>
           {loja.logo ? (
-            <img src={loja.logo} alt="" style={{ display: 'block', maxHeight: 74, maxWidth: 230, objectFit: 'contain', marginBottom: 14 }} />
+            <img src={loja.logo} alt="" style={{ display: 'block', maxHeight: 92, maxWidth: 260, objectFit: 'contain', marginBottom: 14 }} />
           ) : (
             <div style={{
               width: 58, height: 58, borderRadius: 16, background: cor, color: sobreCor, marginBottom: 14,

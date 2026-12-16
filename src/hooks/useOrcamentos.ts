@@ -7,6 +7,7 @@ import { usePersistedViewState, umDe } from './usePersistedViewState'
 import { useOrcamentosSupabase } from './useOrcamentosSupabase'
 import { useOrcamentoEditor } from './useOrcamentoEditor'
 import { usePdfOrcamento } from './usePdfOrcamento'
+import { useLogoRecortado } from './useLogoRecortado'
 import { todayLocal } from '../lib/dateUtils'
 import {
   descricaoVeiculo, diasParaVencer, documentoDe, montarOrcamentoParaOS, nomeArquivoOrcamento, numeroOrcamento,
@@ -121,10 +122,11 @@ export function useOrcamentos() {
   }, [location.key])
 
   // ── Dados da loja pro documento ──────────────────────────────
+  const logo = useLogoRecortado(configuracoes.logo || undefined)
   const loja: DadosLojaDocumento = {
     nome: configuracoes.nomeLoja,
     cnpj: configuracoes.cnpj, endereco: configuracoes.endereco, cidade: configuracoes.cidade,
-    telefone: configuracoes.telefone, email: configuracoes.email, logo: configuracoes.logo,
+    telefone: configuracoes.telefone, email: configuracoes.email, logo,
   }
   const cor = corDaLoja(configuracoes.corPrimaria)
   /** Preço no cartão (só quando a loja repassa a taxa da maquininha). */
