@@ -10,6 +10,7 @@ import { MaterialSelector } from './MaterialSelector'
 import { VeiculoMarcaModeloSelect } from './VeiculoMarcaModeloSelect'
 import { DateField } from './DateField'
 import { Badge } from './Badge'
+import { HistoricoOS } from './HistoricoOS'
 import { fmt, fmtDate, FORMAS_PAGAMENTO, statusConfig } from '../hooks/useOrdemServico'
 import { useRecebimento } from '../hooks/useRecebimento'
 import { CampoRecebimento } from './CampoRecebimento'
@@ -720,6 +721,9 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                     )}
                   </section>
                 )}
+
+                {/* e) Histórico (só no computador) */}
+                {!isMobile && <HistoricoOS os={os} />}
               </div>
 
               {/* ── Footer ── */}

@@ -535,3 +535,17 @@ CREATE POLICY convites_ver ON public.convites FOR SELECT TO authenticated
 -- não tem Financeiro) e conferem 'receber' logo no começo. Material da OS:
 -- qualquer pessoa ativa da loja. O corpo de cada função fica igual: só ganha
 -- SECURITY DEFINER e a conferência na 1ª linha depois do BEGIN.
+
+
+-- ── historico (migration 029, 16/12/2026) ───────────────────────────────
+-- Só leitura pela API: o dono vê tudo da loja, os outros só o histórico das
+-- OS. Ninguém grava, edita ou apaga (sem policy de escrita + REVOKE); quem
+-- grava são os gatilhos app_hist_* (SECURITY DEFINER). Limpeza de 12 meses
+-- pelo pg_cron (job 'limpar-historico-12-meses').
+ALTER TABLE public.historico ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.historico FROM anon;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.historico FROM authenticated;
+GRANT SELECT ON public.historico TO authenticated;
+DROP POLICY IF EXISTS historico_ver ON public.historico;
+CREATE POLICY historico_ver ON public.historico FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_dono()) OR "alvoTipo" = 'os'));

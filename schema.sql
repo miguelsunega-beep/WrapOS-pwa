@@ -384,3 +384,25 @@ CREATE TABLE "convites" (
 );
 CREATE UNIQUE INDEX "convites_token_key" ON "convites"("token");
 ALTER TABLE "convites" ADD CONSTRAINT "convites_lojaId_fkey" FOREIGN KEY ("lojaId") REFERENCES "lojas"("id") ON DELETE CASCADE;
+
+-- CreateTable (migration 029, escrita à mão) — histórico gravado por gatilhos; ver a migration
+CREATE TABLE "historico" (
+    "lojaId" TEXT NOT NULL,
+    "id" BIGINT GENERATED ALWAYS AS IDENTITY,
+    "criadoEm" TIMESTAMPTZ NOT NULL DEFAULT now(),
+    "usuarioId" TEXT,
+    "quem" TEXT NOT NULL,
+    "tipo" TEXT NOT NULL,
+    "acao" TEXT NOT NULL,
+    "alvoTipo" TEXT,
+    "alvoId" TEXT,
+    "alvoRotulo" TEXT,
+    "detalhe" TEXT,
+    "dados" JSONB NOT NULL DEFAULT '{}',
+    "grave" BOOLEAN NOT NULL DEFAULT false,
+
+    CONSTRAINT "historico_pkey" PRIMARY KEY ("lojaId", "id")
+);
+CREATE INDEX "historico_loja_data" ON "historico"("lojaId", "criadoEm" DESC);
+CREATE INDEX "historico_alvo" ON "historico"("lojaId", "alvoTipo", "alvoId", "criadoEm" DESC);
+ALTER TABLE "historico" ADD CONSTRAINT "historico_lojaId_fkey" FOREIGN KEY ("lojaId") REFERENCES "lojas"("id") ON DELETE CASCADE;

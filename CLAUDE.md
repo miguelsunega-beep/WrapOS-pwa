@@ -201,6 +201,15 @@ Cada pessoa tem o próprio login, sempre preso a uma loja. O dono (`role = OWNER
 - **Testes**: 61 checagens no banco de produção dentro de transação desfeita (técnico, atendente, gerente, desativado, dono, anon, convite, loja nova) — todas ok antes e depois de aplicar.
 - **Janela (Modal) no computador**: janela mais alta que a tela rola junto com o fundo (antes ficava cortada sem acesso aos botões). Celular continua rolando por dentro.
 
+## Histórico / log (dez/2026, migration 029)
+O que a equipe faz no sistema, com dia, hora e quem fez. **Só no computador.** Equipe → Atividade (só o dono) e "Histórico desta OS" no fim do `OSModal` (quem abre a OS; sem dinheiro pra quem não tem `valores`).
+- **Quem grava é o banco**, por gatilhos `AFTER` (`app_hist_os`, `app_hist_lancamento`, `app_hist_orcamento`, `app_hist_cadastro` em clientes/produtos, `app_hist_estoque` em movimentacoes_estoque só `ajuste_manual`, `app_hist_acesso` em usuarios/convites), todos `SECURITY DEFINER` chamando `app_registrar()` (fechada pra API). O app não registra nada: funcionalidade nova que mexe nessas tabelas já entra no histórico sozinha; tabela nova precisa de gatilho novo.
+- **Nunca trava a loja**: cada gatilho engole o próprio erro (`RAISE WARNING`) e a escrita da OS/recebimento segue (testado com material inválido).
+- **Tabela `historico`**: `acao` (código) + `dados` (jsonb com antes/depois); a frase sai de `src/lib/historico.ts` (`descreverEvento`, puro). `quem` = nome de quem estava logado (`auth.uid()` → `usuarios`), "Sistema" sem login. `detalhe` = cliente · carro · placa (busca). Taxa da maquininha e despesa de material automáticas **não** viram evento (já estão no recebimento/material da OS).
+- **Regras**: RLS só SELECT (dono tudo; outros só `alvoTipo = 'os'`); sem INSERT/UPDATE/DELETE pra ninguém pela API. Guardado 12 meses: `pg_cron` (extensão ligada na 029) roda `limpar-historico-12-meses` todo dia 1º às 04:17 de Brasília.
+- **Começou a contar em 16/12/2026**: OS mais antiga mostra "OS aberta em dd/mm" no fim da linha do tempo.
+- **Arquivos**: `src/lib/historico.ts`, `src/hooks/useHistorico.ts` (`useHistoricoOS` relê ~1,2 s depois que a OS muda na tela; `useAtividadeLoja` com filtros pessoa/tipo/período/busca, 50 por página), `src/components/HistoricoOS.tsx`, `AtividadeLoja.tsx`, `HistoricoPecas.tsx`. Aba em `useEquipe` (`abas`, `mostrarAtividade`).
+
 ## Regras
 - **AppContext.tsx e types/index.ts**: não alterar sem antes parar e confirmar comigo o motivo e o escopo da mudança. Não é proibição absoluta — é "avise antes", porque afetam o sistema inteiro.
 - NUNCA quebrar lógica existente das páginas.

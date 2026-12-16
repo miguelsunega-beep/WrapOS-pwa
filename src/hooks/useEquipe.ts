@@ -6,6 +6,8 @@ import type { LucideIcon } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import type { Instalador } from '../types'
 import { todayLocal } from '../lib/dateUtils'
+import { usePerfil } from '../context/PerfilContext'
+import { useIsMobile } from './useBreakpoint'
 
 const mesAtual = todayLocal().slice(0, 7)
 
@@ -109,9 +111,15 @@ export function useEquipe() {
   })
 
   // ── Aba interna (persiste na sessão ao trocar de tela) ────────────
-  const [aba, setAba] = usePersistedViewState<'equipe' | 'metas' | 'acessos'>(
-    'equipe', 'aba', 'equipe', umDe('equipe', 'metas', 'acessos'),
+  const [abaSalva, setAba] = usePersistedViewState<'equipe' | 'metas' | 'acessos' | 'atividade'>(
+    'equipe', 'aba', 'equipe', umDe('equipe', 'metas', 'acessos', 'atividade'),
   )
+  // Atividade da loja (histórico): só o dono e só no computador
+  const { dono } = usePerfil()
+  const isMobile = useIsMobile()
+  const mostrarAtividade = dono && !isMobile
+  const abas = (['equipe', 'metas', 'acessos', 'atividade'] as const).filter(t => t !== 'atividade' || mostrarAtividade)
+  const aba = abaSalva === 'atividade' && !mostrarAtividade ? 'equipe' : abaSalva
 
   // ── Instalador form state ────────────────────────────────────────
   const [form,       setForm]       = useState<InstForm>(initForm)
@@ -220,7 +228,7 @@ export function useEquipe() {
   }
 
   return {
-    aba, setAba,
+    aba, setAba, abas,
     mesLabel,
     diasRestantes,
     ESPECIALIDADES,
