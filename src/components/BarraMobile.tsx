@@ -1,11 +1,12 @@
 import { useEffect, useState, ElementType } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Banknote, Calendar, CalendarPlus, Car, ChevronRight, ClipboardList, DollarSign, FilePlus2, FileText,
+  Banknote, Calendar, CalendarPlus, Car, ChevronRight, CircleUser, ClipboardList, DollarSign, FilePlus2, FileText,
   Home, LayoutGrid, LogOut, Moon, Package, Plus, Settings, Sun, UserCheck, Users,
 } from 'lucide-react'
 import { BottomSheet } from './BottomSheet'
 import { useTheme } from '../context/ThemeContext'
+import { usePerfil } from '../context/PerfilContext'
 
 type Folha = 'atalhos' | 'mais' | null
 
@@ -16,6 +17,8 @@ interface BarraMobileProps {
   nomeLoja:       string
   avatar:         string
   email?:         string
+  /** "Fulano · Gerente" — só pra quem não é o dono */
+  nomeUsuario?:   string
   onSair:         () => void
 }
 
@@ -33,8 +36,13 @@ const ROTAS_OS   = ['/ordens', '/patio', '/orcamentos']
 
 /** Navegação do celular: barra de baixo, atalhos do botão "+" e menu "Mais". */
 export function BarraMobile({
-  onDarEntrada, temAlerta, estoqueCritico, nomeLoja, avatar, email, onSair,
+  onDarEntrada, temAlerta, estoqueCritico, nomeLoja, avatar, email, nomeUsuario, onSair,
 }: BarraMobileProps) {
+  const { pode, podeAbrir } = usePerfil()
+  // Abas conforme o que a pessoa pode abrir: sem Início, a 1ª aba é o Pátio
+  const temInicio = podeAbrir('/')
+  const temOS     = podeAbrir('/ordens')
+  const temAgenda = podeAbrir('/agendamento')
   const [folha, setFolha] = useState<Folha>(null)
   const { theme, toggleTheme } = useTheme()
   const { key, pathname } = useLocation()
@@ -46,13 +54,19 @@ export function BarraMobile({
   const fechar = () => setFolha(null)
   const alternar = (f: Exclude<Folha, null>) => setFolha(atual => (atual === f ? null : f))
 
-  const atalhos: { label: string; sub: string; icon: ElementType; acao: () => void; destaque?: boolean }[] = [
-    { label: 'Dar entrada',     sub: 'o carro chegou',  icon: Car,          acao: () => { fechar(); onDarEntrada() }, destaque: true },
-    { label: 'Nova OS',         sub: 'serviço e valor', icon: FilePlus2,    acao: () => navigate('/ordens',      { state: { novaOS: true } }) },
-    { label: 'Orçamento',       sub: 'PDF pro cliente', icon: FileText,     acao: () => navigate('/orcamentos',  { state: { novoOrcamento: true } }) },
-    { label: 'Agendar',         sub: 'dia e horário',   icon: CalendarPlus, acao: () => navigate('/agendamento', { state: { novoAgendamento: true } }) },
-    { label: 'Lançar no caixa', sub: 'entrou ou saiu',  icon: Banknote,     acao: () => navigate('/financeiro',  { state: { novoLancamento: true } }) },
-  ]
+  const atalhos: { label: string; sub: string; icon: ElementType; acao: () => void; destaque?: boolean; liberado: boolean }[] = [
+    { label: 'Dar entrada',     sub: 'o carro chegou',  icon: Car,          acao: () => { fechar(); onDarEntrada() }, destaque: true, liberado: pode('entrada') },
+    { label: 'Nova OS',         sub: 'serviço e valor', icon: FilePlus2,    acao: () => navigate('/ordens',      { state: { novaOS: true } }),         liberado: pode('os') },
+    { label: 'Orçamento',       sub: 'PDF pro cliente', icon: FileText,     acao: () => navigate('/orcamentos',  { state: { novoOrcamento: true } }),  liberado: pode('orcamentos') },
+    { label: 'Agendar',         sub: 'dia e horário',   icon: CalendarPlus, acao: () => navigate('/agendamento', { state: { novoAgendamento: true } }), liberado: pode('agenda') },
+    { label: 'Lançar no caixa', sub: 'entrou ou saiu',  icon: Banknote,     acao: () => navigate('/financeiro',  { state: { novoLancamento: true } }), liberado: pode('financeiro') },
+  ].filter(a => a.liberado)
+
+  // Sem Início, o Pátio vira aba da barra e sai da lista do "Mais"
+  const itensMais = ITENS_MAIS.filter(i => podeAbrir(i.to) && !(!temInicio && i.to === '/patio'))
+  const soConta   = itensMais.length === 0
+  const colunas   = 2 + (temOS ? 1 : 0) + (atalhos.length > 0 ? 1 : 0) + (temAgenda ? 1 : 0)
+  const COLS: Record<number, string> = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' }
 
   const aba = (ativa: boolean) => ({
     className: `relative flex flex-col items-center justify-center gap-[3px] h-[52px] text-[12px] ${ativa ? 'font-extrabold' : 'font-bold'}`,
@@ -83,9 +97,9 @@ export function BarraMobile({
         </div>
       </BottomSheet>
 
-      <BottomSheet aberto={folha === 'mais'} onFechar={fechar} titulo="Mais">
+      <BottomSheet aberto={folha === 'mais'} onFechar={fechar} titulo={soConta ? 'Conta' : 'Mais'}>
         <div className="divide-y divide-ui-border -mx-1">
-          {ITENS_MAIS.map(item => {
+          {itensMais.map(item => {
             const ativa = pathname === item.to
             return (
               <NavLink
@@ -110,7 +124,7 @@ export function BarraMobile({
           })}
         </div>
 
-        <div className="mt-3 pt-3 border-t border-ui-border flex items-center gap-2">
+        <div className={`flex items-center gap-2 ${itensMais.length > 0 ? 'mt-3 pt-3 border-t border-ui-border' : ''}`}>
           <div
             className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 text-[12px] font-bold"
             style={{ background: 'rgb(var(--wrap-accent-rgb) / 0.15)', color: 'var(--wrap-accent)' }}
@@ -119,6 +133,7 @@ export function BarraMobile({
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-bold truncate text-ui-text">{nomeLoja}</p>
+            {nomeUsuario && <p className="text-[12px] font-semibold truncate text-ui-text">{nomeUsuario}</p>}
             <p className="text-[12px] truncate" style={{ color: 'var(--wrap-muted)' }}>{email}</p>
           </div>
           <button
@@ -143,7 +158,7 @@ export function BarraMobile({
       <nav
         aria-label="Navegação principal"
         // Com uma folha aberta, a barra sobe por cima do fundo escuro (z-40) pra continuar clicável.
-        className={`relative grid grid-cols-5 items-start shrink-0 px-2 pt-1.5 ${folha ? 'z-[45]' : ''}`}
+        className={`relative grid ${COLS[colunas]} items-start shrink-0 px-2 pt-1.5 ${folha ? 'z-[45]' : ''}`}
         style={{
           height:        'calc(var(--barra-altura) + var(--safe-bottom))',
           paddingBottom: 'var(--safe-bottom)',
@@ -151,33 +166,46 @@ export function BarraMobile({
           borderTop:     '1px solid var(--wrap-border)',
         }}
       >
-        <NavLink to="/" end {...aba(pathname === '/' && folha !== 'mais')}>
-          <Home size={23} strokeWidth={1.9} />
-          Início
-          {temAlerta && ponto}
-        </NavLink>
-        <NavLink to="/ordens" {...aba(ROTAS_OS.includes(pathname) && folha !== 'mais')}>
-          <ClipboardList size={23} strokeWidth={1.9} />
-          OS
-        </NavLink>
+        {temInicio ? (
+          <NavLink to="/" end {...aba(pathname === '/' && folha !== 'mais')}>
+            <Home size={23} strokeWidth={1.9} />
+            Início
+            {temAlerta && ponto}
+          </NavLink>
+        ) : (
+          <NavLink to="/patio" {...aba(pathname === '/patio' && folha !== 'mais')}>
+            <Car size={23} strokeWidth={1.9} />
+            Pátio
+          </NavLink>
+        )}
+        {temOS && (
+          <NavLink to="/ordens" {...aba(ROTAS_OS.includes(pathname) && folha !== 'mais')}>
+            <ClipboardList size={23} strokeWidth={1.9} />
+            OS
+          </NavLink>
+        )}
 
-        <button
-          onClick={() => alternar('atalhos')}
-          aria-label={folha === 'atalhos' ? 'Fechar' : 'Novo'}
-          aria-expanded={folha === 'atalhos'}
-          className="w-[58px] h-[58px] -mt-[18px] mx-auto rounded-[20px] flex items-center justify-center text-white transition-transform active:scale-95"
-          style={{ background: 'var(--wrap-accent)', boxShadow: '0 6px 14px -4px rgb(var(--wrap-accent-rgb) / 0.5)' }}
-        >
-          <Plus size={28} strokeWidth={2.4} className={`transition-transform duration-200 ${folha === 'atalhos' ? 'rotate-45' : ''}`} />
-        </button>
+        {atalhos.length > 0 && (
+          <button
+            onClick={() => alternar('atalhos')}
+            aria-label={folha === 'atalhos' ? 'Fechar' : 'Novo'}
+            aria-expanded={folha === 'atalhos'}
+            className="w-[58px] h-[58px] -mt-[18px] mx-auto rounded-[20px] flex items-center justify-center text-white transition-transform active:scale-95"
+            style={{ background: 'var(--wrap-accent)', boxShadow: '0 6px 14px -4px rgb(var(--wrap-accent-rgb) / 0.5)' }}
+          >
+            <Plus size={28} strokeWidth={2.4} className={`transition-transform duration-200 ${folha === 'atalhos' ? 'rotate-45' : ''}`} />
+          </button>
+        )}
 
-        <NavLink to="/agendamento" {...aba(pathname === '/agendamento' && folha !== 'mais')}>
-          <Calendar size={23} strokeWidth={1.9} />
-          Agenda
-        </NavLink>
+        {temAgenda && (
+          <NavLink to="/agendamento" {...aba(pathname === '/agendamento' && folha !== 'mais')}>
+            <Calendar size={23} strokeWidth={1.9} />
+            Agenda
+          </NavLink>
+        )}
         <button onClick={() => alternar('mais')} aria-expanded={folha === 'mais'} {...aba(folha === 'mais' || ROTAS_MAIS.includes(pathname))}>
-          <LayoutGrid size={23} strokeWidth={1.9} />
-          Mais
+          {soConta ? <CircleUser size={23} strokeWidth={1.9} /> : <LayoutGrid size={23} strokeWidth={1.9} />}
+          {soConta ? 'Conta' : 'Mais'}
         </button>
       </nav>
     </>

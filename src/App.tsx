@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { ThemeProvider } from './context/ThemeContext'
@@ -8,6 +8,8 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { PortaoPrimeirosPassos } from './components/PortaoPrimeirosPassos'
 import { RedefinirSenha } from './components/RedefinirSenha'
 import { Cadastro } from './components/Cadastro'
+import { AceitarConvite } from './components/AceitarConvite'
+import { PerfilProvider, usePerfil } from './context/PerfilContext'
 import type { Usuario } from './hooks/useAuth'
 import { useIsMobile } from './hooks/useBreakpoint'
 
@@ -23,6 +25,12 @@ const Configuracoes = lazy(() => import('./pages/Configuracoes').then(m => ({ de
 const Patio         = lazy(() => import('./pages/Patio').then(m => ({ default: m.Patio })))
 const Home          = lazy(() => import('./pages/Home').then(m => ({ default: m.Home })))
 
+/** Tela fora do perfil de quem está logado (ex.: técnico abrindo /financeiro) volta pra tela inicial dele. */
+function Permitida({ rota, children }: { rota: string; children: ReactNode }) {
+  const { podeAbrir, rotaInicial } = usePerfil()
+  return podeAbrir(rota) ? <>{children}</> : <Navigate to={rotaInicial} replace />
+}
+
 /**
  * usuario.lojaId é o identificador que hoje faz o papel do antigo
  * "perfilId": os hooks `use*Supabase.ts` em AppContext.tsx continuam lendo
@@ -36,22 +44,23 @@ function AppAutenticado({ usuario }: { usuario: Usuario }) {
   }
 
   return (
+    <PerfilProvider usuario={usuario}>
     <AppProvider usuarioId={usuario.id} usuarioNome={usuario.nome}>
       {/* Conta nova sem serviço: tela de primeiros passos antes do sistema */}
       <PortaoPrimeirosPassos>
       <Suspense fallback={<div className="flex h-app items-center justify-center text-ui-text font-medium text-sm">Carregando módulo...</div>}>
         <Routes>
           <Route path="/" element={<MainLayout />}>
-            <Route index               element={<Home />} />
-            <Route path="patio"        element={<Patio />}         />
-            <Route path="ordens"       element={<OrdemServico />}  />
-            <Route path="orcamentos"   element={<Orcamentos />}    />
-            <Route path="agendamento"  element={<Agendamento />}   />
-            <Route path="clientes"     element={<Clientes />}      />
-            <Route path="financeiro"   element={<Financeiro />}    />
-            <Route path="estoque"      element={<Estoque />}       />
-            <Route path="equipe"       element={<Equipe />}        />
-            <Route path="configuracoes" element={<Configuracoes usuarioRole={usuario.role} />}/>
+            <Route index               element={<Permitida rota="/"><Home /></Permitida>} />
+            <Route path="patio"        element={<Permitida rota="/patio"><Patio /></Permitida>} />
+            <Route path="ordens"       element={<Permitida rota="/ordens"><OrdemServico /></Permitida>} />
+            <Route path="orcamentos"   element={<Permitida rota="/orcamentos"><Orcamentos /></Permitida>} />
+            <Route path="agendamento"  element={<Permitida rota="/agendamento"><Agendamento /></Permitida>} />
+            <Route path="clientes"     element={<Permitida rota="/clientes"><Clientes /></Permitida>} />
+            <Route path="financeiro"   element={<Permitida rota="/financeiro"><Financeiro /></Permitida>} />
+            <Route path="estoque"      element={<Permitida rota="/estoque"><Estoque /></Permitida>} />
+            <Route path="equipe"       element={<Permitida rota="/equipe"><Equipe /></Permitida>} />
+            <Route path="configuracoes" element={<Permitida rota="/configuracoes"><Configuracoes usuarioRole={usuario.role} /></Permitida>} />
             {/* Legacy redirects */}
             <Route path="operacional"  element={<Navigate to="/patio"         replace />} />
             <Route path="relatorios"   element={<Navigate to="/financeiro"    replace />} />
@@ -64,6 +73,7 @@ function AppAutenticado({ usuario }: { usuario: Usuario }) {
       </Suspense>
       </PortaoPrimeirosPassos>
     </AppProvider>
+    </PerfilProvider>
   )
 }
 
@@ -79,6 +89,9 @@ function AppAutenticado({ usuario }: { usuario: Usuario }) {
  * /cadastro também fica FORA do ProtectedRoute, pelo motivo oposto: é
  * intencionalmente pública (cadastro self-serve, ver migration 023 e
  * Cadastro.tsx) — quem abre essa rota ainda não tem sessão nenhuma.
+ *
+ * /convite/:token é pública pelo mesmo motivo: é o link que o dono manda pro
+ * funcionário criar a conta dele dentro da loja (migration 028).
  */
 export default function App() {
   const isMobile = useIsMobile()
@@ -102,6 +115,7 @@ export default function App() {
         <Routes>
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
           <Route path="/cadastro" element={<Cadastro />} />
+          <Route path="/convite/:token" element={<AceitarConvite />} />
           <Route
             path="/*"
             element={

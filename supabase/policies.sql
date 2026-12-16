@@ -1,4 +1,10 @@
 -- ============================================================================
+-- ⚠️ DESDE A MIGRATION 028 (16/12/2026) AS POLICIES "*_por_loja" ABAIXO NÃO
+-- EXISTEM MAIS. Foram trocadas por policies por comando e por permissão
+-- (app_loja_id/app_pode/app_dono). A fonte da verdade atual é a seção
+-- "migration 028" no FIM deste arquivo. O resto fica como histórico.
+-- ============================================================================
+-- ============================================================================
 -- supabase/policies.sql — fonte da verdade das políticas de RLS do WrapOS
 -- ============================================================================
 --
@@ -360,3 +366,172 @@ USING (
    FROM usuarios
    WHERE (usuarios."authUserId" = (auth.uid())::text)))
 );
+
+
+-- ════════════════════════════════════════════════════════════════════════
+-- migration 028 (16/12/2026) — ESTADO ATUAL, aplicado e testado em produção
+-- Funções auxiliares (SECURITY DEFINER, sem recursão em usuarios):
+--   app_loja_id()  → loja do usuário logado (só se ativo)
+--   app_pode(p)    → dono OU p em usuarios.permissoes (só se ativo)
+--   app_dono()     → role = OWNER e ativo
+-- Escritas em usuarios/convites: só pelas funções criar_convite,
+-- cancelar_convite, alterar_acesso e pela trigger handle_novo_usuario.
+-- Campos de dinheiro/serviço da OS: trava extra na trigger
+-- ordens_servico_trava_permissao (app_trava_os).
+-- ════════════════════════════════════════════════════════════════════════
+DROP POLICY IF EXISTS clientes_por_loja ON public.clientes;
+CREATE POLICY clientes_ver     ON public.clientes FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()));
+CREATE POLICY clientes_criar   ON public.clientes FOR INSERT TO authenticated
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('clientes')) OR (SELECT app_pode('entrada')) OR (SELECT app_pode('os')) OR (SELECT app_pode('agenda'))));
+CREATE POLICY clientes_editar  ON public.clientes FOR UPDATE TO authenticated
+  USING      ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('clientes')) OR (SELECT app_pode('entrada')) OR (SELECT app_pode('os')) OR (SELECT app_pode('agenda'))))
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('clientes')) OR (SELECT app_pode('entrada')) OR (SELECT app_pode('os')) OR (SELECT app_pode('agenda'))));
+CREATE POLICY clientes_excluir ON public.clientes FOR DELETE TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('excluir')));
+
+DROP POLICY IF EXISTS veiculos_por_loja ON public.veiculos;
+CREATE POLICY veiculos_ver     ON public.veiculos FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()));
+CREATE POLICY veiculos_criar   ON public.veiculos FOR INSERT TO authenticated
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('clientes')) OR (SELECT app_pode('entrada')) OR (SELECT app_pode('os')) OR (SELECT app_pode('agenda'))));
+CREATE POLICY veiculos_editar  ON public.veiculos FOR UPDATE TO authenticated
+  USING      ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('clientes')) OR (SELECT app_pode('entrada')) OR (SELECT app_pode('os')) OR (SELECT app_pode('agenda'))))
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('clientes')) OR (SELECT app_pode('entrada')) OR (SELECT app_pode('os')) OR (SELECT app_pode('agenda'))));
+CREATE POLICY veiculos_excluir ON public.veiculos FOR DELETE TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('excluir')));
+
+-- ordens_servico: todo mundo vê e mexe na etapa/material (a trigger da
+-- seção 5 confere o que cada um pode mudar); cria quem dá entrada ou monta OS
+DROP POLICY IF EXISTS ordens_por_loja ON public.ordens_servico;
+CREATE POLICY ordens_ver     ON public.ordens_servico FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()));
+CREATE POLICY ordens_criar   ON public.ordens_servico FOR INSERT TO authenticated
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('entrada')) OR (SELECT app_pode('os'))));
+CREATE POLICY ordens_editar  ON public.ordens_servico FOR UPDATE TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id())) WITH CHECK ("lojaId" = (SELECT app_loja_id()));
+CREATE POLICY ordens_excluir ON public.ordens_servico FOR DELETE TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('excluir')));
+
+-- agendamentos: todo mundo vê (Início/pátio); marca quem tem agenda (ou dá entrada)
+DROP POLICY IF EXISTS agendamentos_por_loja ON public.agendamentos;
+CREATE POLICY agendamentos_ver     ON public.agendamentos FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()));
+CREATE POLICY agendamentos_criar   ON public.agendamentos FOR INSERT TO authenticated
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('agenda')) OR (SELECT app_pode('entrada')) OR (SELECT app_pode('os'))));
+CREATE POLICY agendamentos_editar  ON public.agendamentos FOR UPDATE TO authenticated
+  USING      ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('agenda')) OR (SELECT app_pode('entrada')) OR (SELECT app_pode('os'))))
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('agenda')) OR (SELECT app_pode('entrada')) OR (SELECT app_pode('os'))));
+CREATE POLICY agendamentos_excluir ON public.agendamentos FOR DELETE TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('agenda')));
+
+-- orcamentos: só quem faz orçamento
+DROP POLICY IF EXISTS orcamentos_por_loja ON public.orcamentos;
+CREATE POLICY orcamentos_por_permissao ON public.orcamentos FOR ALL TO authenticated
+  USING      ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('orcamentos')))
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('orcamentos')));
+
+-- lancamentos_financeiro: só quem tem Financeiro (receber OS passa pelas
+-- funções de pagamento da seção 4, que conferem 'receber')
+DROP POLICY IF EXISTS lancamentos_financeiro_por_loja ON public.lancamentos_financeiro;
+CREATE POLICY lancamentos_por_permissao ON public.lancamentos_financeiro FOR ALL TO authenticated
+  USING      ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('financeiro')))
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('financeiro')));
+
+-- garantias: todo mundo vê; a conclusão grava pela função; à mão, quem monta OS
+DROP POLICY IF EXISTS garantias_por_loja ON public.garantias;
+CREATE POLICY garantias_ver    ON public.garantias FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()));
+CREATE POLICY garantias_mexer  ON public.garantias FOR ALL TO authenticated
+  USING      ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('os')))
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('os')));
+
+-- produtos: todo mundo vê (material da OS); mexe quem tem Estoque; apaga quem pode excluir
+DROP POLICY IF EXISTS produtos_por_loja ON public.produtos;
+CREATE POLICY produtos_ver     ON public.produtos FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()));
+CREATE POLICY produtos_criar   ON public.produtos FOR INSERT TO authenticated
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('estoque')));
+CREATE POLICY produtos_editar  ON public.produtos FOR UPDATE TO authenticated
+  USING      ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('estoque')))
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('estoque')));
+CREATE POLICY produtos_excluir ON public.produtos FOR DELETE TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('excluir')));
+
+-- movimentacoes_estoque: histórico do estoque; ninguém edita
+DROP POLICY IF EXISTS movimentacoes_estoque_por_loja ON public.movimentacoes_estoque;
+CREATE POLICY movimentacoes_ver     ON public.movimentacoes_estoque FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('estoque')));
+CREATE POLICY movimentacoes_criar   ON public.movimentacoes_estoque FOR INSERT TO authenticated
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('estoque')));
+CREATE POLICY movimentacoes_excluir ON public.movimentacoes_estoque FOR DELETE TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('excluir')));
+
+-- metas: todo mundo lê; mexe quem cuida da Equipe ou das Configurações
+DROP POLICY IF EXISTS metas_por_loja ON public.metas;
+CREATE POLICY metas_ver   ON public.metas FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()));
+CREATE POLICY metas_mexer ON public.metas FOR ALL TO authenticated
+  USING      ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('equipe')) OR (SELECT app_pode('configuracoes'))))
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('equipe')) OR (SELECT app_pode('configuracoes'))));
+
+-- configuracoes: todo mundo lê (nome, logo, taxas); muda quem tem Configurações
+DROP POLICY IF EXISTS configuracoes_por_loja ON public.configuracoes;
+CREATE POLICY configuracoes_ver     ON public.configuracoes FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()));
+CREATE POLICY configuracoes_criar   ON public.configuracoes FOR INSERT TO authenticated
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('configuracoes')));
+CREATE POLICY configuracoes_editar  ON public.configuracoes FOR UPDATE TO authenticated
+  USING      ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('configuracoes')))
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('configuracoes')));
+CREATE POLICY configuracoes_excluir ON public.configuracoes FOR DELETE TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_dono()));
+
+-- instaladores: todo mundo vê; mexe quem cuida da Equipe
+DROP POLICY IF EXISTS instaladores_por_loja ON public.instaladores;
+CREATE POLICY instaladores_ver   ON public.instaladores FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()));
+CREATE POLICY instaladores_mexer ON public.instaladores FOR ALL TO authenticated
+  USING      ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('equipe')))
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('equipe')));
+
+-- servicos: todo mundo vê; cadastra quem configura a loja ou monta OS (modelos na Nova OS)
+DROP POLICY IF EXISTS servicos_por_loja ON public.servicos;
+CREATE POLICY servicos_ver     ON public.servicos FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()));
+CREATE POLICY servicos_criar   ON public.servicos FOR INSERT TO authenticated
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('configuracoes')) OR (SELECT app_pode('os'))));
+CREATE POLICY servicos_editar  ON public.servicos FOR UPDATE TO authenticated
+  USING      ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('configuracoes')) OR (SELECT app_pode('os'))))
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_pode('configuracoes')) OR (SELECT app_pode('os'))));
+CREATE POLICY servicos_excluir ON public.servicos FOR DELETE TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('configuracoes')));
+
+-- lojas: todo mundo da loja lê; só o dono muda. Os contadores de OS e
+-- orçamento sobem pelas funções da seção 4.
+DROP POLICY IF EXISTS lojas_por_usuario ON public.lojas;
+CREATE POLICY lojas_ver    ON public.lojas FOR SELECT TO authenticated
+  USING (id = (SELECT app_loja_id()));
+CREATE POLICY lojas_editar ON public.lojas FOR UPDATE TO authenticated
+  USING (id = (SELECT app_loja_id()) AND (SELECT app_dono()))
+  WITH CHECK (id = (SELECT app_loja_id()) AND (SELECT app_dono()));
+
+-- usuarios: cada um lê o próprio cadastro (mesmo desativado, pra ver o aviso)
+-- e os colegas da loja. Ninguém escreve direto: só as funções da seção 4.
+DROP POLICY IF EXISTS usuarios_por_loja ON public.usuarios;
+CREATE POLICY usuarios_ver ON public.usuarios FOR SELECT TO authenticated
+  USING ("authUserId" = (SELECT auth.uid())::text OR "lojaId" = (SELECT app_loja_id()));
+
+-- convites: só o dono vê os da loja dele; escrita só pelas funções
+CREATE POLICY convites_ver ON public.convites FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_dono()));
+
+-- ═════════════════════════════════════════════════════════════════
+-- 4. Funções de escrita
+-- ═════════════════════════════════════════════════════════════════
+
+-- 4a. Receber pagamento e concluir passam a rodar como dono da função
+-- (precisam enxergar os lançamentos pra não duplicar receita, mesmo pra quem
+-- não tem Financeiro) e conferem 'receber' logo no começo. Material da OS:
+-- qualquer pessoa ativa da loja. O corpo de cada função fica igual: só ganha
+-- SECURITY DEFINER e a conferência na 1ª linha depois do BEGIN.

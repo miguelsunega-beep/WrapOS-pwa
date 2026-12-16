@@ -6,11 +6,13 @@ interface MaterialSelectorProps {
   onChange: (materiais: MaterialUsado[]) => void
   produtos: Produto[]
   categoriasFiltro?: string[]
+  /** Técnico: sem a opção "Compra p/ este carro" e sem mostrar custo. */
+  semCompra?: boolean
 }
 
 const DEFAULT_CATEGORIAS = ['PPF', 'Envelopamento']
 
-export function MaterialSelector({ materiais, onChange, produtos, categoriasFiltro = DEFAULT_CATEGORIAS }: MaterialSelectorProps) {
+export function MaterialSelector({ materiais, onChange, produtos, categoriasFiltro = DEFAULT_CATEGORIAS, semCompra = false }: MaterialSelectorProps) {
   const produtosFiltrados = produtos.filter(p => categoriasFiltro.includes(p.categoria))
 
   const updateAt = (i: number, patch: Partial<MaterialUsado>) =>
@@ -32,7 +34,7 @@ export function MaterialSelector({ materiais, onChange, produtos, categoriasFilt
                 { v: 'estoque', label: 'Estoque' },
                 { v: 'compra',  label: 'Compra p/ este carro' },
                 { v: 'retalho', label: 'Retalho' },
-              ] as const).map(opt => (
+              ] as const).filter(opt => !semCompra || opt.v !== 'compra' || m.origem === 'compra').map(opt => (
                 <button
                   key={opt.v}
                   type="button"
@@ -91,7 +93,7 @@ export function MaterialSelector({ materiais, onChange, produtos, categoriasFilt
                 onChange={e => updateAt(i, { quantidade: +e.target.value })}
                 className="w-16 bg-surface-600 border border-ui-border rounded-lg px-2 py-2 text-sm text-ui-text text-center focus:border-accent/50 outline-none"
               />
-              {m.origem === 'compra' && (
+              {m.origem === 'compra' && !semCompra && (
                 <div className="flex items-center gap-1">
                   <span className="text-[12px] text-gray-500">R$</span>
                   <input
@@ -105,7 +107,7 @@ export function MaterialSelector({ materiais, onChange, produtos, categoriasFilt
               )}
             </div>
           )}
-          {m.origem === 'compra' && (
+          {m.origem === 'compra' && !semCompra && (
             <p className="text-[10px] text-amber-400/80">Lançado como despesa exclusiva desta OS no Financeiro.</p>
           )}
           {m.origem === 'retalho' && (

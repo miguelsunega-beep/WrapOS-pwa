@@ -55,6 +55,9 @@ CREATE TABLE "usuarios" (
     "role" "Role" NOT NULL,
     "lojaId" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "ativo" BOOLEAN NOT NULL DEFAULT true,          -- migration 028
+    "permissoes" TEXT[] NOT NULL DEFAULT '{}',      -- migration 028 (dono = tudo, ignora)
+    "instaladorId" TEXT,                            -- migration 028 (sem FK)
 
     CONSTRAINT "usuarios_pkey" PRIMARY KEY ("id")
 );
@@ -361,3 +364,23 @@ ALTER TABLE "servicos" ADD CONSTRAINT "servicos_lojaId_fkey" FOREIGN KEY ("lojaI
 
 -- AddForeignKey
 ALTER TABLE "orcamentos" ADD CONSTRAINT "orcamentos_lojaId_fkey" FOREIGN KEY ("lojaId") REFERENCES "lojas"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- CreateTable (migration 028, escrita à mão)
+CREATE TABLE "convites" (
+    "id" TEXT NOT NULL DEFAULT gen_random_uuid()::text,
+    "lojaId" TEXT NOT NULL,
+    "token" TEXT NOT NULL,
+    "nome" TEXT NOT NULL,
+    "permissoes" TEXT[] NOT NULL DEFAULT '{}',
+    "instaladorId" TEXT,
+    "criadoPor" TEXT,
+    "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
+    "expiraEm" TIMESTAMPTZ NOT NULL DEFAULT now() + interval '7 days',
+    "usadoEm" TIMESTAMPTZ,
+    "usadoPor" TEXT,
+    "canceladoEm" TIMESTAMPTZ,
+
+    CONSTRAINT "convites_pkey" PRIMARY KEY ("lojaId", "id")
+);
+CREATE UNIQUE INDEX "convites_token_key" ON "convites"("token");
+ALTER TABLE "convites" ADD CONSTRAINT "convites_lojaId_fkey" FOREIGN KEY ("lojaId") REFERENCES "lojas"("id") ON DELETE CASCADE;

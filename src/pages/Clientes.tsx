@@ -12,6 +12,7 @@ import { ActionButton } from '../components/ActionButton'
 import { Modal } from '../components/Modal'
 import { VeiculoInlineForm } from '../components/VeiculoInlineForm'
 import { useIsMobile } from '../hooks/useBreakpoint'
+import { usePerfil } from '../context/PerfilContext'
 import {
   useClientes,
   fmt, fmtDate, initials, isVip,
@@ -35,6 +36,7 @@ function Field({ label, required, children }: { label: string; required?: boolea
 
 // ── Componente principal ──────────────────────────────────────────
 export function Clientes() {
+  const podeExcluir = usePerfil().pode('excluir')
   const {
     search, setSearch, filtered, veiculoLabel, exportarCsv,
     statusFiltro, setStatusFiltro,
@@ -277,7 +279,7 @@ export function Clientes() {
                         >
                           <RotateCcw size={13} />
                         </button>
-                      ) : (
+                      ) : podeExcluir && (
                         <button
                           onClick={e => { e.stopPropagation(); setConfirmarDelete(c.id) }}
                           className="p-1.5 rounded-lg hover:bg-red-500/10 text-gray-600 hover:text-red-400 transition-colors"
@@ -733,24 +735,24 @@ export function Clientes() {
                   <Button variant="secondary" onClick={() => { const { id } = detalhes; setDetalhes(null); handleReativar(id) }}>
                     <RotateCcw size={15} /> Reativar
                   </Button>
-                ) : (
+                ) : podeExcluir ? (
                   <Button variant="danger" onClick={() => { setConfirmarDelete(detalhes.id); setDetalhes(null) }}>
                     <Trash2 size={15} /> Excluir
                   </Button>
-                )}
+                ) : <span />}
                 <Button onClick={() => { prepararEditar(detalhes); setDetalhes(null); setNovoOpen(true) }}>
                   <Pencil size={15} /> Editar
                 </Button>
               </div>
             ) : (
               <div className="flex items-center justify-between pt-4 border-t border-ui-border">
-                <Button
+                {podeExcluir ? <Button
                   variant="danger"
                   size="sm"
                   onClick={() => { setConfirmarDelete(detalhes.id); setDetalhes(null) }}
                 >
                   <Trash2 size={13} /> Excluir Cliente
-                </Button>
+                </Button> : <span />}
                 <div className="flex gap-2">
                   <Button variant="secondary" onClick={() => { setDetalhes(null); setAddVeiculoOpen(false) }}>
                     Fechar

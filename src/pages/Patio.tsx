@@ -11,6 +11,9 @@ import { OSModal } from '../components/OSModal'
 import { ConcluirOSModal } from '../components/ConcluirOSModal'
 import { CheckinRapido } from '../components/CheckinRapido'
 import { AbasOS } from '../components/AbasOS'
+import { FichaOSTecnico } from '../components/FichaOSTecnico'
+import { usePerfil } from '../context/PerfilContext'
+import { toast } from 'sonner'
 import { usePatio } from '../hooks/usePatio'
 import { getEtapaPatio } from '../lib/patioEtapa'
 import type { KanbanCard } from '../hooks/usePatio'
@@ -64,6 +67,7 @@ interface KanbanCardItemProps {
 function KanbanCardItem({ card, etapa, onOpenDrawer, onEntregar, isOverlay, dragListeners }: KanbanCardItemProps) {
   const isConcluido = etapa === 'concluido'
   const [confirmEntregaOpen, setConfirmEntregaOpen] = useState(false)
+  const { pode } = usePerfil()
 
   const barColor  = card.atrasada ? 'var(--wrap-danger)' : 'var(--wrap-accent)'
   const timeColor = card.atrasada ? 'var(--wrap-danger)' : card.progresso >= 80 ? 'var(--wrap-ambar)' : 'var(--wrap-ok)'
@@ -128,7 +132,7 @@ function KanbanCardItem({ card, etapa, onOpenDrawer, onEntregar, isOverlay, drag
           </span>
         </div>
 
-        {isConcluido && (
+        {isConcluido && pode('receber') && (
           <button
             onClick={e => { e.stopPropagation(); setConfirmEntregaOpen(true) }}
             className="shrink-0 text-[9px] font-semibold px-2 py-1 rounded-lg transition-opacity hover:opacity-70"
@@ -372,6 +376,10 @@ export function Patio() {
     irParaAgendamento,
   } = usePatio()
 
+  // ── Permissões: quem não monta OS abre a ficha simples do pátio ──
+  const { pode, podeAbrir } = usePerfil()
+  const fichaSimples = !pode('os')
+
   // ── Check-in Rápido ("Dar entrada") ──────────────────────────────
   const [checkinOpen, setCheckinOpen] = useState(false)
 
@@ -418,6 +426,10 @@ export function Patio() {
     if (novaEtapa === etapaAtual) return
 
     if (novaEtapa === 'concluido') {
+      if (!pode('receber')) {
+        toast('Concluir e entregar o carro fica com quem recebe o pagamento. Avisa o balcão que terminou.')
+        return
+      }
       // ConcluirOSModal é a própria confirmação
       handleOpenConfirm(osId)
     } else {
@@ -459,12 +471,12 @@ export function Patio() {
             })}
           </p>
         </div>
-        <button
+        {pode('entrada') && <button
           onClick={() => setCheckinOpen(true)}
           className="shrink-0 hidden md:flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all bg-accent text-white shadow-sm shadow-accent/20 hover:opacity-90 md:bg-transparent md:text-gray-400 md:shadow-none md:border md:border-ui-border md:hover:text-accent md:hover:border-accent/40 md:hover:bg-accent/5"
         >
           <Zap size={14} /> Dar entrada
-        </button>
+        </button>}
       </div>
 
       <AbasOS />
@@ -477,14 +489,16 @@ export function Patio() {
         <div className="min-w-[140px] shrink-0 snap-start">
           <StatChip label="Atrasados" value={atrasadosCount} color={atrasadosCount > 0 ? 'var(--wrap-danger)' : 'var(--wrap-muted)'} icon={AlertTriangle} />
         </div>
-        <div className="min-w-[150px] shrink-0 snap-start">
-          <StatChip label="Faturado" value={faturamentoHojeStr} color="var(--wrap-ok)" icon={TrendingUp} onClick={irParaFinanceiro} />
-        </div>
+        {pode('financeiro') && (
+          <div className="min-w-[150px] shrink-0 snap-start">
+            <StatChip label="Faturado" value={faturamentoHojeStr} color="var(--wrap-ok)" icon={TrendingUp} onClick={irParaFinanceiro} />
+          </div>
+        )}
         <div className="min-w-[150px] shrink-0 snap-start">
           <StatChip
             label="Agenda" value={`${todayAgendamentos.length} hoje`}
             color={todayAgendamentos.length > 0 ? 'var(--wrap-accent)' : 'var(--wrap-muted)'}
-            icon={Calendar} onClick={irParaAgendamento}
+            icon={Calendar} onClick={podeAbrir('/agendamento') ? irParaAgendamento : undefined}
           />
         </div>
       </div>
@@ -494,13 +508,13 @@ export function Patio() {
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <Car size={32} className="text-gray-700" />
           <p className="mt-3 text-[14px] font-medium text-gray-400">Nenhum carro no pátio</p>
-          <p className="text-[12px] text-gray-600 mt-1">Use o Check-in para registrar a entrada de um veículo.</p>
-          <button
+          <p className="text-[12px] text-gray-600 mt-1">{pode('entrada') ? 'Use o Check-in para registrar a entrada de um veículo.' : 'Quando um carro der entrada, ele aparece aqui.'}</p>
+          {pode('entrada') && <button
             onClick={() => setCheckinOpen(true)}
             className="md:hidden mt-4 flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold bg-accent text-white shadow-sm shadow-accent/20 hover:opacity-90 transition-all"
           >
             <Zap size={14} /> Fazer check-in
-          </button>
+          </button>}
         </div>
       ) : (
         <DndContext
@@ -571,9 +585,11 @@ export function Patio() {
                       {cliente?.nome ?? '—'} · {veiculo?.modelo ?? '—'}
                     </div>
                   </div>
-                  <div className="ml-3 shrink-0 text-[12px] sm:text-[11px] font-semibold" style={{ color: 'var(--wrap-ok)' }}>
-                    {os.valorTotalStr}
-                  </div>
+                  {pode('valores') && (
+                    <div className="ml-3 shrink-0 text-[12px] sm:text-[11px] font-semibold" style={{ color: 'var(--wrap-ok)' }}>
+                      {os.valorTotalStr}
+                    </div>
+                  )}
                 </button>
               )
             })}
@@ -598,15 +614,23 @@ export function Patio() {
         onConcluded={fecharConcluir}
       />
 
-      {/* ── OS Modal ── */}
-      <OSModal
+      {/* ── OS Modal (quem não monta OS: ficha simples do pátio) ── */}
+      {fichaSimples ? (
+        <FichaOSTecnico
+          os={drawerOS}
+          cliente={drawerOS ? getCliente(drawerOS.clienteId) : null}
+          veiculo={drawerOS ? getVeiculo(drawerOS.veiculoId) : null}
+          onClose={fecharDrawer}
+          onConcluir={pode('receber') ? handleOpenConfirm : undefined}
+        />
+      ) : <OSModal
         os={drawerOS}
         cliente={drawerOS ? getCliente(drawerOS.clienteId) : null}
         veiculo={drawerOS ? getVeiculo(drawerOS.veiculoId) : null}
         instaladores={instaladores}
         onClose={fecharDrawer}
         onConfirmarConcluir={handleOpenConfirm}
-      />
+      />}
 
       {/* ── Check-in Rápido ("Dar entrada") ── */}
       <CheckinRapido open={checkinOpen} onClose={() => setCheckinOpen(false)} />

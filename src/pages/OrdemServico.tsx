@@ -1,3 +1,4 @@
+import { usePerfil } from '../context/PerfilContext'
 import { useState, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AbasOS } from '../components/AbasOS'
@@ -194,6 +195,7 @@ function OSList({ filtered, onOpen, onConfirmarDelete, clienteNome, veiculoLabel
 // ── Main component ────────────────────────────────────────────────
 
 export function OrdemServico() {
+  const { pode } = usePerfil()
   const {
     servicos, instaladores,
     search, setSearch,
@@ -692,7 +694,7 @@ export function OrdemServico() {
         instaladores={instaladores}
         onClose={() => setOsAberta(null)}
         onConfirmarConcluir={abrirConcluir}
-        onExcluir={excluirOS}
+        onExcluir={pode('excluir') ? excluirOS : undefined}
       />
 
       <ConcluirOSModal

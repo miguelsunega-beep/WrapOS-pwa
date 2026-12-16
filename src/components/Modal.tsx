@@ -33,17 +33,21 @@ export function Modal({ isOpen, onClose, title, children, size = 'md' }: ModalPr
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center modal-overlay-safe">
+        // No computador, janela mais alta que a tela rola junto com o fundo
+        // (antes ficava cortada em cima e embaixo, sem como chegar nos botões).
+        // Janela curta continua centralizada como sempre.
+        <div className="fixed inset-0 z-50 overflow-y-auto">
           <motion.div
-            className="absolute inset-0 bg-black/65 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/65 backdrop-blur-[2px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
             onClick={onClose}
           />
+          <div className="relative min-h-full flex items-center justify-center modal-overlay-safe pointer-events-none">
           <motion.div
-            className={`relative max-md:flex max-md:flex-col modal-panel-mobile bg-surface-800 border border-ui-border rounded-2xl shadow-2xl w-full ${sizes[size]}`}
+            className={`relative pointer-events-auto max-md:flex max-md:flex-col modal-panel-mobile bg-surface-800 border border-ui-border rounded-2xl shadow-2xl w-full ${sizes[size]}`}
             style={{ borderColor: 'var(--wrap-border2)' }}
             initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -62,6 +66,7 @@ export function Modal({ isOpen, onClose, title, children, size = 'md' }: ModalPr
             {/* No celular o corpo rola por dentro (o painel tem altura máxima); no desktop fica como sempre foi */}
             <div className="p-6 max-md:overflow-y-auto max-md:min-h-0">{children}</div>
           </motion.div>
+          </div>
         </div>
       )}
     </AnimatePresence>

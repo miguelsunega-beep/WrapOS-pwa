@@ -13,6 +13,7 @@ import type { Produto } from '../types'
 import { useEstoque, unidadeExibicao } from '../hooks/useEstoque'
 import type { ProdutoEnriquecido } from '../hooks/useEstoque'
 import { useIsMobile } from '../hooks/useBreakpoint'
+import { usePerfil } from '../context/PerfilContext'
 import { formatarQtdUnidade } from '../lib/estoqueFormato'
 import type { NivelEstoque } from '../lib/estoqueFormato'
 
@@ -35,6 +36,7 @@ function BarraNivel({ produto, className = '' }: { produto: ProdutoEnriquecido; 
 }
 
 export function Estoque() {
+  const podeExcluir = usePerfil().pode('excluir')
   const {
     search, setSearch,
     filtrados,
@@ -235,7 +237,7 @@ export function Estoque() {
                       <button onClick={() => abrirEntrada(produto)} className="order-1 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-colors whitespace-nowrap"><PackagePlus size={13} /> Entrar</button>
                       <button onClick={() => abrirBaixa(produto)} className="order-2 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 transition-colors whitespace-nowrap mr-1"><PackageMinus size={13} /> Baixar</button>
                       <button onClick={() => abrirHistorico(produto)} title="Histórico" aria-label="Histórico" className="order-4 p-1.5 rounded-lg hover:bg-blue-500/10 text-gray-500 hover:text-blue-400 transition-colors"><History size={14} /></button>
-                      <button onClick={() => setDeletarId(produto.id)} title="Excluir" aria-label="Excluir" className="order-5 p-1.5 rounded-lg hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition-colors"><Trash2 size={14} /></button>
+                      {podeExcluir && <button onClick={() => setDeletarId(produto.id)} title="Excluir" aria-label="Excluir" className="order-5 p-1.5 rounded-lg hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition-colors"><Trash2 size={14} /></button>}
                     </div>
                   </td>
                 </tr>
@@ -294,7 +296,7 @@ export function Estoque() {
             {[
               { label: 'Editar cadastro',     icon: Pencil,  cor: 'var(--wrap-text)',   acao: () => { prepararEditar(menuProduto); setProdutoModal('editar') } },
               { label: 'Ver histórico',       icon: History, cor: 'var(--wrap-text)',   acao: () => abrirHistorico(menuProduto) },
-              { label: 'Excluir produto',     icon: Trash2,  cor: 'var(--wrap-danger)', acao: () => setDeletarId(menuProduto.id) },
+              ...(podeExcluir ? [{ label: 'Excluir produto', icon: Trash2, cor: 'var(--wrap-danger)', acao: () => setDeletarId(menuProduto.id) }] : []),
             ].map(item => {
               const Icon = item.icon
               return (

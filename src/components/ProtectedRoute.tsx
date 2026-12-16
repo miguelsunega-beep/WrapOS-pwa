@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react'
 import { useAuth, type Usuario } from '../hooks/useAuth'
 import { LoginPage } from './LoginPage'
 import { ContaNaoVinculada } from './ContaNaoVinculada'
+import { AcessoDesativado } from './AcessoDesativado'
 
 export function ProtectedRoute({ children }: { children: (usuario: Usuario) => ReactNode }) {
   const { user, usuario, loading } = useAuth()
@@ -21,6 +22,10 @@ export function ProtectedRoute({ children }: { children: (usuario: Usuario) => R
 
   if (!usuario) {
     return <ContaNaoVinculada />
+  }
+
+  if (usuario.ativo === false) {
+    return <AcessoDesativado />
   }
 
   return <>{children(usuario)}</>

@@ -10,6 +10,12 @@ export interface Usuario {
   email: string
   role: string
   lojaId: string
+  /** false = o dono tirou o acesso (migration 028). Ausente = ativo. */
+  ativo?: boolean
+  /** Pessoa ligada a um instalador da Equipe (opcional). */
+  instaladorId?: string | null
+  /** O que o dono liberou (migration 028). Dono (role OWNER) ignora: tem tudo. */
+  permissoes?: string[] | null
 }
 
 interface AuthResult {
@@ -67,9 +73,25 @@ export function useAuth() {
       if (mounted) aplicarSessao(session)
     })
 
+    // Acessos (migration 028): quando o app volta pra frente, relê o próprio
+    // cadastro em silêncio. Se o dono mudou as permissões ou tirou o acesso,
+    // a tela já obedece; se nada mudou, não troca o objeto (nada re-renderiza).
+    async function revalidarAcesso() {
+      if (document.visibilityState !== 'visible' || !authUserIdAtual.current) return
+      const { data } = await supabase
+        .from('usuarios').select('*').eq('authUserId', authUserIdAtual.current).maybeSingle()
+      if (!mounted || !data) return
+      setUsuario(atual => {
+        const chave = (u: Usuario | null) => JSON.stringify([u?.role, u?.ativo, u?.permissoes, u?.lojaId, u?.instaladorId, u?.nome])
+        return chave(atual) === chave(data as Usuario) ? atual : (data as Usuario)
+      })
+    }
+    document.addEventListener('visibilitychange', revalidarAcesso)
+
     return () => {
       mounted = false
       listener.subscription.unsubscribe()
+      document.removeEventListener('visibilitychange', revalidarAcesso)
     }
   }, [])
 

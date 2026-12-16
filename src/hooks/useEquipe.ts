@@ -109,8 +109,8 @@ export function useEquipe() {
   })
 
   // ── Aba interna (persiste na sessão ao trocar de tela) ────────────
-  const [aba, setAba] = usePersistedViewState<'equipe' | 'metas'>(
-    'equipe', 'aba', 'equipe', umDe('equipe', 'metas'),
+  const [aba, setAba] = usePersistedViewState<'equipe' | 'metas' | 'acessos'>(
+    'equipe', 'aba', 'equipe', umDe('equipe', 'metas', 'acessos'),
   )
 
   // ── Instalador form state ────────────────────────────────────────

@@ -9,6 +9,7 @@ import { Button } from '../components/Button'
 import { Modal } from '../components/Modal'
 import { useEquipe } from '../hooks/useEquipe'
 import { useIsMobile } from '../hooks/useBreakpoint'
+import { AcessosEquipe } from '../components/AcessosEquipe'
 
 export function Equipe() {
   const {
@@ -64,7 +65,7 @@ export function Equipe() {
         <div>
           <h1 className="text-xl font-bold text-ui-text font-display">Equipe</h1>
           <div className="flex items-center gap-1 mt-3">
-            {(['equipe', 'metas'] as const).map(tab => (
+            {(['equipe', 'metas', 'acessos'] as const).map(tab => (
               <button
                 key={tab}
                 onClick={() => setAba(tab)}
@@ -74,7 +75,7 @@ export function Equipe() {
                   : { color: 'var(--wrap-muted)', border: '1px solid transparent' }
                 }
               >
-                {tab === 'equipe' ? 'Equipe' : 'Metas'}
+                {tab === 'equipe' ? 'Equipe' : tab === 'metas' ? 'Metas' : 'Acessos'}
               </button>
             ))}
           </div>
@@ -167,6 +168,9 @@ export function Equipe() {
           )}
         </>
       )}
+
+      {/* ── ABA: ACESSOS (quem entra no sistema) ── */}
+      {aba === 'acessos' && <AcessosEquipe />}
 
       {/* ── ABA: METAS ── */}
       {aba === 'metas' && (

@@ -11,6 +11,7 @@ import {
 import { useApp }   from '../context/AppContext'
 import { useTheme } from '../context/ThemeContext'
 import { useAuth }  from '../hooks/useAuth'
+import { usePerfil } from '../context/PerfilContext'
 import { useBreakpoint } from '../hooks/useBreakpoint'
 import { CheckinRapido }    from '../components/CheckinRapido'
 import { SearchSpotlight }  from '../components/SearchSpotlight'
@@ -104,6 +105,9 @@ export function MainLayout() {
   const { configuracoes, produtos } = useApp()
   const { theme, toggleTheme } = useTheme()
   const { user, signOut } = useAuth()
+  const { usuario, dono, nomeAcesso, pode, podeAbrir, rotaInicial } = usePerfil()
+  // Busca rápida acha clientes e OS: só pra quem vê um dos dois
+  const temBusca = pode('clientes') || pode('os')
   const location  = useLocation()
   const navigate  = useNavigate()
 
@@ -131,14 +135,14 @@ export function MainLayout() {
   // ── Ctrl+K / Cmd+K → spotlight ───────────────────────────────
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k' && temBusca) {
         e.preventDefault()
         setSpotlightOpen(o => !o)
       }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [])
+  }, [temBusca])
 
   // ── Alerts ────────────────────────────────────────────────────
   const estoqueCritico  = produtos.filter(p => p.quantidade <= p.minimo)
@@ -147,8 +151,13 @@ export function MainLayout() {
   const allAlerts: AlertItem[] = [
     ...estoqueCritico.map(p  => ({ id: p.id,  text: `${p.nome} — estoque crítico`,     to: '/estoque'  })),
     // Aviso de garantia vencendo escondido junto com a garantia (dez/2026)
-  ]
+  ].filter(a => podeAbrir(a.to))
   const totalAlertas = allAlerts.length
+
+  // Menu só com as telas do perfil de quem está logado
+  const navGroups = NAV_GROUPS
+    .map(g => ({ ...g, items: g.items.filter(i => podeAbrir(i.to)) }))
+    .filter(g => g.items.length > 0)
 
   const navBadges: Record<string, number> = {}
   if (estoqueCritico.length  > 0) navBadges['/estoque'] = estoqueCritico.length
@@ -184,7 +193,7 @@ export function MainLayout() {
         >
           {/* Logo */}
           <button
-            onClick={() => navigate('/')}
+            onClick={() => navigate(rotaInicial)}
             style={{ borderBottom: '1px solid var(--wrap-border)', minHeight: 52 }}
             className="flex items-center gap-2.5 px-3 hover:bg-[var(--wrap-surface2)] transition-colors w-full text-left shrink-0"
           >
@@ -204,7 +213,7 @@ export function MainLayout() {
 
           {/* Nav */}
           <nav className="flex-1 overflow-y-auto overflow-x-hidden py-2">
-            {NAV_GROUPS.map((group, gi) => (
+            {navGroups.map((group, gi) => (
               <div key={gi} className={gi > 0 ? 'mt-3' : ''}>
                 {group.label && !sidebarCollapsed && (
                   <p
@@ -300,9 +309,12 @@ export function MainLayout() {
               style={{ borderTop: '1px solid var(--wrap-border)' }}
             >
               {!sidebarCollapsed && (
-                <p className="text-[10px] truncate flex-1" style={mutedText} title={user?.email ?? undefined}>
-                  {user?.email}
-                </p>
+                <div className="min-w-0 flex-1" title={user?.email ?? undefined}>
+                  <p className="text-[11px] font-semibold truncate" style={wrapText}>
+                    {usuario.nome} <span className="font-medium" style={mutedText}>· {nomeAcesso}</span>
+                  </p>
+                  <p className="text-[10px] truncate" style={mutedText}>{user?.email}</p>
+                </div>
               )}
               <button
                 onClick={signOut}
@@ -346,8 +358,8 @@ export function MainLayout() {
               <span className="text-[13px] font-semibold truncate" style={wrapText}>{pageLabel}</span>
             </div>
 
-            {/* Search → opens spotlight */}
-            <button
+            {/* Search → opens spotlight (só pra quem vê clientes ou OS) */}
+            {temBusca ? <button
               className="flex-1 max-w-xs mx-auto flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] transition-colors text-left"
               style={{ background: 'var(--wrap-surface2)', border: '1px solid var(--wrap-border)', color: 'var(--wrap-muted)' }}
               onClick={() => setSpotlightOpen(true)}
@@ -355,19 +367,21 @@ export function MainLayout() {
               <Search size={12} />
               <span>Buscar cliente, placa, OS…</span>
               <kbd className="ml-auto text-[10px] px-1 rounded" style={{ background: 'var(--wrap-border2)', color: 'var(--wrap-muted)' }}>⌘K</kbd>
-            </button>
+            </button> : <div className="flex-1" />}
 
             {/* Right actions */}
             <div className="flex items-center gap-2 shrink-0">
               {/* Check-in Rápido */}
-              <button
-                onClick={() => setCheckinOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold text-white transition-opacity hover:opacity-90"
-                style={{ background: 'var(--wrap-accent)' }}
-              >
-                <Zap size={13} />
-                Check-in
-              </button>
+              {pode('entrada') && (
+                <button
+                  onClick={() => setCheckinOpen(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold text-white transition-opacity hover:opacity-90"
+                  style={{ background: 'var(--wrap-accent)' }}
+                >
+                  <Zap size={13} />
+                  Check-in
+                </button>
+              )}
 
               {/* Bell */}
               <button
@@ -448,6 +462,7 @@ export function MainLayout() {
             estoqueCritico={estoqueCritico.length}
             nomeLoja={configuracoes.nomeLoja}
             avatar={avatar}
+            nomeUsuario={dono ? undefined : `${usuario.nome} · ${nomeAcesso}`}
             email={user?.email ?? undefined}
             onSair={signOut}
           />

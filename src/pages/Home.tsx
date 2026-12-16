@@ -1,3 +1,4 @@
+import { usePerfil } from '../context/PerfilContext'
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useHome } from '../hooks/useHome'
@@ -11,12 +12,14 @@ import { Modal } from '../components/Modal'
 import { useBoasVindas } from '../hooks/useBoasVindas'
 
 export function Home() {
+  const podeNovaOS = usePerfil().pode('os')
   const {
     saudacao,
     dataHojeLabel,
     totalAtencao,
     acoes,
     kpis,
+    mostrarMeta,
     pulso,
     metaVazia,
     metaMesStr,
@@ -63,14 +66,14 @@ export function Home() {
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <button
+          {podeNovaOS && <button
             onClick={irParaNovaOS}
             className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors hover:bg-[var(--wrap-surface2)]"
             style={{ border: '1px solid var(--wrap-border2)', color: 'var(--wrap-text)' }}
           >
             <Plus size={13} />
             Nova OS
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -219,8 +222,8 @@ export function Home() {
           </p>
 
           <div className="space-y-4">
-          {/* Meta do mês — sempre visível */}
-          <div
+          {/* Meta do mês — sempre visível pro dono (gerente não vê o faturamento) */}
+          {mostrarMeta && <div
             className="rounded-[14px] p-5"
             style={{ background: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}
           >
@@ -275,7 +278,7 @@ export function Home() {
                 </div>
               </>
             )}
-          </div>
+          </div>}
 
           {/* Carga da equipe */}
           {equipe.length > 0 && (

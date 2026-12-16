@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
+import { usePerfil } from '../context/PerfilContext'
 import { getStatusEfetivo } from '../lib/agendamentoStatus'
 import { getEtapaPatio } from '../lib/patioEtapa'
 import { isOSAtrasada } from '../lib/osStatus'
@@ -99,6 +100,8 @@ export interface ProximoAgendamentoData {
 
 export function useHome() {
   const navigate = useNavigate()
+  const { dono, usuario, pode } = usePerfil()
+  const verFinanceiro = pode('financeiro')
   const {
     ordens, agendamentos, produtos, lancamentos, meta,
     clientes, veiculos, instaladores, servicos, configuracoes,
@@ -177,7 +180,8 @@ export function useHome() {
   const noPatioCount = pulso.aguardando + pulso.execucao
 
   // ── KPIs ────────────────────────────────────────────────────────
-  const kpis: KpiData[] = [
+  // Receita e faturamento só pro dono (gerente vê a operação, não o caixa)
+  const kpisTodos: KpiData[] = [
     {
       label:         'Receita do dia',
       value:         fmt(receitaHoje),
@@ -211,6 +215,7 @@ export function useHome() {
       onClick:       () => navigate('/financeiro'),
     },
   ]
+  const kpis = verFinanceiro ? kpisTodos : kpisTodos.filter(k => k.label !== 'Receita do dia' && k.label !== 'Faturamento do mês')
 
   // ── Carga da equipe ─────────────────────────────────────────────
   const equipe = useMemo((): MembroEquipe[] => {
@@ -335,7 +340,8 @@ export function useHome() {
   }, [agendamentos, ordens, clientes, veiculos, servicos, hoje, agora])
 
   // ── Return ──────────────────────────────────────────────────────
-  const nomePerfil    = configuracoes.nomeLoja.split(' ')[0]
+  // Funcionário é cumprimentado pelo próprio nome; o dono, pelo nome da loja (como sempre foi)
+  const nomePerfil    = dono ? configuracoes.nomeLoja.split(' ')[0] : usuario.nome.trim().split(/\s+/)[0]
   const dataHojeLabel = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return {
@@ -344,6 +350,7 @@ export function useHome() {
     totalAtencao:      acoes.length,
     acoes,
     kpis,
+    mostrarMeta:       verFinanceiro,
     pulso,
     metaMes,
     metaVazia,

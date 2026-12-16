@@ -1,3 +1,4 @@
+import { usePerfil } from '../context/PerfilContext'
 import { useState, useRef, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -238,6 +239,7 @@ function FiltrosSheet({ open, onClose, ...filtrosProps }: FiltrosSheetProps) {
 }
 
 export function Agendamento() {
+  const { pode } = usePerfil()
   const {
     clientes, veiculos, servicos,
     diaSelecionado,
@@ -533,13 +535,13 @@ export function Agendamento() {
               />
               {detStatusEfetivo === 'agendado' && (
                 <>
-                  <button
+                  {pode('entrada') && <button
                     onClick={() => handleAprovarEntrada(detalhes)}
                     className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors"
                   >
                     <CheckCircle2 size={13} />
                     Aprovar entrada
-                  </button>
+                  </button>}
                   <button
                     onClick={onAbrirReagendar}
                     className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
@@ -789,7 +791,7 @@ export function Agendamento() {
                   ))}
                 </select>
               </div>
-              <div>
+              {pode('valores') && <div>
                 <label className={labelCls}>Valor (R$)</label>
                 <input
                   type="number"
@@ -800,7 +802,7 @@ export function Agendamento() {
                   placeholder="0"
                   className={inputCls}
                 />
-              </div>
+              </div>}
               <div>
                 <label className={labelCls}>Instalador</label>
                 <select
@@ -940,7 +942,7 @@ export function Agendamento() {
                 ))}
               </select>
             </div>
-            <div>
+            {pode('valores') && <div>
               <label className={labelCls}>Valor (R$)</label>
               <input
                 type="number"
@@ -951,7 +953,7 @@ export function Agendamento() {
                 placeholder="0"
                 className={inputCls}
               />
-            </div>
+            </div>}
             <div>
               <label className={labelCls}>Instalador</label>
               <select
