@@ -22,6 +22,9 @@ interface AuthResult {
   error: string | null
 }
 
+/** Disparado quando o próprio cadastro muda (ex.: nome): todo useAuth relê. */
+export const EVENTO_USUARIO_MUDOU = 'wrapos:usuario-mudou'
+
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null)
   const [usuario, setUsuario] = useState<Usuario | null>(null)
@@ -77,7 +80,12 @@ export function useAuth() {
     // cadastro em silêncio. Se o dono mudou as permissões ou tirou o acesso,
     // a tela já obedece; se nada mudou, não troca o objeto (nada re-renderiza).
     async function revalidarAcesso() {
-      if (document.visibilityState !== 'visible' || !authUserIdAtual.current) return
+      if (document.visibilityState !== 'visible') return
+      await relerCadastro()
+    }
+    // Nome alterado pela própria pessoa (MeuNomeModal): relê na hora
+    async function relerCadastro() {
+      if (!authUserIdAtual.current) return
       const { data } = await supabase
         .from('usuarios').select('*').eq('authUserId', authUserIdAtual.current).maybeSingle()
       if (!mounted || !data) return
@@ -87,11 +95,13 @@ export function useAuth() {
       })
     }
     document.addEventListener('visibilitychange', revalidarAcesso)
+    window.addEventListener(EVENTO_USUARIO_MUDOU, relerCadastro)
 
     return () => {
       mounted = false
       listener.subscription.unsubscribe()
       document.removeEventListener('visibilitychange', revalidarAcesso)
+      window.removeEventListener(EVENTO_USUARIO_MUDOU, relerCadastro)
     }
   }, [])
 

@@ -6,6 +6,7 @@ import { Button } from '../components/Button'
 import { ActionButton } from '../components/ActionButton'
 import { Modal } from '../components/Modal'
 import { CartaoMaquininha } from '../components/CartaoMaquininha'
+import { CartaoSeuNome } from '../components/CartaoSeuNome'
 import { useConfiguracoes } from '../hooks/useConfiguracoes'
 import { fmt } from '../hooks/useOrdemServico'
 import type { Servico } from '../types'
@@ -75,6 +76,9 @@ export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
           <p className="text-gray-500 text-xs mt-0.5">Preferências e configurações do sistema</p>
         </div>
       </div>
+
+      {/* Seu nome (de quem está logado) */}
+      <CartaoSeuNome inputCls={inputCls} labelCls={labelCls} />
 
       {/* Dados da Loja */}
       <Card>

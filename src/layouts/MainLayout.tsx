@@ -105,7 +105,7 @@ export function MainLayout() {
   const { configuracoes, produtos } = useApp()
   const { theme, toggleTheme } = useTheme()
   const { user, signOut } = useAuth()
-  const { usuario, dono, nomeAcesso, pode, podeAbrir, rotaInicial } = usePerfil()
+  const { usuario, nomeAcesso, pode, podeAbrir, rotaInicial } = usePerfil()
   // Busca rápida acha clientes e OS: só pra quem vê um dos dois
   const temBusca = pode('clientes') || pode('os')
   const location  = useLocation()
@@ -462,7 +462,7 @@ export function MainLayout() {
             estoqueCritico={estoqueCritico.length}
             nomeLoja={configuracoes.nomeLoja}
             avatar={avatar}
-            nomeUsuario={dono ? undefined : `${usuario.nome} · ${nomeAcesso}`}
+            nomeUsuario={`${usuario.nome} · ${nomeAcesso}`}
             email={user?.email ?? undefined}
             onSair={signOut}
           />

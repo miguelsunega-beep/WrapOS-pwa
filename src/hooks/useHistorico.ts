@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { usePerfil } from '../context/PerfilContext'
 import { todayLocal } from '../lib/dateUtils'
+import { useNomesDaEquipe } from './useNomesDaEquipe'
 import {
   descreverEvento, diaLocal, horaLocal, quandoCurto, tituloDoDia,
   type EventoHistorico, type LinhaHistorico, type TipoHistorico,
@@ -26,10 +27,11 @@ export interface EventoNaTela extends LinhaHistorico {
   detalhe:    string | null
 }
 
-function paraTela(e: EventoHistorico, verValores: boolean, hoje: string): EventoNaTela {
+function paraTela(e: EventoHistorico, verValores: boolean, hoje: string, nomes: Map<string, string>): EventoNaTela {
   return {
     ...descreverEvento(e, verValores),
-    id: e.id, quem: e.quem, tipo: e.tipo, grave: e.grave,
+    // nome de hoje (se a pessoa mudou o nome depois, aparece o novo)
+    id: e.id, quem: (e.usuarioId && nomes.get(e.usuarioId)) || e.quem, tipo: e.tipo, grave: e.grave,
     hora: horaLocal(e.criadoEm), quando: quandoCurto(e.criadoEm, hoje),
     alvoTipo: e.alvoTipo, alvoId: e.alvoId, alvoRotulo: e.alvoRotulo, detalhe: e.detalhe,
   }
@@ -44,6 +46,7 @@ function paraTela(e: EventoHistorico, verValores: boolean, hoje: string): Evento
 export function useHistoricoOS(osId: string | null, assinatura: string) {
   const { usuario, pode } = usePerfil()
   const verValores = pode('valores')
+  const nomes = useNomesDaEquipe(usuario.lojaId)
   const [eventos, setEventos] = useState<EventoHistorico[]>([])
   const [carregando, setCarregando] = useState(true)
   const [tudo, setTudo] = useState(false)
@@ -80,7 +83,7 @@ export function useHistoricoOS(osId: string | null, assinatura: string) {
   }, [osId, assinatura, carregar])
 
   const hoje = todayLocal()
-  const lista = useMemo(() => eventos.map(e => paraTela(e, verValores, hoje)), [eventos, verValores, hoje])
+  const lista = useMemo(() => eventos.map(e => paraTela(e, verValores, hoje, nomes)), [eventos, verValores, hoje, nomes])
   const temAbertura = eventos.some(e => e.acao === 'os_criada' || e.acao === 'os_checkin')
 
   return {
@@ -117,6 +120,7 @@ export function useAtividadeLoja() {
   const { usuario } = usePerfil()
   const navigate = useNavigate()
   const hoje = todayLocal()
+  const nomes = useNomesDaEquipe(usuario.lojaId)
 
   const [pessoa, setPessoa] = useState('')
   const [tipo, setTipo] = useState<TipoHistorico | 'tudo'>('tudo')
@@ -192,10 +196,10 @@ export function useAtividadeLoja() {
     const grupos = new Map<string, EventoNaTela[]>()
     for (const e of eventos) {
       const dia = diaLocal(e.criadoEm)
-      grupos.set(dia, [...(grupos.get(dia) ?? []), paraTela(e, true, hoje)])
+      grupos.set(dia, [...(grupos.get(dia) ?? []), paraTela(e, true, hoje, nomes)])
     }
     return [...grupos.entries()].map(([dia, lista]) => ({ dia, titulo: tituloDoDia(dia, hoje), eventos: lista }))
-  }, [eventos, hoje])
+  }, [eventos, hoje, nomes])
 
   const abrirAlvo = (e: EventoNaTela) => {
     if (e.alvoTipo === 'os' && e.alvoId) navigate('/ordens', { state: { openOSId: e.alvoId } })
