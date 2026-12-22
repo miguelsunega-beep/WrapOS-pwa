@@ -223,7 +223,7 @@ export function useHome() {
   const estoqueBaixo = criticos.length > 0 && podeAbrir('/estoque')
     ? {
         total: criticos.length,
-        nomes: criticos.slice(0, 3).map(p => p.nome.split(' ').slice(0, 2).join(' ')).join(', ') + (criticos.length > 3 ? '…' : ''),
+        nomes: criticos.map(p => p.nome).join(', '),
       }
     : null
 

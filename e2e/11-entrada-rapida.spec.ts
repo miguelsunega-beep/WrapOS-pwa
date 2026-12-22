@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator } from '@playwright/test'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { abrirApp, irPara } from './helpers'
 
@@ -8,6 +8,15 @@ import { abrirApp, irPara } from './helpers'
  */
 const CLIENTE_NOVO = 'Cliente Entrada Rápida E2E'
 const PLACA        = 'ERE2E01'
+
+/** Os serviços mais feitos vêm primeiro; o resto fica atrás de "Mais N" (a ordem depende do que já rodou). */
+async function escolherServico(janela: Locator, nome: string) {
+  const botao = janela.getByRole('button', { name: nome, exact: true })
+  const mais  = janela.getByRole('button', { name: /^Mais \d+$/ })
+  await expect(botao.or(mais).first()).toBeVisible()
+  if (!(await botao.isVisible())) await mais.click()
+  await botao.click()
+}
 
 async function supabaseAutenticado(): Promise<{ client: SupabaseClient; lojaId: string }> {
   const client = createClient(process.env.VITE_SUPABASE_URL as string, process.env.VITE_SUPABASE_ANON_KEY as string)
@@ -31,7 +40,7 @@ test.describe('Cenário 11 — Dar entrada e Agendar numa janela só', () => {
     await janela.getByLabel('Qual é o carro').fill('t cross')
     await janela.getByRole('button', { name: 'VW T-Cross', exact: true }).click()
     await janela.getByPlaceholder('ABC1D23').fill('ere-2e01')
-    await janela.getByRole('button', { name: 'Higienização', exact: true }).click()
+    await escolherServico(janela, 'Higienização')
     await janela.getByLabel('Valor de Higienização').fill('175,50')
     await janela.getByRole('button', { name: 'Já está pronto' }).click()
 
@@ -79,9 +88,7 @@ test.describe('Cenário 11 — Dar entrada e Agendar numa janela só', () => {
     // "patricia" acha "Patrícia"
     await janela.getByLabel('Buscar por placa, nome ou carro').fill('patricia')
     await janela.getByRole('button', { name: /Patrícia/ }).first().click()
-    // Só os 6 serviços mais feitos aparecem de cara; o resto abre em "Mais N"
-    await janela.getByRole('button', { name: /^Mais \d+$/ }).click()
-    await janela.getByRole('button', { name: 'Insulfilm', exact: true }).click()
+    await escolherServico(janela, 'Insulfilm')
     await janela.getByRole('button', { name: /^Amanhã/ }).click()
     await janela.getByRole('button', { name: '17:00', exact: true }).click()
     await janela.getByRole('button', { name: /^Agendar ·/ }).click()
@@ -136,7 +143,7 @@ test.describe('Cenário 11 — Dar entrada e Agendar numa janela só', () => {
     await expect(janela).toContainText('a entrega não foi marcada')
     await janela.getByRole('button', { name: 'Já foi entregue' }).click()
     // O que esse carro fez da última vez vem na frente, com o mesmo preço
-    await janela.getByRole('button', { name: 'Higienização', exact: true }).click()
+    await escolherServico(janela, 'Higienização')
     await expect(janela.getByLabel('Valor de Higienização')).toHaveValue('180')
     await janela.getByRole('button', { name: 'Dar entrada', exact: true }).click()
     await expect(janela).not.toBeVisible()

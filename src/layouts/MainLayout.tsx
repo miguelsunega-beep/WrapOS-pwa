@@ -230,13 +230,13 @@ export function MainLayout() {
             )}
           </button>
 
-          {/* Nav */}
-          <nav className="flex-1 overflow-y-auto overflow-x-hidden py-2">
+          {/* Nav — em tela baixa (notebook) aperta um pouco pra caber inteiro, sem rolar */}
+          <nav className="flex-1 overflow-y-auto overflow-x-hidden py-2 [@media(max-height:690px)]:py-1">
             {navGroups.map((group, gi) => (
-              <div key={gi} className={gi > 0 ? 'mt-3' : ''}>
+              <div key={gi} className={gi > 0 ? 'mt-3 [@media(max-height:690px)]:mt-1.5' : ''}>
                 {group.label && !sidebarCollapsed && (
                   <p
-                    className="px-3 py-1 text-[11px] font-semibold tracking-wider uppercase"
+                    className="px-3 py-1 [@media(max-height:690px)]:py-0.5 text-[11px] font-semibold tracking-wider uppercase"
                     style={mutedText}
                   >
                     {group.label}
@@ -258,7 +258,7 @@ export function MainLayout() {
                         }
                         className={({ isActive }) =>
                           [
-                            'flex items-center py-1.5 text-[13px] font-medium transition-colors border-l-2 rounded-r-lg',
+                            'flex items-center py-1.5 [@media(max-height:690px)]:py-1 text-[13px] font-medium transition-colors border-l-2 rounded-r-lg',
                             sidebarCollapsed ? 'justify-center px-0 w-full' : 'gap-2.5 px-2.5',
                             isActive
                               ? ''

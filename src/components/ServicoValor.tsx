@@ -24,7 +24,9 @@ const VISIVEIS = 6
 
 /** Serviço em botões (os mais feitos da loja primeiro) e o valor com os preços de costume pra tocar. */
 export function ServicoValor({ servicos, itens, onTocar, onValor, precosDe, somando, onSomar, semValor }: Props) {
-  const [todos, setTodos] = useState(false)
+  const [pediuTodos, setPediuTodos] = useState(false)
+  // Um "Mais 2" ocuparia o lugar dos próprios dois: aí mostra tudo de uma vez
+  const todos = pediuTodos || servicos.length <= VISIVEIS + 2
   // Escolhido que está fora dos 6 primeiros continua à vista
   const mostrados = todos ? servicos : servicos.filter((s, i) => i < VISIVEIS || itens.some(x => x.servicoId === s.id))
   const escolhendo = itens.length === 0 || somando
@@ -51,7 +53,7 @@ export function ServicoValor({ servicos, itens, onTocar, onValor, precosDe, soma
         {escolhendo && !todos && servicos.length > mostrados.length && (
           <button
             type="button"
-            onClick={() => setTodos(true)}
+            onClick={() => setPediuTodos(true)}
             className="min-h-[44px] px-3.5 rounded-[12px] border-2 border-dashed border-ui-border text-[14px] font-bold text-gray-500"
           >
             Mais {servicos.length - mostrados.length}
