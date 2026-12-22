@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { Veiculo } from '../types'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -35,23 +36,7 @@ function paraLinha(id: string, lojaId: string, v: Omit<Veiculo, 'id'>) {
 export function useVeiculosSupabase(lojaId: string) {
   const [veiculos, setVeiculos] = useState<Veiculo[]>([])
 
-  useEffect(() => {
-    let cancelado = false
-
-    async function carregar() {
-      const { data, error } = await supabase.from('veiculos').select('*').eq('lojaId', lojaId)
-      if (cancelado) return
-
-      if (error) {
-        toast.error('Não foi possível carregar os veículos. Verifique sua conexão.')
-        return
-      }
-      setVeiculos((data ?? []).map(normalizarVeiculo))
-    }
-
-    carregar()
-    return () => { cancelado = true }
-  }, [lojaId])
+  useListaDaLoja({ tabela: 'veiculos', lojaId, lista: veiculos, setLista: setVeiculos, normalizar: normalizarVeiculo })
 
   const adicionarVeiculo = (v: Omit<Veiculo, 'id'>): string => {
     const id = uid()

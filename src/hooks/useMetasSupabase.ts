@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { entregar, marcarCarregada } from '../lib/dadosDaLoja'
 import type { Meta } from '../types'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -74,11 +75,12 @@ export function useMetasSupabase(lojaId: string) {
 
       if (erroBusca) {
         toast.error('Não foi possível carregar a meta do mês. Verifique sua conexão.')
+        marcarCarregada('metas', lojaId)
         return
       }
 
       if (existente) {
-        setMeta(normalizarMeta(existente))
+        entregar(() => { if (!cancelado) setMeta(normalizarMeta(existente)) }, 'metas', lojaId)
         return
       }
 
@@ -93,14 +95,11 @@ export function useMetasSupabase(lojaId: string) {
 
       if (erroInsert || !inserida) {
         toast.error('Não foi possível criar a meta inicial da loja na nuvem.')
-        setMeta(valorInicial)
-        return
       }
-
-      setMeta(normalizarMeta(inserida))
+      entregar(() => { if (!cancelado) setMeta(inserida && !erroInsert ? normalizarMeta(inserida) : valorInicial) }, 'metas', lojaId)
     }
 
-    carregarOuCriar()
+    void carregarOuCriar()
     return () => { cancelado = true }
   }, [lojaId])
 

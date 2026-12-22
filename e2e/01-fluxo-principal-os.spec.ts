@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import {
   abrirApp, irPara, parseBRL, parseInt0,
-  kpiValor, modalAberto, rankingFaturamento, metaCardAtual,
+  kpiValor, modalAberto, faturamentoDaPessoa, metaCardAtual, concluirOS,
 } from './helpers'
 
 // Cliente sem nenhuma OS ativa nos dados de exemplo, para o card do
@@ -24,20 +24,19 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
     const concluidasHojeInicial = parseInt0(await kpiValor(page, 'Concluídas hoje').textContent())
     const faturamentoMesInicial = parseBRL(await kpiValor(page, 'Faturamento do mês').textContent())
 
-    // ── Linha de base: Financeiro (Receita Bruta do mês atual) ─────
+    // ── Linha de base: Financeiro (quanto entrou no mês atual) ─────
     await irPara(page, 'Financeiro')
-    const receitaBrutaInicial = parseBRL(await kpiValor(page, 'Receita Bruta').textContent())
+    const receitaBrutaInicial = parseBRL(await kpiValor(page, 'Entrou').textContent())
 
-    // ── Linha de base: Relatórios > Técnicos (faturamento do instalador) ─
+    // ── Linha de base: Relatórios > Equipe (quanto o instalador rendeu) ─
     await page.getByRole('button', { name: 'Relatórios' }).click()
-    await page.getByRole('button', { name: 'Técnicos' }).click()
-    const faturamentoInstaladorInicial = parseBRL(await rankingFaturamento(page, INSTALADOR).textContent())
+    const faturamentoInstaladorInicial = await faturamentoDaPessoa(page, INSTALADOR)
 
     // ── Linha de base: Equipe > Metas (faturamento e nº de OS do mês) ─
     await irPara(page, 'Equipe')
     await page.getByRole('button', { name: 'Metas', exact: true }).click()
     const metaFaturamentoInicial = parseBRL(await metaCardAtual(page, 'Faturamento').textContent())
-    const metaNumeroOSInicial    = parseInt0(await metaCardAtual(page, 'Número de OS').textContent())
+    const metaNumeroOSInicial    = parseInt0(await metaCardAtual(page, 'OS concluídas').textContent())
 
     // ════════════════════════════════════════════════════════════════
     // 1. Criar OS para cliente existente, com serviço + comissão
@@ -48,7 +47,7 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
     const modalNovaOS = modalAberto(page)
     await expect(modalNovaOS.getByText('Nova Ordem de Serviço')).toBeVisible()
 
-    await modalNovaOS.getByPlaceholder('Nome ou CPF...').fill(CLIENTE)
+    await modalNovaOS.getByPlaceholder('Nome, placa ou CPF...').fill(CLIENTE)
     await modalNovaOS.getByText(CLIENTE, { exact: true }).click()
     await expect(
       modalNovaOS.getByText('Cliente confirmado'),
@@ -94,12 +93,11 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
     await linhaOS.click()
 
     const modalDetalhes = modalAberto(page)
-    // o status aparece duas vezes no modal (badge fixo + atalho clicável de status); .first() evita ambiguidade
-    await expect(modalDetalhes.getByText('Aguard. Aprovação', { exact: true }).first()).toBeVisible()
+    await expect(modalDetalhes.getByText('Aguardando aprovação', { exact: true }).first()).toBeVisible()
 
-    const comissaoExibida = parseBRL(
-      await modalDetalhes.getByText('Comissão', { exact: true }).locator('xpath=following-sibling::p').textContent(),
-    )
+    // "Responsável e pagamento" fica fechado, com o resumo; abre pra ver a comissão
+    await modalDetalhes.getByRole('button', { name: /Responsável e pagamento/ }).click()
+    const comissaoExibida = Number(await modalDetalhes.getByLabel('Comissão', { exact: true }).inputValue())
     expect(
       comissaoExibida,
       `esperava que a comissão fosse ${PERCENTUAL_COMISSAO}% × R$ ${VALOR_SERVICO} = R$ ${COMISSAO_ESPERADA}, mas o valor exibido na OS foi R$ ${comissaoExibida}`,
@@ -130,8 +128,8 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
     await boxCard.click()
     const drawer = modalAberto(page)
     await expect(
-      drawer.getByText('Aguard. Aprovação', { exact: true }),
-      'esperava que o drawer do Pátio mostrasse o status "Aguard. Aprovação" para a OS recém-criada',
+      drawer.getByText('Aguardando aprovação', { exact: true }).first(),
+      'esperava que a OS aberta no Pátio mostrasse "Aguardando aprovação" para a OS recém-criada',
     ).toBeVisible()
     await drawer.locator('button[title="Fechar (só fecha com X)"]').click()
 
@@ -141,26 +139,23 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
     await page.locator('table tbody tr').first().click()
     const modalDetalhes2 = modalAberto(page)
     await expect(modalDetalhes2).toContainText(CLIENTE)
-    await modalDetalhes2.getByRole('button', { name: 'Aprovar' }).click()
-    await expect(
-      modalDetalhes2.getByText('Em Andamento', { exact: true }).first(),
-      'esperava que, após clicar em "Aprovar", o status mudasse para "Em Andamento" no modal de detalhes',
-    ).toBeVisible()
-    await modalDetalhes2.getByRole('button', { name: 'Fechar', exact: true }).click()
+    // "Começar" põe em execução e fecha a janela
+    await modalDetalhes2.getByRole('button', { name: 'Começar', exact: true }).click()
+    await expect(page.locator('div.fixed.inset-0.z-50')).toHaveCount(0)
 
     // status mudou na lista de OS
     await expect(
       page.locator('table tbody tr').first(),
-      'esperava que a listagem de OS mostrasse o status "Em Andamento" após aprovar a OS',
-    ).toContainText('Em Andamento')
+      'esperava que a listagem de OS mostrasse "Em execução" depois de começar a OS',
+    ).toContainText('Em execução')
 
     // status mudou no Pátio
     await irPara(page, 'Pátio')
     await page.locator('div.cursor-pointer').filter({ hasText: CLIENTE }).click()
     const drawer2 = modalAberto(page)
     await expect(
-      drawer2.getByText('Em Andamento', { exact: true }),
-      'esperava que o drawer do Pátio mostrasse "Em Andamento" depois da aprovação da OS',
+      drawer2.getByText('Em execução', { exact: true }).first(),
+      'esperava que a OS aberta no Pátio mostrasse "Em execução" depois de começar',
     ).toBeVisible()
 
     // ════════════════════════════════════════════════════════════════
@@ -168,11 +163,7 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
     // ════════════════════════════════════════════════════════════════
     await drawer2.getByRole('button', { name: 'Concluir', exact: true }).click()
 
-    const modalConcluir = modalAberto(page)
-    await expect(modalConcluir.getByText(/Concluir OS #/)).toBeVisible()
-    await modalConcluir.getByRole('button', { name: '✓ Recebido agora' }).click()
-    await modalConcluir.getByRole('button', { name: 'Concluir OS' }).click()
-    await expect(modalConcluir).not.toBeVisible()
+    await concluirOS(page, 'PIX')
 
     // saiu do Pátio (não deve estar nas colunas ativas Aguardando/Execução)
     await expect(
@@ -181,7 +172,7 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
     ).toHaveCount(0)
 
     // apareceu em "Concluídas Hoje" no Pátio
-    const secaoConcluidasHoje = page.getByRole('heading', { name: /Concluídas Hoje/ }).locator('xpath=ancestor::section[1]')
+    const secaoConcluidasHoje = page.getByRole('heading', { name: /Concluídas hoje/ }).locator('xpath=ancestor::section[1]')
     await expect(
       secaoConcluidasHoje,
       'esperava que a seção "Concluídas Hoje" do Pátio exibisse a OS recém-concluída',
@@ -196,11 +187,10 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
     // reusam o mesmo cliente/veículo (ex: 03-cancelamento-os.spec.ts).
     // ════════════════════════════════════════════════════════════════
     const cardConcluido = page.locator('div.cursor-pointer').filter({ hasText: CLIENTE })
-    await cardConcluido.getByRole('button', { name: 'Entregar veículo' }).click()
-    await page.getByRole('button', { name: 'Confirmar entrega', exact: true }).click()
+    await cardConcluido.getByRole('button', { name: 'Entregar', exact: true }).click()
     await expect(
       page.locator('div.cursor-pointer').filter({ hasText: CLIENTE }),
-      `esperava que o card de "${CLIENTE}" desaparecesse do Pátio após confirmar a entrega do veículo`,
+      `esperava que o card de "${CLIENTE}" desaparecesse do Pátio após entregar o carro`,
     ).toHaveCount(0)
 
     // ════════════════════════════════════════════════════════════════
@@ -238,21 +228,20 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
     await irPara(page, 'Financeiro')
     // A aba interna do Financeiro persiste na sessão — a última visita parou em "Relatórios".
     await page.getByRole('button', { name: 'Lançamentos', exact: true }).click()
-    const receitaBrutaFinal = parseBRL(await kpiValor(page, 'Receita Bruta').textContent())
+    const receitaBrutaFinal = parseBRL(await kpiValor(page, 'Entrou').textContent())
     expect(
       receitaBrutaFinal,
-      `esperava que "Receita Bruta" no Financeiro aumentasse em R$ ${VALOR_SERVICO} (de R$ ${receitaBrutaInicial} para R$ ${receitaBrutaInicial + VALOR_SERVICO}), mas o valor ficou em R$ ${receitaBrutaFinal}`,
+      `esperava que "Entrou" no Financeiro aumentasse em R$ ${VALOR_SERVICO} (de R$ ${receitaBrutaInicial} para R$ ${receitaBrutaInicial + VALOR_SERVICO}), mas o valor ficou em R$ ${receitaBrutaFinal}`,
     ).toBe(receitaBrutaInicial + VALOR_SERVICO)
 
     // ════════════════════════════════════════════════════════════════
-    // 8. Instalador aparece no ranking de Relatórios > Técnicos
+    // 8. Instalador aparece em Relatórios > Equipe
     // ════════════════════════════════════════════════════════════════
     await page.getByRole('button', { name: 'Relatórios' }).click()
-    await page.getByRole('button', { name: 'Técnicos' }).click()
-    const faturamentoInstaladorFinal = parseBRL(await rankingFaturamento(page, INSTALADOR).textContent())
+    const faturamentoInstaladorFinal = await faturamentoDaPessoa(page, INSTALADOR)
     expect(
       faturamentoInstaladorFinal,
-      `esperava que o faturamento de "${INSTALADOR}" no ranking de Técnicos aumentasse em R$ ${VALOR_SERVICO} (de R$ ${faturamentoInstaladorInicial} para R$ ${faturamentoInstaladorInicial + VALOR_SERVICO}), mas o valor ficou em R$ ${faturamentoInstaladorFinal}`,
+      `esperava que o faturamento de "${INSTALADOR}" em Relatórios > Equipe aumentasse em R$ ${VALOR_SERVICO} (de R$ ${faturamentoInstaladorInicial} para R$ ${faturamentoInstaladorInicial + VALOR_SERVICO}), mas o valor ficou em R$ ${faturamentoInstaladorFinal}`,
     ).toBe(faturamentoInstaladorInicial + VALOR_SERVICO)
 
     // ════════════════════════════════════════════════════════════════
@@ -267,10 +256,10 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
       `esperava que o "Faturamento" atual da meta do mês aumentasse em R$ ${VALOR_SERVICO} (de R$ ${metaFaturamentoInicial} para R$ ${metaFaturamentoInicial + VALOR_SERVICO}), mas o valor ficou em R$ ${metaFaturamentoFinal}`,
     ).toBe(metaFaturamentoInicial + VALOR_SERVICO)
 
-    const metaNumeroOSFinal = parseInt0(await metaCardAtual(page, 'Número de OS').textContent())
+    const metaNumeroOSFinal = parseInt0(await metaCardAtual(page, 'OS concluídas').textContent())
     expect(
       metaNumeroOSFinal,
-      `esperava que o "Número de OS" atual da meta do mês aumentasse em 1 (de ${metaNumeroOSInicial} para ${metaNumeroOSInicial + 1}), mas o valor ficou em ${metaNumeroOSFinal}`,
+      `esperava que o "OS concluídas" atual da meta do mês aumentasse em 1 (de ${metaNumeroOSInicial} para ${metaNumeroOSInicial + 1}), mas o valor ficou em ${metaNumeroOSFinal}`,
     ).toBe(metaNumeroOSInicial + 1)
   })
 })

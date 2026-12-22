@@ -1,297 +1,213 @@
 import { useState } from 'react'
-import {
-  Plus, Pencil, Trash2,
-  Users, Award, Target,
-} from 'lucide-react'
-import { Card } from '../components/Card'
-import { Badge } from '../components/Badge'
+import { ChevronRight, Pencil, Plus, Trash2, Users } from 'lucide-react'
 import { Button } from '../components/Button'
+import { ActionButton } from '../components/ActionButton'
+import { Badge } from '../components/Badge'
 import { Modal } from '../components/Modal'
-import { useEquipe } from '../hooks/useEquipe'
-import { useIsMobile } from '../hooks/useBreakpoint'
+import { Chave } from '../components/CampoRecebimento'
 import { AcessosEquipe } from '../components/AcessosEquipe'
 import { AtividadeLoja } from '../components/AtividadeLoja'
+import { CAMPOS_META, useEquipe, type AbaEquipe } from '../hooks/useEquipe'
+
+const CARTAO   = 'rounded-[14px] bg-surface-700 border border-ui-border shadow-card'
+const campoCls = 'w-full h-12 rounded-[12px] border-2 border-ui-border bg-surface-700 px-3.5 text-[16px] font-semibold text-ui-text placeholder-gray-600 placeholder:font-medium focus:border-accent outline-none'
+const ABA_LABEL: Record<AbaEquipe, string> = { equipe: 'Pessoas', metas: 'Metas', acessos: 'Acessos', atividade: 'Atividade' }
 
 export function Equipe() {
-  const {
-    aba, setAba, abas,
-    mesLabel,
-    diasRestantes,
-    ESPECIALIDADES,
-    kpisEquipe,
-    instaladoresComStats,
-    form,    setForm,
-    toggleEsp,
-    prepararNovo,
-    prepararEditar,
-    salvarInstalador,
-    toggleAtivo,
-    deletarInstaladorById,
-    metaCards,
-    ranking,
-    maxFaturado,
-    metaForm, setMetaForm,
-    resetMetaForm,
-    salvarMeta,
-  } = useEquipe()
-  const isMobile = useIsMobile()
+  const e = useEquipe()
+  const [pessoaAberta, setPessoaAberta]     = useState(false)
+  const [confirmando, setConfirmando]       = useState(false)
+  const [mudandoMetas, setMudandoMetas]     = useState(false)
 
-  const [modal,        setModal]        = useState<'novo' | 'editar' | null>(null)
-  const [deletarId,    setDeletarId]    = useState<string | null>(null)
-  const [editMetaOpen, setEditMetaOpen] = useState(false)
-
-  const abrirNovo = () => { prepararNovo(); setModal('novo') }
-
-  const handleSalvar = () => {
-    if (salvarInstalador()) setModal(null)
-  }
-
-  const handleDeletar = () => {
-    if (!deletarId) return
-    deletarInstaladorById(deletarId)
-    setDeletarId(null)
-  }
-
-  const abrirEditMeta   = () => { resetMetaForm(); setEditMetaOpen(true) }
-  const handleSalvarMeta = () => { salvarMeta(); setEditMetaOpen(false) }
-
-  const inputCls = 'w-full bg-surface-700 border border-ui-border rounded-lg px-3 py-2 text-sm text-ui-text placeholder-gray-600 focus:outline-none focus:border-accent/50 transition-colors'
-  const labelCls = 'block text-xs font-medium text-gray-400 mb-1.5'
+  const novaPessoa = () => { e.prepararNovo(); setConfirmando(false); setPessoaAberta(true) }
+  const fechar = () => { setPessoaAberta(false); setConfirmando(false) }
 
   return (
-    <div className="p-4 md:p-6 space-y-5" style={{ backgroundColor: 'var(--wrap-bg)', minHeight: '100%' }}>
-
-      {/* Header + tabs */}
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-ui-text font-display">Equipe</h1>
-          <div className="flex items-center gap-1 mt-3">
-            {abas.map(tab => (
-              <button
-                key={tab}
-                onClick={() => setAba(tab)}
-                className="px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all"
-                style={aba === tab
-                  ? { backgroundColor: 'rgb(var(--wrap-accent-rgb) / 0.12)', color: 'var(--wrap-accent)', border: '1px solid rgb(var(--wrap-accent-rgb) / 0.30)' }
-                  : { color: 'var(--wrap-muted)', border: '1px solid transparent' }
-                }
-              >
-                {tab === 'equipe' ? 'Equipe' : tab === 'metas' ? 'Metas' : tab === 'acessos' ? 'Acessos' : 'Atividade'}
-              </button>
-            ))}
-          </div>
-        </div>
-        {aba === 'equipe' && (
-          <Button onClick={abrirNovo}><Plus size={15} /> Novo Instalador</Button>
+    <div className="px-4 pt-3.5 pb-6 md:p-6 space-y-3.5 md:space-y-5 min-h-full">
+      <div className="flex items-center justify-between gap-3 min-h-[44px]">
+        <h1 className="text-2xl font-extrabold tracking-tight text-ui-text">Equipe</h1>
+        {e.aba === 'equipe' && e.pessoas.length > 0 && (
+          <Button onClick={novaPessoa} className="h-11 md:h-10"><Plus size={16} strokeWidth={2.4} /> Nova pessoa</Button>
         )}
-        {aba === 'metas' && (
-          <div className="flex items-center gap-3 shrink-0">
-            <span className="text-sm max-md:hidden" style={{ color: 'var(--wrap-muted)' }}>
-              <Target size={14} className="inline mr-1" style={{ color: 'var(--wrap-accent)' }} />
-              {diasRestantes} dias restantes
-            </span>
-            <Button onClick={abrirEditMeta}><Pencil size={14} /> Editar Metas</Button>
-          </div>
+        {e.aba === 'metas' && (
+          <Button onClick={() => { e.resetMetaForm(); setMudandoMetas(true) }} className="h-11 md:h-10"><Pencil size={15} /> Mudar metas</Button>
         )}
       </div>
 
-      {/* ── ABA: EQUIPE ── */}
-      {aba === 'equipe' && (
-        <>
-          {/* KPIs */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {kpisEquipe.map(item => {
-              const Icon = item.icon
-              return (
-                <Card key={item.label}>
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="text-[11px] text-gray-500 font-medium uppercase tracking-wider">{item.label}</p>
-                      <p className={`text-2xl font-bold mt-1.5 ${item.color}`}>{item.value}</p>
-                    </div>
-                    <div className={`max-md:hidden w-9 h-9 ${item.bg} rounded-xl flex items-center justify-center shrink-0`}>
-                      <Icon size={17} className={item.color} />
-                    </div>
-                  </div>
-                </Card>
-              )
-            })}
-          </div>
+      <div className="grid gap-0.5 p-[3px] rounded-[13px] bg-surface-500 md:max-w-[440px]" style={{ gridTemplateColumns: `repeat(${e.abas.length}, minmax(0, 1fr))` }}>
+        {e.abas.map(a => (
+          <button
+            key={a}
+            onClick={() => e.setAba(a)}
+            aria-pressed={e.aba === a}
+            className={`h-[38px] rounded-[10px] text-[14px] font-bold transition-colors ${e.aba === a ? 'bg-surface-800 text-ui-text shadow-sm' : 'text-gray-400'}`}
+          >
+            {ABA_LABEL[a]}
+          </button>
+        ))}
+      </div>
 
-          {/* Team cards */}
-          {instaladoresComStats.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 rounded-xl" style={{ backgroundColor: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}>
-              <Users size={36} style={{ color: 'var(--wrap-muted)', opacity: 0.4 }} className="mb-3" />
-              <p className="text-[14px] font-medium text-ui-text mb-1">Nenhum instalador cadastrado</p>
-              <p className="text-[12px] mb-4" style={{ color: 'var(--wrap-muted)' }}>Adicione instaladores para gerenciar sua equipe</p>
-              <Button onClick={abrirNovo}><Plus size={14} /> Adicionar Instalador</Button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {instaladoresComStats.map(inst => (
-                <Card key={inst.id} className="group relative">
-                  <div className="max-md:hidden absolute top-3 right-3 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onClick={() => { prepararEditar(inst); setModal('editar') }} className="p-1.5 rounded-lg hover:bg-surface-600 text-gray-600 hover:text-ui-text transition-colors"><Pencil size={13} /></button>
-                    <button onClick={() => setDeletarId(inst.id)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-gray-600 hover:text-red-400 transition-colors"><Trash2 size={13} /></button>
-                  </div>
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-11 h-11 rounded-full bg-surface-500 flex items-center justify-center text-sm font-bold text-gray-300 shrink-0">{inst.iniciais}</div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-ui-text">{inst.nome}</p>
-                      <p className="text-xs text-gray-500">Instalador</p>
-                    </div>
-                    <button onClick={() => toggleAtivo(inst.id, inst.ativo)} title={inst.ativo ? 'Desativar' : 'Ativar'} className="shrink-0">
-                      <Badge label={inst.ativo ? 'Ativo' : 'Inativo'} variant={inst.ativo ? 'success' : 'default'} />
-                    </button>
-                  </div>
-                  {inst.especialidades.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mb-4">
-                      {inst.especialidades.map(esp => (
-                        <span key={esp} className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-surface-600 text-gray-400 border border-ui-border">{esp}</span>
-                      ))}
-                    </div>
-                  )}
-                  <div className="grid grid-cols-3 gap-3 pt-3 border-t border-ui-border">
-                    <div><p className="text-[10px] text-gray-600 uppercase tracking-wider">Comissão</p><p className="text-sm font-bold text-amber-400 mt-0.5">{inst.comissaoPadrao}%</p></div>
-                    <div><p className="text-[10px] text-gray-600 uppercase tracking-wider">OS no Mês</p><p className="text-sm font-bold text-ui-text mt-0.5">{inst.osMesCount}</p></div>
-                    <div><p className="text-[10px] text-gray-600 uppercase tracking-wider">Faturado</p><p className="text-sm font-bold text-emerald-400 mt-0.5">{inst.faturadoMesStr}</p></div>
-                  </div>
-                  {/* Celular: não existe "passar o mouse", as ações ficam sempre à vista */}
-                  {isMobile && (
-                    <div className="grid grid-cols-2 gap-2 mt-4">
-                      <Button variant="secondary" onClick={() => { prepararEditar(inst); setModal('editar') }}><Pencil size={14} /> Editar</Button>
-                      <Button variant="danger" onClick={() => setDeletarId(inst.id)}><Trash2 size={14} /> Excluir</Button>
-                    </div>
-                  )}
-                </Card>
-              ))}
-            </div>
-          )}
+      {/* ── Pessoas ── */}
+      {e.aba === 'equipe' && (e.pessoas.length === 0 ? (
+        <div className={`${CARTAO} px-5 py-10 flex flex-col items-center text-center`}>
+          <Users size={34} className="text-gray-600 mb-3" />
+          <p className="text-[17px] font-extrabold text-ui-text">Quem faz os serviços?</p>
+          <p className="text-[14px] text-gray-500 mt-1 mb-5 max-w-[340px]">Cadastre quem trabalha na loja pra saber quem fez cada carro e quanto cada um rendeu no mês.</p>
+          <Button onClick={novaPessoa} className="h-12 px-5 !text-[15px]"><Plus size={17} strokeWidth={2.4} /> Nova pessoa</Button>
+        </div>
+      ) : (
+        <>
+          <section className={`${CARTAO} overflow-hidden divide-y divide-ui-border`}>
+            {e.pessoas.map(p => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => { e.prepararEditar(p); setConfirmando(false); setPessoaAberta(true) }}
+                className="w-full grid grid-cols-[44px_minmax(0,1fr)_auto_16px] items-center gap-3 px-3.5 md:px-4 py-3 text-left active:bg-surface-600 md:hover:bg-surface-600 transition-colors"
+              >
+                <span className={`w-11 h-11 rounded-full ${p.ativo ? 'bg-accent/10 text-accent' : 'bg-surface-600 text-gray-500'} flex items-center justify-center text-[14px] font-extrabold`}>{p.iniciais}</span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2 text-[15px] font-bold text-ui-text"><span className="truncate">{p.nome}</span>{!p.ativo && <Badge label="Inativo" />}</span>
+                  <span className="block text-[13px] text-gray-500 truncate">
+                    {[p.especialidades.join(', '), p.comissaoPadrao > 0 ? `comissão ${String(p.comissaoPadrao).replace('.', ',')}%` : ''].filter(Boolean).join(' · ') || 'Toque pra completar'}
+                  </span>
+                </span>
+                <span className="text-right">
+                  <span className="block text-[15px] font-extrabold text-ui-text whitespace-nowrap">{p.faturadoStr}</span>
+                  <span className="block text-[13px] text-gray-500 whitespace-nowrap">{p.feitos} {p.feitos === 1 ? 'serviço' : 'serviços'}</span>
+                </span>
+                <ChevronRight size={16} className="text-gray-600" />
+              </button>
+            ))}
+          </section>
+          <p className="text-[13px] text-gray-500">
+            Serviços concluídos em {e.mesNome} por quem está como responsável.
+            {e.semResponsavel > 0 && ` ${e.semResponsavel} ${e.semResponsavel === 1 ? 'ficou' : 'ficaram'} sem ninguém marcado.`}
+          </p>
         </>
-      )}
+      ))}
 
-      {/* ── ABA: ACESSOS (quem entra no sistema) ── */}
-      {aba === 'acessos' && <AcessosEquipe />}
-      {aba === 'atividade' && <AtividadeLoja />}
-
-      {/* ── ABA: METAS ── */}
-      {aba === 'metas' && (
+      {/* ── Metas ── */}
+      {e.aba === 'metas' && (
         <>
-          <p className="text-[12px] first-letter:uppercase" style={{ color: 'var(--wrap-muted)' }}><span className="max-md:hidden">Acompanhamento de metas — </span>{mesLabel}<span className="md:hidden"> · {diasRestantes} dias restantes</span></p>
-
-          {/* Meta cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {metaCards.map(m => (
-              <Card key={m.titulo}>
-                <div className="flex items-center justify-between mb-3">
-                  <p className="text-xs font-semibold text-gray-400">{m.titulo}</p>
-                  <span className={`text-xs font-bold ${m.pct >= 100 ? 'text-emerald-400' : m.pct >= 70 ? 'text-amber-400' : 'text-accent'}`}>{m.pct}%</span>
+          <p className="text-[14px] text-gray-500 first-letter:uppercase">
+            {e.mesNome}, {e.diasRestantes === 0 ? 'último dia' : e.diasRestantes === 1 ? 'falta 1 dia' : `faltam ${e.diasRestantes} dias`}
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
+            {e.metaCards.map(m => (
+              <section key={m.campo} aria-label={m.titulo} className={`${CARTAO} p-4`}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 className="text-[14px] font-semibold text-gray-400">{m.titulo}</h2>
+                  {m.pct !== null && <p className={`text-[15px] font-extrabold ${m.pct >= 100 ? 'text-emerald-400' : 'text-ui-text'}`}>{m.pct}%</p>}
                 </div>
-                <div className="h-1.5 bg-surface-600 rounded-full overflow-hidden mb-3">
-                  <div className={`h-full rounded-full ${m.cor} transition-all duration-700`} style={{ width: `${Math.min(m.pct, 100)}%` }} />
-                </div>
-                <div className="flex justify-between text-[11px] text-gray-600">
-                  <span>{m.display(m.atual)}</span>
-                  <span>meta: {m.display(m.meta)}</span>
-                </div>
-              </Card>
+                <p className="mt-0.5 text-[24px] font-extrabold tracking-tight text-ui-text">
+                  <span data-valor="atual">{m.atual}</span>
+                  {m.pct !== null && <span className="text-[14px] font-semibold tracking-normal text-gray-500"> de {m.meta}</span>}
+                </p>
+                {m.pct !== null ? (
+                  <>
+                    <div className="mt-2 h-2 rounded-full bg-surface-500 overflow-hidden" aria-hidden>
+                      <div className="h-full rounded-full" style={{ width: `${Math.min(m.pct, 100)}%`, background: m.pct >= 100 ? 'var(--wrap-ok)' : 'var(--wrap-accent)' }} />
+                    </div>
+                    <p className={`mt-2 text-[13px] font-semibold ${m.pct >= 100 ? 'text-emerald-400' : 'text-gray-500'}`}>{m.falta}</p>
+                  </>
+                ) : <p className="mt-1 text-[13px] text-gray-500">Sem meta definida</p>}
+              </section>
             ))}
           </div>
-
-          {/* Ranking */}
-          <Card padding={false}>
-            <div className="px-5 py-4 border-b border-ui-border flex items-center gap-2">
-              <Award size={15} className="text-amber-400" />
-              <h2 className="text-sm font-semibold text-ui-text">Ranking de Técnicos — {mesLabel}</h2>
-            </div>
-            <div className="divide-y divide-ui-border">
-              {ranking.map(tec => (
-                <div key={tec.id} className="px-5 py-4 flex items-center gap-4 max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-2.5 max-md:px-4">
-                  <span className="text-xl w-8 shrink-0">{tec.posicao}</span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-ui-text">{tec.nome}</p>
-                    <p className="text-xs text-gray-500">{tec.osMes} OS concluídas no mês</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-bold text-ui-text">{tec.faturadoStr}</p>
-                    <p className="text-[11px] text-gray-600">faturados</p>
-                  </div>
-                  <div className="w-24 max-md:w-full">
-                    <div className="h-1.5 bg-surface-600 rounded-full overflow-hidden">
-                      <div className="h-full bg-accent rounded-full" style={{ width: `${(tec.faturado / maxFaturado) * 100}%` }} />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
         </>
       )}
 
-      {/* ── Modal instalador ── */}
-      <Modal isOpen={modal !== null} onClose={() => setModal(null)} title={modal === 'novo' ? 'Novo Instalador' : 'Editar Instalador'} size="md">
-        <div className="space-y-4">
+      {e.aba === 'acessos' && <AcessosEquipe />}
+      {e.aba === 'atividade' && <AtividadeLoja />}
+
+      {/* ── Pessoa ── */}
+      <Modal
+        isOpen={pessoaAberta}
+        onClose={fechar}
+        title={e.editando ? e.form.nome || 'Pessoa' : 'Nova pessoa'}
+        size="sm"
+        rodape={confirmando ? (
           <div>
-            <label className={labelCls}>Nome <span className="text-accent">*</span></label>
-            <input value={form.nome} onChange={e => setForm(p => ({ ...p, nome: e.target.value }))} placeholder="Ex: João Silva" className={inputCls} />
+            <p className="text-[15px] font-semibold text-ui-text mb-3">
+              {e.servicosDoEditando > 0
+                ? `Tem ${e.servicosDoEditando} ${e.servicosDoEditando === 1 ? 'serviço' : 'serviços'} no nome dessa pessoa. Se ela só saiu da loja, desligue “Trabalha na loja” em vez de excluir.`
+                : 'Excluir essa pessoa? Não dá pra desfazer.'}
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button variant="secondary" className="h-12" onClick={() => setConfirmando(false)}>Voltar</Button>
+              <Button variant="danger" className="h-12" onClick={() => { e.excluirPessoa(); fechar() }}>Excluir</Button>
+            </div>
           </div>
+        ) : (
+          <div className="flex gap-2.5">
+            {e.editando && (
+              <button type="button" onClick={() => setConfirmando(true)} aria-label="Excluir pessoa" className="w-[52px] h-[52px] rounded-[14px] flex items-center justify-center bg-red-500/10 text-red-400 shrink-0"><Trash2 size={19} /></button>
+            )}
+            <ActionButton onClick={() => { if (!e.salvarPessoa()) return false; fechar() }} disabled={!e.form.nome.trim()} size="xl" className="flex-1">
+              {e.form.nome.trim() ? 'Salvar' : 'Falta o nome'}
+            </ActionButton>
+          </div>
+        )}
+      >
+        <div className="space-y-5">
+          <label className="block">
+            <span className="block text-[13px] font-semibold text-gray-500 mb-1">Nome</span>
+            <input autoFocus={!e.editando} autoComplete="off" value={e.form.nome} onChange={ev => e.setForm(f => ({ ...f, nome: ev.target.value }))} placeholder="Nome da pessoa" className={campoCls} />
+          </label>
           <div>
-            <label className={labelCls}>Especialidades</label>
+            <p className="text-[13px] font-semibold text-gray-500 mb-1.5">O que faz</p>
             <div className="flex flex-wrap gap-2">
-              {ESPECIALIDADES.map(esp => (
-                <button key={esp} onClick={() => toggleEsp(esp)}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium border transition-all ${
-                    form.especialidades.includes(esp) ? 'bg-accent/15 border-accent/40 text-accent' : 'border-ui-border text-gray-500 hover:text-gray-300 hover:border-gray-500'
-                  }`}
-                >{esp}</button>
-              ))}
+              {e.especialidades.map(x => {
+                const ativo = e.form.especialidades.includes(x)
+                return (
+                  <button key={x} type="button" aria-pressed={ativo} onClick={() => e.alternarEspecialidade(x)}
+                    className={`min-h-[44px] px-3.5 rounded-[12px] border-2 text-[14px] font-bold transition-colors ${ativo ? 'border-accent bg-accent/10 text-accent' : 'border-ui-border bg-surface-700 text-ui-text md:hover:border-gray-500'}`}>
+                    {x}
+                  </button>
+                )
+              })}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>Comissão Padrão (%)</label>
-              <input type="number" min={0} max={100} step={0.5} value={form.comissaoPadrao} onChange={e => setForm(p => ({ ...p, comissaoPadrao: e.target.value }))} className={inputCls} />
-            </div>
-            <div>
-              <label className={labelCls}>Status</label>
-              <button onClick={() => setForm(p => ({ ...p, ativo: !p.ativo }))}
-                className={`w-full py-2 rounded-lg text-sm font-medium border transition-all ${form.ativo ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400' : 'border-ui-border text-gray-500 hover:text-gray-300'}`}
-              >{form.ativo ? '● Ativo' : '○ Inativo'}</button>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-1 border-t border-ui-border">
-            <Button variant="secondary" onClick={() => setModal(null)}>Cancelar</Button>
-            <Button onClick={handleSalvar}>{modal === 'novo' ? 'Cadastrar' : 'Salvar Alterações'}</Button>
-          </div>
+          <label className="block">
+            <span className="block text-[13px] font-semibold text-gray-500 mb-1">Comissão <span className="font-medium">(se tiver)</span></span>
+            <span className="relative block max-w-[150px]">
+              <input inputMode="decimal" autoComplete="off" value={e.form.comissao} onChange={ev => e.setForm(f => ({ ...f, comissao: ev.target.value.replace(/[^\d.,]/g, '') }))} placeholder="0" aria-label="Comissão em %" className={`${campoCls} pr-10`} />
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[16px] font-bold text-gray-500 pointer-events-none">%</span>
+            </span>
+          </label>
+          <label className="flex items-center justify-between gap-3 min-h-[44px] cursor-pointer select-none">
+            <span>
+              <span className="block text-[15px] font-bold text-ui-text">Trabalha na loja</span>
+              <span className="block text-[13px] text-gray-500">Desligado, não aparece mais pra escolher na OS.</span>
+            </span>
+            <Chave ligada={e.form.ativo} onChange={ativo => e.setForm(f => ({ ...f, ativo }))} />
+          </label>
         </div>
       </Modal>
 
-      <Modal isOpen={!!deletarId} onClose={() => setDeletarId(null)} title="Excluir Instalador" size="sm">
-        <p className="text-sm text-gray-400 mb-5">Tem certeza que deseja excluir este instalador? Essa ação não pode ser desfeita.</p>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setDeletarId(null)}>Cancelar</Button>
-          <Button variant="danger" onClick={handleDeletar}>Excluir</Button>
-        </div>
-      </Modal>
-
-      {/* ── Modal editar metas ── */}
-      <Modal isOpen={editMetaOpen} onClose={() => setEditMetaOpen(false)} title="Editar Metas" size="sm">
+      {/* ── Metas do mês ── */}
+      <Modal
+        isOpen={mudandoMetas}
+        onClose={() => setMudandoMetas(false)}
+        title="Metas do mês"
+        size="sm"
+        rodape={<ActionButton onClick={() => { e.salvarMeta(); setMudandoMetas(false) }} size="xl" className="w-full">Salvar metas</ActionButton>}
+      >
         <div className="space-y-4">
-          {[
-            { label: 'Meta de Faturamento (R$)', key: 'faturamento'   as const, type: 'number' },
-            { label: 'Meta de Número de OS',     key: 'numeroOS'      as const, type: 'number' },
-            { label: 'Meta de Ticket Médio (R$)', key: 'ticketMedio'  as const, type: 'number' },
-            { label: 'Meta de Novos Clientes',   key: 'novosClientes' as const, type: 'number' },
-          ].map(f => (
-            <div key={f.key}>
-              <label className={labelCls}>{f.label}</label>
-              <input type={f.type} min={0} value={metaForm[f.key]} onChange={e => setMetaForm(p => ({ ...p, [f.key]: e.target.value }))} className={inputCls} />
-            </div>
+          {CAMPOS_META.map(m => (
+            <label key={m.campo} className="block">
+              <span className="block text-[13px] font-semibold text-gray-500 mb-1">{m.titulo}</span>
+              <span className="relative block">
+                {m.dinheiro && <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px] font-bold text-gray-500 pointer-events-none">R$</span>}
+                <input
+                  inputMode={m.dinheiro ? 'decimal' : 'numeric'} autoComplete="off" placeholder="sem meta" value={e.metaForm[m.campo]}
+                  onChange={ev => e.setMetaForm(f => ({ ...f, [m.campo]: ev.target.value.replace(m.dinheiro ? /[^\d.,]/g : /\D/g, '') }))}
+                  className={`${campoCls} ${m.dinheiro ? 'pl-11' : ''}`}
+                />
+              </span>
+            </label>
           ))}
-          <div className="flex justify-end gap-2 pt-1 border-t border-ui-border">
-            <Button variant="secondary" onClick={() => setEditMetaOpen(false)}>Cancelar</Button>
-            <Button onClick={handleSalvarMeta}>Salvar Metas</Button>
-          </div>
         </div>
       </Modal>
     </div>

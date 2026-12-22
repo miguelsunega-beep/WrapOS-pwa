@@ -1,4 +1,6 @@
 import { formatarQtd, formatarQtdUnidade } from './estoqueFormato'
+import { isoLocal } from './dateUtils'
+import { reaisCheio } from './dinheiro'
 import { GRUPOS_PERMISSOES, type Permissao } from './permissoes'
 
 /**
@@ -43,7 +45,7 @@ export const TIPOS_HISTORICO: { id: TipoHistorico | 'tudo'; nome: string }[] = [
 ]
 
 const ETAPA: Record<string, string> = {
-  checkin:              'Check-in',
+  checkin:              'Chegou',
   aguardando_aprovacao: 'Aguardando aprovação',
   aguardando_material:  'Aguardando material',
   em_andamento:         'Em execução',
@@ -59,8 +61,7 @@ const txt = (v: unknown) => (typeof v === 'string' ? v : '')
 const num = (v: unknown) => (typeof v === 'number' ? v : Number(v) || 0)
 const lista = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
 
-export const moeda = (v: unknown) =>
-  num(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+export const moeda = (v: unknown) => reaisCheio(num(v))
 
 /** '2026-12-19T18:00:00' (hora local, sem fuso) → '19/12 às 18:00' ou '19/12'. */
 export function dataCurta(v: unknown): string {
@@ -159,7 +160,7 @@ export function descreverEvento(e: EventoHistorico, verValores: boolean): LinhaH
   switch (e.acao) {
     // OS
     case 'os_criada':      return { texto: 'Criou a OS' }
-    case 'os_checkin':     return { texto: 'Deu entrada no carro (check-in)' }
+    case 'os_checkin':     return { texto: 'Deu entrada no carro' }
     case 'os_etapa':       return { texto: 'Mudou a etapa', antes: ETAPA[txt(d.antes)] ?? txt(d.antes), depois: ETAPA[txt(d.depois)] ?? txt(d.depois) }
     case 'os_concluida':   return { texto: 'Concluiu a OS' }
     case 'os_cancelada':   return { texto: 'Cancelou a OS' }
@@ -235,7 +236,7 @@ const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sáb
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
 /** 'YYYY-MM-DD' local de um timestamp. */
-export const diaLocal = (iso: string) => new Date(iso).toLocaleDateString('sv-SE')
+export const diaLocal = (iso: string) => isoLocal(new Date(iso))
 export const horaLocal = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
 function diasAtras(dia: string, hoje: string) {

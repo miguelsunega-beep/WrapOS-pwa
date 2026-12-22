@@ -1,4 +1,6 @@
 import type { ItemOrcamento, Orcamento, TipoDesconto, VeiculoOrcamento } from '../types'
+import { isoLocal } from './dateUtils'
+import { reaisCheio, reaisCurto } from './dinheiro'
 
 /**
  * Regras do orçamento, usadas na tela, no documento (PDF/impressão) e na
@@ -70,7 +72,7 @@ export function calcularTotais(itens: ItemOrcamento[], descontoTipo: TipoDescont
 /** Soma dias a uma data 'YYYY-MM-DD' sem passar por UTC (mesmo cuidado de todayLocal). */
 export function somarDias(data: string, dias: number): string {
   const [a, m, d] = data.split('-').map(Number)
-  return new Date(a, m - 1, d + dias).toLocaleDateString('sv-SE')
+  return isoLocal(new Date(a, m - 1, d + dias))
 }
 
 export function validoAte(o: Pick<Orcamento, 'dataCriacao' | 'validadeDias'>): string {
@@ -92,15 +94,9 @@ export function diasParaVencer(o: Pick<Orcamento, 'dataCriacao' | 'validadeDias'
 /** "0012" — número com 4 dígitos, como sai no documento. */
 export const numeroOrcamento = (n: number) => String(n).padStart(4, '0')
 
-export const reais = (v: number) =>
-  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0)
-
-/** R$ sem centavos quando o valor é redondo ("R$ 4.500"), com centavos quando não ("R$ 4.512,50"). */
-export const reaisCurto = (v: number) =>
-  new Intl.NumberFormat('pt-BR', {
-    style: 'currency', currency: 'BRL',
-    minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2,
-  }).format(v || 0)
+/** "R$ 1.600,00": no documento os centavos aparecem sempre. */
+export const reais = reaisCheio
+export { reaisCurto }
 
 export const dataBR = (d: string) => {
   const [a, m, dia] = d.split('-')

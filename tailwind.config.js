@@ -40,6 +40,11 @@ export default {
         blue:    { 300: tom('tom-azul'), 400: tom('tom-azul') },
         purple:  { 400: tom('tom-roxo') },
       },
+      /* Cor da loja como FUNDO (letra branca em cima) é outra variável: no escuro a cor de
+         texto clareia e o branco sumiria em cima dela. Ver coresDoTema em utils/colors.ts. */
+      backgroundColor: {
+        accent: 'rgb(var(--wrap-accent-fundo-rgb) / <alpha-value>)',
+      },
       fontFamily: {
         sans:    ['Manrope', 'system-ui', 'sans-serif'],
         display: ['Manrope', 'system-ui', 'sans-serif'],

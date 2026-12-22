@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { casa, casaTelefone } from '../lib/busca'
 import { toast } from 'sonner'
 import { useApp } from '../context/AppContext'
 import { useDraftState } from './useDraftState'
@@ -103,12 +104,10 @@ export function useOrcamentoEditor() {
 
   // ── Cliente ──────────────────────────────────────────────────
   const sugestoes = useMemo(() => {
-    const q = form.clienteNome.trim().toLowerCase()
-    if (!q || form.clienteId) return []
-    const dig = q.replace(/\D/g, '')
+    if (!form.clienteNome.trim() || form.clienteId) return []
     return clientes
       .filter(c => (c.status ?? 'ativo') === 'ativo')
-      .filter(c => c.nome.toLowerCase().includes(q) || (dig.length >= 4 && c.telefone.replace(/\D/g, '').includes(dig)))
+      .filter(c => casa(form.clienteNome, c.nome) || casaTelefone(form.clienteNome, c.telefone))
       .slice(0, 6)
   }, [clientes, form.clienteNome, form.clienteId])
 

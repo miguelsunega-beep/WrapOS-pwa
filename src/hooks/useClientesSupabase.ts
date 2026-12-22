@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { Cliente } from '../types'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -40,23 +41,7 @@ function paraLinha(id: string, lojaId: string, c: Omit<Cliente, 'id'>) {
 export function useClientesSupabase(lojaId: string) {
   const [clientes, setClientes] = useState<Cliente[]>([])
 
-  useEffect(() => {
-    let cancelado = false
-
-    async function carregar() {
-      const { data, error } = await supabase.from('clientes').select('*').eq('lojaId', lojaId)
-      if (cancelado) return
-
-      if (error) {
-        toast.error('Não foi possível carregar os clientes. Verifique sua conexão.')
-        return
-      }
-      setClientes((data ?? []).map(normalizarCliente))
-    }
-
-    carregar()
-    return () => { cancelado = true }
-  }, [lojaId])
+  useListaDaLoja({ tabela: 'clientes', lojaId, lista: clientes, setLista: setClientes, normalizar: normalizarCliente })
 
   const adicionarCliente = (c: Omit<Cliente, 'id'>): string => {
     const id = uid()

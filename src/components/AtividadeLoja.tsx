@@ -24,7 +24,7 @@ export function AtividadeLoja() {
   const a = useAtividadeLoja()
 
   const chip = (ativo: boolean) => ativo
-    ? { backgroundColor: 'rgb(var(--wrap-accent-rgb) / 0.12)', color: 'var(--wrap-accent)', border: '1px solid rgb(var(--wrap-accent-rgb) / 0.30)' }
+    ? { backgroundColor: 'rgb(var(--wrap-accent-fundo-rgb) / 0.12)', color: 'var(--wrap-accent)', border: '1px solid rgb(var(--wrap-accent-rgb) / 0.30)' }
     : { color: 'var(--wrap-muted)', border: '1px solid var(--wrap-border)' }
 
   return (
@@ -120,7 +120,7 @@ export function AtividadeLoja() {
                         <button
                           onClick={() => a.abrirAlvo(e)}
                           className="px-2.5 py-1 rounded-lg text-[12px] font-semibold whitespace-nowrap hover:opacity-80"
-                          style={{ color: 'var(--wrap-accent)', background: 'rgb(var(--wrap-accent-rgb) / 0.08)' }}
+                          style={{ color: 'var(--wrap-accent)', background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.08)' }}
                         >
                           {e.alvoRotulo} →
                         </button>

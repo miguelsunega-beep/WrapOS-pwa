@@ -27,7 +27,7 @@ export function PainelPermissoes({ valor, onChange }: { valor: Permissao[]; onCh
                 onClick={() => onChange([...m.permissoes])}
                 className="h-10 rounded-[10px] text-[13.5px] font-bold border-2 transition-colors"
                 style={ativo
-                  ? { borderColor: 'var(--wrap-accent)', background: 'rgb(var(--wrap-accent-rgb) / 0.08)', color: 'var(--wrap-accent)' }
+                  ? { borderColor: 'var(--wrap-accent)', background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.08)', color: 'var(--wrap-accent)' }
                   : { borderColor: 'var(--wrap-border)', background: 'var(--wrap-surface)', color: 'var(--wrap-text)' }}
               >
                 {m.nome}

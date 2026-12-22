@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { OrdemServico } from '../types'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -62,23 +63,7 @@ function paraLinha(id: string, lojaId: string, numero: number, os: Omit<OrdemSer
 export function useOrdensServicoSupabase(lojaId: string) {
   const [ordens, setOrdens] = useState<OrdemServico[]>([])
 
-  useEffect(() => {
-    let cancelado = false
-
-    async function carregar() {
-      const { data, error } = await supabase.from('ordens_servico').select('*').eq('lojaId', lojaId)
-      if (cancelado) return
-
-      if (error) {
-        toast.error('Não foi possível carregar as ordens de serviço. Verifique sua conexão.')
-        return
-      }
-      setOrdens((data ?? []).map(normalizarOrdemServico))
-    }
-
-    carregar()
-    return () => { cancelado = true }
-  }, [lojaId])
+  useListaDaLoja({ tabela: 'ordens_servico', lojaId, lista: ordens, setLista: setOrdens, normalizar: normalizarOrdemServico })
 
   const adicionarOrdemServico = (os: Omit<OrdemServico, 'id' | 'numero'>): number => {
     const id = uid()
@@ -152,7 +137,9 @@ export function useOrdensServicoSupabase(lojaId: string) {
       return { ...x, ...patch }
     }))
 
-    supabase.from('ordens_servico').update(patch).eq('id', id).eq('lojaId', lojaId).then(({ error }) => {
+    // `undefined` some no JSON: sem virar null, tirar a data de entrega não valia no banco
+    const linha = 'dataSaidaPrevista' in patch ? { ...patch, dataSaidaPrevista: patch.dataSaidaPrevista ?? null } : patch
+    supabase.from('ordens_servico').update(linha).eq('id', id).eq('lojaId', lojaId).then(({ error }) => {
       if (error && anterior) {
         const snapshot = anterior
         setOrdens(prev => prev.map(x => x.id === id ? snapshot : x))

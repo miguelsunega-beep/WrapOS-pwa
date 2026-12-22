@@ -54,7 +54,7 @@ export function KpiCard({ label, value, detalhe, variacaoPct, sparkline, onClick
       className="text-left rounded-[14px] p-4 flex flex-col items-stretch transition-colors hover:border-[var(--wrap-border2)] active:scale-[0.99]"
       style={{ background: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}
     >
-      <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'var(--wrap-muted)' }}>
+      <p className="text-[13px] font-semibold" style={{ color: 'var(--wrap-muted)' }}>
         {label}
       </p>
       <p className="text-2xl font-bold mt-1.5" style={{ color: 'var(--wrap-text)' }}>{value}</p>

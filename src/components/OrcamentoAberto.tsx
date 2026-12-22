@@ -54,7 +54,7 @@ function OpcaoPainel({ icone, titulo, sub, onClick, perigo, destaque }: {
     <button
       onClick={onClick}
       className={`w-full flex items-center gap-3 p-3.5 rounded-2xl text-left transition-transform active:scale-[0.99] ${destaque ? 'text-white' : 'bg-surface-600'}`}
-      style={destaque ? { background: 'var(--wrap-accent)' } : undefined}
+      style={destaque ? { background: 'var(--wrap-accent-fundo)' } : undefined}
     >
       <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${destaque ? 'bg-white/15' : 'bg-surface-800'}`}
         style={!destaque ? { color: perigo ? 'var(--wrap-danger)' : 'var(--wrap-accent)' } : undefined}>
@@ -93,7 +93,7 @@ export function OrcamentoAberto({ tela }: { tela: Tela }) {
       onClick={pdf.compartilhavel ? pdf.compartilhar : pdf.baixar}
       disabled={!pdf.pronto}
       className={`flex items-center justify-center gap-2 rounded-xl font-bold text-white transition-opacity disabled:opacity-70 ${grande ? 'h-12 text-[16px] flex-1' : 'h-10 px-4 text-[14px]'}`}
-      style={{ background: 'var(--wrap-accent)' }}
+      style={{ background: 'var(--wrap-accent-fundo)' }}
     >
       {iconePdf ?? (pdf.compartilhavel ? <Send size={17} /> : <Download size={17} />)}
       {!pdf.pronto ? 'Preparando PDF…' : pdf.compartilhavel ? (isMobile ? 'Enviar no WhatsApp' : 'Compartilhar PDF') : 'Baixar PDF'}

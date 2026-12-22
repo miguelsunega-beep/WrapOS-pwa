@@ -1,37 +1,36 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { isoLocal } from '../lib/dateUtils'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toast } from 'sonner'
 import {
-  X, Printer, Save, Trash2, RotateCcw, PlayCircle, PackageSearch, CheckCircle2,
-  ChevronDown, ChevronUp, ArrowRight,
+  X, Printer, Save, Trash2, RotateCcw, CheckCircle2, ChevronDown, MessageCircle, MoreHorizontal, Play, Plus, Hand, Ban, Truck, Wallet,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import { usePerfil } from '../context/PerfilContext'
+import { useAbrirEntrada } from '../context/JanelaEntrada'
 import { MaterialSelector } from './MaterialSelector'
 import { VeiculoMarcaModeloSelect } from './VeiculoMarcaModeloSelect'
+import { SeletorCorVeiculo } from './SeletorCorVeiculo'
 import { DateField } from './DateField'
 import { Badge } from './Badge'
+import { Placa } from './Placa'
+import { ServicoValor } from './ServicoValor'
+import { EntregarModal } from './EntregarModal'
 import { HistoricoOS } from './HistoricoOS'
 import { fmt, fmtDate, FORMAS_PAGAMENTO, statusConfig } from '../hooks/useOrdemServico'
+import { lerValor } from '../lib/dinheiro'
 import { useRecebimento } from '../hooks/useRecebimento'
+import { useFinalizarOS } from '../hooks/useFinalizarOS'
+import { useHoje } from '../hooks/useHoje'
 import { CampoRecebimento } from './CampoRecebimento'
 import { useIsMobile } from '../hooks/useBreakpoint'
-import { isOSAtrasada } from '../lib/osStatus'
-import type { OrdemServico, Cliente, Veiculo, Instalador, MaterialUsado, ItemOS, StatusOS } from '../types'
-
-const STATUS_LABEL: Record<string, string> = {
-  checkin:              'Check-in',
-  em_andamento:         'Em Andamento',
-  aguardando_material:  'Aguard. Material',
-  aguardando_aprovacao: 'Aguard. Aprovação',
-  concluido:            'Concluído',
-  cancelado:            'Cancelado',
-}
-
-/** Ação de um clique só, equivalente ao "nextAction" que existia na página Ordens de Serviço. */
-const NEXT_ACTION: Partial<Record<StatusOS, { label: string; proximo: StatusOS; icon: typeof PlayCircle }>> = {
-  aguardando_aprovacao: { label: 'Aprovar',           proximo: 'em_andamento', icon: PlayCircle    },
-  aguardando_material:  { label: 'Material Recebido', proximo: 'em_andamento', icon: PackageSearch },
-}
+import { isOSAtrasada, STATUS_OS_LABEL } from '../lib/osStatus'
+import { modeloDoCarro, nomeCarro, nomeCompletoCarro } from '../lib/carro'
+import { limparPlaca } from '../lib/busca'
+import { textoPrazo } from '../lib/proximoPasso'
+import { diasDeCostume, precosSugeridos, servicosPorUso } from '../lib/sugestoes'
+import { linkConversa, msgCarroPronto } from '../lib/whatsapp'
+import type { OrdemServico, Cliente, Veiculo, Instalador, MaterialUsado, ItemOS, Servico, StatusOS } from '../types'
 
 interface OSModalProps {
   os: OrdemServico | null
@@ -50,74 +49,118 @@ interface FormState {
   comissao:       number
 }
 
-/** Estado dos campos de "completar cadastro", visíveis só quando os.status === 'checkin'. */
-interface EnriquecimentoState {
-  telefone: string
-  marca:    string
-  modelo:   string
-  placa:    string
-  cor:      string
-}
+/** Serviço na tela: o valor é o texto digitado. */
+interface ItemForm { servicoId: string; nome: string; valor: string }
+
+interface CadastroForm { telefone: string; marca: string; modelo: string; ano: string; placa: string; cor: string }
+
+const paraForm  = (l: ItemOS[]): ItemForm[] => l.map(s => ({ servicoId: s.servicoId, nome: s.nome, valor: s.preco ? String(s.preco).replace('.', ',') : '' }))
+const paraItens = (l: ItemForm[]): ItemOS[] => l.map(s => ({ servicoId: s.servicoId, nome: s.nome, preco: lerValor(s.valor) ?? 0 }))
 
 const inputCls =
-  'w-full px-3 py-2 rounded-lg text-[13px] outline-none transition-colors bg-surface-700 border border-ui-border text-ui-text placeholder-gray-600'
+  'w-full px-3 min-h-[44px] md:min-h-0 py-2 rounded-[10px] text-[14px] outline-none transition-colors bg-surface-700 border border-ui-border text-ui-text placeholder-gray-600 focus:border-accent/60'
+const labelCls = 'block text-[12px] font-semibold mb-1 text-gray-500'
 
+/** Parte da OS que fica fechada até alguém precisar, com o resumo do que tem dentro. */
+function Secao({ titulo, resumo, alerta, aberta, onAlternar, children }: {
+  titulo: string; resumo: string; alerta?: boolean; aberta: boolean; onAlternar: () => void; children: ReactNode
+}) {
+  return (
+    <section className="border-t border-ui-border">
+      <button type="button" onClick={onAlternar} aria-expanded={aberta} className="w-full min-h-[56px] py-2 flex items-center gap-3 text-left">
+        <span className="flex-1 min-w-0">
+          <span className="block text-[14px] font-bold text-ui-text">{titulo}</span>
+          {!aberta && <span className={`block text-[13px] truncate ${alerta ? 'text-amber-400 font-semibold' : 'text-gray-500'}`}>{resumo}</span>}
+        </span>
+        <ChevronDown size={18} className={`text-gray-500 shrink-0 transition-transform ${aberta ? 'rotate-180' : ''}`} />
+      </button>
+      {aberta && <div className="pb-5">{children}</div>}
+    </section>
+  )
+}
+
+/**
+ * A OS aberta. Em cima, o que se usa toda hora (serviço, valor, entrega); o
+ * resto fica fechado com um resumo. Embaixo, um botão com o próximo passo; o
+ * que quase nunca se usa (imprimir, cancelar, excluir) mora no "⋯".
+ */
 export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirmarConcluir, onExcluir }: OSModalProps) {
-  const { servicos, produtos, configuracoes, editarOS, salvarMateriaisOS, lancamentos, deletarLancamento, cancelarOS, registrarPagamentoOS, mudarStatusOS, editarCliente, editarVeiculo } = useApp()
+  const {
+    servicos, produtos, ordens, configuracoes, editarOS, salvarMateriaisOS, lancamentos, deletarLancamento,
+    cancelarOS, registrarPagamentoOS, mudarStatusOS, editarCliente, editarVeiculo,
+  } = useApp()
+  const { pode } = usePerfil()
+  const { entregar } = useFinalizarOS()
+  const abrirEntrada = useAbrirEntrada()
+  const hoje = useHoje()
 
   const isMobile = useIsMobile()
   const [form, setForm]           = useState<FormState>({ instaladorId: '', formaPagamento: '', observacoes: '', comissao: 0 })
   const [materiais, setMateriais] = useState<MaterialUsado[]>([])
-  const [servicosForm, setServicosForm] = useState<ItemOS[]>([])
-  const [novoServicoId, setNovoServicoId] = useState('')
-
-  // "Completar cadastro" (só quando os.status === 'checkin')
-  const [enriquecimento, setEnriquecimento] = useState<EnriquecimentoState>({ telefone: '', marca: '', modelo: '', placa: '', cor: '' })
+  const [itens, setItens]         = useState<ItemForm[]>([])
+  const [somando, setSomando]     = useState(false)
+  const [cadastro, setCadastro]   = useState<CadastroForm>({ telefone: '', marca: '', modelo: '', ano: '', placa: '', cor: '' })
   const [dataSaidaPrevista, setDataSaidaPrevista] = useState('')
-  const [mostrarMaisOpcoes, setMostrarMaisOpcoes] = useState(false)
+  const [abertas, setAbertas]     = useState<Record<string, boolean>>({})
+  const [menu, setMenu]           = useState(false)
+  const menuRef                   = useRef<HTMLDivElement>(null)
 
   const [voltarConfirm, setVoltarConfirm]     = useState(false)
   const [excluirConfirm, setExcluirConfirm]   = useState(false)
   const [cancelarConfirm, setCancelarConfirm] = useState(false)
   const [closeConfirm, setCloseConfirm]       = useState(false)
-  const [pagamentoConfirm, setPagamentoConfirm]           = useState(false)
+  const [pagamentoConfirm, setPagamentoConfirm] = useState(false)
+  const [entregando, setEntregando] = useState<OrdemServico | null>(null)
   // Forma recebida + taxa da maquininha (se a loja configurou)
   const rec = useRecebimento(os?.valorTotal ?? 0)
 
   useEffect(() => {
-    if (os) {
-      setForm({
-        instaladorId:   os.instaladorId,
-        formaPagamento: os.formaPagamento,
-        observacoes:    os.observacoes,
-        comissao:       os.comissao,
-      })
-      setMateriais(os.materiaisUsados ?? [])
-      setServicosForm(os.servicos)
-      setNovoServicoId('')
-      setVoltarConfirm(false)
-      setExcluirConfirm(false)
-      setCancelarConfirm(false)
-      setCloseConfirm(false)
-      setPagamentoConfirm(false)
-      rec.iniciar(os.formaPagamento)
-      setEnriquecimento({
-        telefone: cliente?.telefone ?? '',
-        marca:    veiculo?.marca    ?? '',
-        modelo:   veiculo?.modelo   ?? '',
-        placa:    veiculo?.placa    ?? '',
-        cor:      veiculo?.cor      ?? '',
-      })
-      setDataSaidaPrevista(os.dataSaidaPrevista ?? '')
-      setMostrarMaisOpcoes(false)
-    }
+    if (!os) return
+    setForm({
+      instaladorId:   os.instaladorId,
+      formaPagamento: os.formaPagamento,
+      observacoes:    os.observacoes,
+      comissao:       os.comissao,
+    })
+    setMateriais(os.materiaisUsados ?? [])
+    setItens(paraForm(os.servicos))
+    setSomando(false)
+    setVoltarConfirm(false)
+    setExcluirConfirm(false)
+    setCancelarConfirm(false)
+    setCloseConfirm(false)
+    setPagamentoConfirm(false)
+    setMenu(false)
+    rec.iniciar(os.formaPagamento)
+    setCadastro({
+      telefone: cliente?.telefone ?? '',
+      marca:    veiculo?.marca    ?? '',
+      modelo:   veiculo?.modelo   ?? '',
+      ano:      veiculo?.ano ? String(veiculo.ano) : '',
+      placa:    veiculo?.placa    ?? '',
+      cor:      veiculo?.cor      ?? '',
+    })
+    setDataSaidaPrevista(os.dataSaidaPrevista ?? '')
+    // Material já lançado aparece aberto; o resto abre quando precisar
+    setAbertas({ material: (os.materiaisUsados ?? []).length > 0 })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [os?.id])
 
-  const valorTotal = useMemo(
-    () => servicosForm.reduce((sum, s) => sum + (s.preco || 0), 0),
-    [servicosForm],
-  )
+  useEffect(() => {
+    if (!menu) return
+    const fora = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenu(false) }
+    document.addEventListener('mousedown', fora)
+    return () => document.removeEventListener('mousedown', fora)
+  }, [menu])
+
+  const servicosForm = useMemo(() => paraItens(itens), [itens])
+  const valorTotal = useMemo(() => servicosForm.reduce((sum, s) => sum + (s.preco || 0), 0), [servicosForm])
+
+  // Serviço que saiu do catálogo continua aparecendo na OS antiga
+  const catalogo = useMemo((): Servico[] => {
+    const fora = itens.filter(i => !servicos.some(s => s.id === i.servicoId)).map(i => ({ id: i.servicoId, nome: i.nome }))
+    return [...servicosPorUso(ordens, servicos), ...fora]
+  }, [itens, servicos, ordens])
 
   const custoMateriais = useMemo(() => materiais.reduce((sum, m) => {
     if (m.origem === 'estoque') {
@@ -138,33 +181,37 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
 
   // Compara sempre contra os dados atuais da própria OS (nunca contra um snapshot separado
   // que precisaria ser mantido em sincronia manualmente e poderia ficar desatualizado).
+  const mudouMaterial = !!os && JSON.stringify(materiais) !== JSON.stringify(os.materiaisUsados ?? [])
   const isDirty = !!os && (
     form.instaladorId !== os.instaladorId ||
     form.formaPagamento !== os.formaPagamento ||
     form.observacoes !== os.observacoes ||
     form.comissao !== os.comissao ||
     dataSaidaPrevista !== (os.dataSaidaPrevista ?? '') ||
-    JSON.stringify(materiais) !== JSON.stringify(os.materiaisUsados ?? []) ||
-    JSON.stringify(servicosForm) !== JSON.stringify(os.servicos)
+    mudouMaterial ||
+    JSON.stringify(servicosForm) !== JSON.stringify(os.servicos.map(s => ({ servicoId: s.servicoId, nome: s.nome, preco: s.preco || 0 })))
   )
 
-  const servicosDisponiveis = servicos.filter(s => !servicosForm.some(x => x.servicoId === s.id))
-
-  // ── Serviços editáveis ──────────────────────────────────────────
-  const addServico = (servicoId: string) => {
-    const s = servicos.find(x => x.id === servicoId)
-    if (!s) return
-    setServicosForm(prev => [...prev, { servicoId: s.id, nome: s.nome, preco: s.preco ?? 0 }])
-    setNovoServicoId('')
+  // ── Serviços ────────────────────────────────────────────────────
+  const tocarServico = (s: Servico) => {
+    const marcado = itens.some(i => i.servicoId === s.id)
+    const sugerido = precosSugeridos(ordens.filter(o => o.id !== os?.id), s, os?.veiculoId)[0]
+    const valor = sugerido && sugerido.origem !== 'costume' ? String(sugerido.valor).replace('.', ',') : ''
+    setItens(marcado
+      ? itens.filter(i => i.servicoId !== s.id)
+      : [...(somando ? itens : []), { servicoId: s.id, nome: s.nome, valor }])
+    setSomando(false)
+    // Sem data ainda: já deixa a de costume desse serviço (dá pra trocar logo embaixo)
+    if (!marcado && !dataSaidaPrevista) {
+      const d = new Date(hoje + 'T12:00:00')
+      d.setDate(d.getDate() + diasDeCostume(ordens, s))
+      setDataSaidaPrevista(isoLocal(d))
+    }
   }
-  const updateValorServico = (i: number, preco: number) =>
-    setServicosForm(prev => prev.map((x, j) => j === i ? { ...x, preco } : x))
-  const removeServico = (i: number) =>
-    setServicosForm(prev => prev.filter((_, j) => j !== i))
 
   // ── Ações ─────────────────────────────────────────────────────
   const persist = () => {
-    if (!os) return
+    if (!os || !isDirty) return
     editarOS(os.id, {
       instaladorId:      form.instaladorId,
       formaPagamento:    form.formaPagamento,
@@ -174,55 +221,48 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
       valorTotal,
       dataSaidaPrevista: dataSaidaPrevista || undefined,
     })
-    salvarMateriaisOS(os.id, materiais)
+    if (mudouMaterial) salvarMateriaisOS(os.id, materiais)
   }
 
-  // ── "Completar cadastro" (checkin) ───────────────────────────────
-  const commitTelefone = () => {
-    if (cliente && enriquecimento.telefone !== cliente.telefone) {
-      editarCliente(cliente.id, { telefone: enriquecimento.telefone })
-    }
+  // ── Cadastro do carro e do cliente: grava ao sair de cada campo ──
+  const gravarCliente = () => {
+    if (cliente && cadastro.telefone !== cliente.telefone) editarCliente(cliente.id, { telefone: cadastro.telefone })
   }
-  const commitPlaca = () => {
-    if (veiculo && enriquecimento.placa !== veiculo.placa) {
-      editarVeiculo(veiculo.id, { placa: enriquecimento.placa })
-    }
-  }
-  const commitCor = () => {
-    if (veiculo && enriquecimento.cor !== veiculo.cor) {
-      editarVeiculo(veiculo.id, { cor: enriquecimento.cor })
-    }
-  }
-  const handleChangeMarca = (marca: string) => {
-    setEnriquecimento(p => ({ ...p, marca }))
-    if (veiculo) editarVeiculo(veiculo.id, { marca })
-  }
-  const handleChangeModelo = (modelo: string) => {
-    setEnriquecimento(p => ({ ...p, modelo }))
-    if (veiculo) editarVeiculo(veiculo.id, { modelo })
+  const gravarVeiculo = (patch: Partial<CadastroForm>) => {
+    if (!veiculo) return
+    const novo = { ...cadastro, ...patch }
+    setCadastro(novo)
+    const mudou: Partial<Omit<Veiculo, 'id'>> = {}
+    if (novo.marca !== veiculo.marca) mudou.marca = novo.marca
+    if (novo.modelo !== veiculo.modelo) mudou.modelo = novo.modelo
+    if (novo.cor !== veiculo.cor) mudou.cor = novo.cor
+    if (novo.placa !== veiculo.placa) mudou.placa = limparPlaca(novo.placa) || ''
+    if ((Number(novo.ano) || 0) !== veiculo.ano) mudou.ano = Number(novo.ano) || 0
+    if (Object.keys(mudou).length > 0) editarVeiculo(veiculo.id, mudou)
   }
 
-  const gateOk = servicosForm.length > 0 && dataSaidaPrevista.trim().length > 0
-  const faltando: string[] = []
-  if (servicosForm.length === 0) faltando.push('serviço')
-  if (!dataSaidaPrevista.trim()) faltando.push('data de saída')
-  const textoGate = faltando.length === 0 ? 'Tudo certo, pronto para avançar' : `Falta: ${faltando.join(' e ')}`
-
-  const handleMoverParaAguardando = () => {
-    if (!os || !gateOk) return
+  const mudarEtapa = (status: StatusOS) => {
+    if (!os) return
     persist()
-    mudarStatusOS(os.id, 'aguardando_aprovacao')
+    mudarStatusOS(os.id, status)
+    toast.success(status === 'em_andamento' ? `${modeloDoCarro(veiculo)} em execução` : `${modeloDoCarro(veiculo)} aguardando`, { duration: 2500 })
+    onClose()
   }
 
   const handleSalvar = () => {
     persist()
-    toast.success('OS salva!')
+    toast.success('OS salva', { duration: 2000 })
   }
 
+  /**
+   * Reabrir desfaz o que a conclusão lançou (receita, taxa da maquininha e
+   * material) e o total gasto do cliente: ao concluir de novo, tudo é lançado
+   * outra vez. Antes só a receita saía, e taxa e total ficavam em dobro.
+   */
   const handleVoltar = () => {
     if (!os) return
-    const lanc = lancamentos.find(l => l.osId === os.id && l.tipo === 'entrada')
-    if (lanc) deletarLancamento(lanc.id)
+    lancamentos.filter(l => l.osId === os.id).forEach(l => deletarLancamento(l.id))
+    if (cliente && os.valorTotal > 0) editarCliente(cliente.id, { totalGasto: Math.max(0, cliente.totalGasto - os.valorTotal) })
     editarOS(os.id, { status: 'em_andamento' })
     setVoltarConfirm(false)
     onClose()
@@ -231,7 +271,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
   const handleExcluir = () => {
     if (!os || !onExcluir) return
     if (os.status === 'concluido') {
-      toast.error('OS concluída não pode ser excluída — os registros financeiros dependem dela.')
+      toast.error('OS concluída não pode ser excluída: o Financeiro depende dela.')
       setExcluirConfirm(false)
       return
     }
@@ -247,8 +287,9 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
   }
 
   const handleRegistrarPagamento = () => {
-    if (!os) return
+    if (!os || !rec.forma) return
     registrarPagamentoOS(os.id, rec.forma, rec.recebimento)
+    toast.success('Pagamento registrado', { duration: 2500 })
     setPagamentoConfirm(false)
   }
 
@@ -266,6 +307,14 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
     onConfirmarConcluir(os.id)
   }
 
+  const handleEntregar = () => {
+    if (!os) return
+    persist()
+    if (os.statusPagamento === 'a_receber') setEntregando(os)
+    else entregar(os)
+    onClose()
+  }
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && os) attemptClose() }
     if (os) document.addEventListener('keydown', onKey)
@@ -273,13 +322,43 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [os, isDirty])
 
-  const nextAction = os ? NEXT_ACTION[os.status] : undefined
-  const atrasada = os ? isOSAtrasada(os) : false
-  const podeCancelar = !!os && os.status !== 'concluido' && os.status !== 'cancelado'
+  const atrasada     = os ? isOSAtrasada(os) : false
+  const fechada      = !!os && (os.status === 'concluido' || os.status === 'cancelado')
+  const podeCancelar = !!os && !fechada
+  const emExecucao   = os?.status === 'em_andamento'
+  const aReceber     = os?.status === 'concluido' && os.statusPagamento === 'a_receber'
+  const naLoja       = os?.status === 'concluido' && os.entregue === false
+  const semServico   = itens.length === 0
+
+  const amanha = (() => { const d = new Date(hoje + 'T12:00:00'); d.setDate(d.getDate() + 1); return isoLocal(d) })()
+  const ehHoje = dataSaidaPrevista === hoje, ehAmanha = dataSaidaPrevista === amanha
+  const chipCls = (ativo: boolean) =>
+    `h-11 md:h-10 px-3.5 rounded-[11px] border-2 text-[14px] font-bold transition-colors ${ativo ? 'border-accent bg-accent/10 text-accent' : 'border-ui-border bg-surface-700 text-ui-text'}`
+
+  const faltaCadastro = [
+    !veiculo?.placa ? 'placa' : '', !cliente?.telefone ? 'telefone' : '', !veiculo?.cor ? 'cor' : '',
+  ].filter(Boolean)
+  const resumoCadastro = faltaCadastro.length > 0
+    ? `Falta ${faltaCadastro.join(', ')}`
+    : [cliente?.telefone, veiculo?.cor, veiculo?.ano || ''].filter(Boolean).join(' · ')
+  const responsavel = instaladores.find(i => i.id === form.instaladorId)
+  const resumoDetalhes = [
+    responsavel ? responsavel.nome.split(' ')[0] : 'Sem responsável',
+    form.formaPagamento && form.formaPagamento !== 'A definir' ? form.formaPagamento : '',
+    form.comissao > 0 ? `comissão ${fmt(form.comissao)}` : '',
+  ].filter(Boolean).join(' · ')
+  const resumoMaterial = materiais.length === 0 ? 'Nenhum' : `${materiais.length} ${materiais.length === 1 ? 'item' : 'itens'}${custoMateriais > 0 ? ` · custo ${fmt(custoMateriais)}` : ''}`
+
+  const alternar = (k: string) => setAbertas(a => ({ ...a, [k]: !a[k] }))
+  const recibo = os ? lancamentos.find(l => l.osId === os.id && l.tipo === 'entrada') : undefined
+  const conversa = linkConversa(cliente?.telefone, naLoja && cliente ? msgCarroPronto(cliente.nome, modeloDoCarro(veiculo), configuracoes.nomeLoja) : undefined)
 
   const STATUS_PAGAMENTO_LABEL: Record<string, string> = { pago: 'Pago', a_receber: 'A receber' }
 
+  const itemMenu = 'w-full min-h-[48px] px-4 flex items-center gap-3 text-left text-[15px] font-semibold active:bg-surface-600 md:hover:bg-surface-600'
+
   return (
+    <>
     <AnimatePresence>
       {os && (
         <>
@@ -332,7 +411,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
             <h2>Cliente e veículo</h2>
             <p>Cliente: {cliente?.nome ?? '—'}{cliente?.telefone && ` — ${cliente.telefone}`}</p>
             <p>
-              Veículo: {veiculo ? `${veiculo.marca} ${veiculo.modelo} ${veiculo.ano} — ${veiculo.cor}` : '—'}
+              Veículo: {veiculo ? [nomeCompletoCarro(veiculo), veiculo.cor].filter(Boolean).join(' — ') : '—'}
               {veiculo?.placa && ` — Placa: ${veiculo.placa}`}
             </p>
 
@@ -365,7 +444,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
             )}
 
             <p className="total">Total: {fmt(valorTotal)}</p>
-            <p>Status de pagamento: {os.statusPagamento ? STATUS_PAGAMENTO_LABEL[os.statusPagamento] : STATUS_LABEL[os.status]}</p>
+            <p>{os.statusPagamento ? `Pagamento: ${STATUS_PAGAMENTO_LABEL[os.statusPagamento]}` : `Situação: ${STATUS_OS_LABEL[os.status]}`}</p>
 
             <div className="assinatura">Assinatura do cliente</div>
           </div>
@@ -375,462 +454,377 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.15 }}
             className="fixed inset-0 z-40 backdrop-blur-[2px]"
             style={{ backgroundColor: 'rgba(0,0,0,0.55)' }}
           />
 
-          <div className="fixed inset-0 z-50 flex items-center justify-center modal-overlay-safe">
+          <div className="fixed inset-0 tela-cheia-mobile z-50 flex items-center justify-center md:p-4">
             <motion.div
               key="os-modal"
-              initial={{ opacity: 0, scale: 0.97, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.97, y: 8 }}
-              transition={{ type: 'spring', stiffness: 340, damping: 32 }}
-              className="relative flex flex-col rounded-2xl overflow-hidden os-modal-size"
-              style={{
-                backgroundColor: 'var(--wrap-surface)',
-                border: '1px solid var(--wrap-border2)',
-                boxShadow: '0 24px 60px rgba(0,0,0,0.45)',
-              }}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`OS ${os.numero}`}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 14 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              className="relative flex flex-col overflow-hidden os-modal-size bg-surface-800 md:rounded-2xl md:border md:border-ui-border md:shadow-2xl"
             >
               {/* ── Confirm overlays ── */}
               {(voltarConfirm || excluirConfirm || cancelarConfirm || pagamentoConfirm || closeConfirm) && (
-                <div className="absolute inset-0 z-10 bg-black/70 flex items-center justify-center p-8">
-                  <div
-                    className="rounded-xl p-5 space-y-4 w-full max-w-sm"
-                    style={{ backgroundColor: 'var(--wrap-surface)', border: '1px solid var(--wrap-border2)' }}
-                  >
+                <div className="absolute inset-0 z-20 bg-black/70 flex items-center justify-center p-5">
+                  <div className="rounded-2xl p-5 space-y-4 w-full max-w-sm bg-surface-800 border border-ui-border max-h-full overflow-y-auto">
                     {voltarConfirm && (
-                      <>
-                        <p className="text-[14px] font-bold text-ui-text">Voltar OS ao pátio?</p>
-                        <p className="text-[12px] text-gray-500">
-                          O lançamento financeiro vinculado será removido e a OS retornará ao status "Em Andamento".
-                        </p>
-                        <div className="flex gap-2">
-                          <button onClick={() => setVoltarConfirm(false)} className="flex-1 py-2.5 rounded-lg text-[12px] font-semibold bg-surface-600 text-ui-text border border-ui-border">Cancelar</button>
-                          <button onClick={handleVoltar} className="flex-1 py-2.5 rounded-lg text-[12px] font-bold" style={{ backgroundColor: 'rgb(var(--tom-vermelho) / 0.08)', color: 'var(--wrap-danger)', border: '1px solid rgb(var(--tom-vermelho) / 0.28)' }}>Confirmar</button>
-                        </div>
-                      </>
+                      <Pergunta
+                        titulo="Reabrir esta OS?"
+                        texto="Ela volta pra Em execução e o que foi lançado no Financeiro por ela sai. Ao concluir de novo, tudo é lançado outra vez."
+                        nao="Voltar" sim="Reabrir" onNao={() => setVoltarConfirm(false)} onSim={handleVoltar}
+                      />
                     )}
                     {excluirConfirm && (
-                      <>
-                        <p className="text-[14px] font-bold text-ui-text">Excluir esta OS?</p>
-                        <p className="text-[12px] text-gray-500">Esta ação é irreversível.</p>
-                        <div className="flex gap-2">
-                          <button onClick={() => setExcluirConfirm(false)} className="flex-1 py-2.5 rounded-lg text-[12px] font-semibold bg-surface-600 text-ui-text border border-ui-border">Cancelar</button>
-                          <button onClick={handleExcluir} className="flex-1 py-2.5 rounded-lg text-[12px] font-bold" style={{ backgroundColor: 'rgb(var(--tom-vermelho) / 0.08)', color: 'var(--wrap-danger)', border: '1px solid rgb(var(--tom-vermelho) / 0.28)' }}>Excluir</button>
-                        </div>
-                      </>
+                      <Pergunta
+                        titulo="Excluir esta OS?"
+                        texto="Ela some de vez, sem como recuperar. Se o cliente desistiu, dá pra só cancelar."
+                        nao="Voltar" sim="Excluir" perigo onNao={() => setExcluirConfirm(false)} onSim={handleExcluir}
+                      />
                     )}
                     {cancelarConfirm && (
-                      <>
-                        <p className="text-[14px] font-bold text-ui-text">Cancelar esta OS?</p>
-                        <p className="text-[12px] text-gray-500">A OS será marcada como cancelada e sairá do fluxo do pátio.</p>
-                        <div className="flex gap-2">
-                          <button onClick={() => setCancelarConfirm(false)} className="flex-1 py-2.5 rounded-lg text-[12px] font-semibold bg-surface-600 text-ui-text border border-ui-border">Voltar</button>
-                          <button onClick={handleCancelar} className="flex-1 py-2.5 rounded-lg text-[12px] font-bold" style={{ backgroundColor: 'rgb(var(--tom-vermelho) / 0.08)', color: 'var(--wrap-danger)', border: '1px solid rgb(var(--tom-vermelho) / 0.28)' }}>Confirmar</button>
-                        </div>
-                      </>
+                      <Pergunta
+                        titulo="Cancelar esta OS?"
+                        texto="Ela sai do pátio e fica guardada como cancelada."
+                        nao="Voltar" sim="Cancelar OS" perigo onNao={() => setCancelarConfirm(false)} onSim={handleCancelar}
+                      />
                     )}
                     {pagamentoConfirm && (
                       <>
-                        <p className="text-[14px] font-bold text-ui-text">Registrar pagamento recebido</p>
-                        <p className="text-[12px] text-gray-500">Confirme a forma de pagamento que o cliente realmente usou.</p>
-                        <CampoRecebimento rec={rec} selectCls={inputCls} />
+                        <p className="text-[17px] font-extrabold text-ui-text">Como o cliente pagou?</p>
+                        <CampoRecebimento rec={rec} />
                         <div className="flex gap-2">
-                          <button onClick={() => setPagamentoConfirm(false)} className="flex-1 py-2.5 rounded-lg text-[12px] font-semibold bg-surface-600 text-ui-text border border-ui-border">Cancelar</button>
-                          <button onClick={handleRegistrarPagamento} className="flex-1 py-2.5 rounded-lg text-[12px] font-bold" style={{ backgroundColor: 'rgb(var(--tom-verde) / 0.10)', color: 'var(--wrap-ok)', border: '1px solid rgb(var(--tom-verde) / 0.28)' }}>Confirmar</button>
+                          <button onClick={() => setPagamentoConfirm(false)} className="flex-1 h-12 rounded-[12px] text-[14px] font-bold bg-surface-600 text-ui-text">Voltar</button>
+                          <button onClick={handleRegistrarPagamento} disabled={!rec.forma} className="flex-1 h-12 rounded-[12px] text-[14px] font-extrabold disabled:opacity-40" style={{ background: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}>Registrar</button>
                         </div>
                       </>
                     )}
                     {closeConfirm && (
                       <>
-                        <p className="text-[14px] font-bold text-ui-text">Deseja salvar as alterações?</p>
-                        <div className="flex flex-col gap-2">
-                          <button
-                            onClick={() => { persist(); setCloseConfirm(false); onClose() }}
-                            className="py-2.5 rounded-lg text-[12px] font-bold"
-                            style={{ backgroundColor: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}
-                          >
-                            Salvar e fechar
-                          </button>
-                          <button
-                            onClick={() => { setCloseConfirm(false); onClose() }}
-                            className="py-2.5 rounded-lg text-[12px] font-semibold bg-surface-600 text-ui-text border border-ui-border"
-                          >
-                            Descartar
-                          </button>
-                          <button
-                            onClick={() => setCloseConfirm(false)}
-                            className="py-2 rounded-lg text-[12px] text-gray-500 hover:text-ui-text"
-                          >
-                            Continuar editando
-                          </button>
+                        <p className="text-[17px] font-extrabold text-ui-text">Salvar o que você mudou?</p>
+                        <div className="flex gap-2">
+                          <button onClick={() => { setCloseConfirm(false); onClose() }} className="flex-1 h-12 rounded-[12px] text-[14px] font-bold bg-surface-600 text-ui-text">Descartar</button>
+                          <button onClick={() => { persist(); setCloseConfirm(false); onClose() }} className="flex-1 h-12 rounded-[12px] text-[14px] font-extrabold bg-accent text-white">Salvar</button>
                         </div>
+                        <button onClick={() => setCloseConfirm(false)} className="w-full min-h-[40px] text-[13px] font-semibold text-gray-500">Continuar editando</button>
                       </>
                     )}
                   </div>
                 </div>
               )}
 
-              {/* ── Header ── */}
-              <div className="flex items-center justify-between px-5 py-4 shrink-0" style={{ borderBottom: '1px solid var(--wrap-border)' }}>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[17px] font-bold text-ui-text font-display">OS #{os.numero}</span>
-                  <Badge label={STATUS_LABEL[os.status]} variant={statusConfig[os.status].variant} />
-                  {atrasada && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/15 text-red-400 border border-red-500/30">ATRASADO</span>
+              {/* ── Topo: que carro é, de quem, e falar com o cliente ── */}
+              <div
+                className="bg-surface-statusbar shrink-0 border-b border-ui-border max-md:pt-[var(--safe-top)]"
+              >
+                <div className="flex items-center gap-3 pl-4 md:pl-5 pr-1.5 md:pr-3 h-[64px]">
+                  {veiculo && <Placa placa={veiculo.placa} />}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[17px] font-extrabold text-ui-text truncate leading-tight">{nomeCarro(veiculo)}</p>
+                    <p className="text-[13px] text-gray-500 truncate">{cliente?.nome ?? '—'}</p>
+                  </div>
+                  {conversa && (
+                    <a
+                      href={conversa} target="_blank" rel="noopener noreferrer"
+                      aria-label={`WhatsApp de ${cliente?.nome ?? 'cliente'}`} title="Conversar no WhatsApp"
+                      className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 active:bg-surface-600 md:hover:bg-surface-600"
+                      style={{ color: 'var(--wrap-ok)' }}
+                    >
+                      <MessageCircle size={21} />
+                    </a>
                   )}
-                  {os.status === 'concluido' && os.statusPagamento === 'a_receber' && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">A RECEBER</span>
-                  )}
+                  <button onClick={attemptClose} title="Fechar (só fecha com X)" aria-label="Fechar" className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 text-gray-500 active:bg-surface-600 md:hover:bg-surface-600">
+                    <X size={21} />
+                  </button>
                 </div>
-                <button onClick={attemptClose} title="Fechar (só fecha com X)" className="p-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.07)] transition-colors" style={{ color: 'var(--wrap-muted)' }}>
-                  <X size={16} />
-                </button>
               </div>
 
-              {/* ── Barra de resumo ── */}
-              <div className="flex items-center justify-between gap-4 px-5 py-3 shrink-0 bg-surface-700" style={{ borderBottom: '1px solid var(--wrap-border)' }}>
-                <div className="min-w-0">
-                  {isMobile ? (
-                    <>
-                      <p className="text-[15px] font-bold text-ui-text truncate">{cliente?.nome ?? '—'}</p>
-                      {veiculo && (
-                        <p className="text-[13px] text-gray-400 truncate">
-                          {veiculo.marca} {veiculo.modelo}{veiculo.placa && <> · {veiculo.placa}</>}
+              {/* ── Corpo ── */}
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 md:px-5">
+                <div className="flex items-center gap-2 flex-wrap py-3.5 text-[13px] text-gray-500">
+                  <span className="text-[15px] font-extrabold text-ui-text">OS #{os.numero}</span>
+                  <Badge label={STATUS_OS_LABEL[os.status]} variant={statusConfig[os.status].variant} />
+                  {atrasada && <span className="font-bold text-red-400">{textoPrazo(os, hoje).texto || 'atrasada'}</span>}
+                  {aReceber && (
+                    <span className="px-2 py-0.5 rounded-md text-[12px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">A RECEBER</span>
+                  )}
+                  <span className="ml-auto">{os.dataCriacao === hoje ? 'aberta hoje' : `aberta em ${fmtDate(os.dataCriacao)}`}</span>
+                </div>
+
+                {/* 1) Serviço e valor */}
+                <section className="pb-5">
+                  {fechada ? (
+                    <div className="space-y-1.5">
+                      {os.servicos.map((s, i) => (
+                        <div key={i} className="flex items-baseline justify-between gap-3">
+                          <span className="text-[16px] font-bold text-ui-text">{s.nome}</span>
+                          <span className="text-[16px] font-extrabold text-ui-text whitespace-nowrap">{fmt(s.preco)}</span>
+                        </div>
+                      ))}
+                      {os.servicos.length === 0 && <p className="text-[14px] text-gray-500">Sem serviço.</p>}
+                      {os.servicos.length > 1 && (
+                        <div className="flex items-baseline justify-between gap-3 pt-2 border-t border-ui-border">
+                          <span className="text-[14px] text-gray-500">Total</span>
+                          <span className="text-[17px] font-extrabold text-ui-text">{fmt(os.valorTotal)}</span>
+                        </div>
+                      )}
+                      {os.status === 'concluido' && (
+                        <p className="text-[13px] text-gray-500 pt-1">
+                          {[
+                            os.dataFinalizacao ? `Concluída em ${fmtDate(os.dataFinalizacao)}` : '',
+                            os.statusPagamento === 'pago' ? `pago${recibo?.formaPagamento && recibo.formaPagamento !== 'A definir' ? ` · ${recibo.formaPagamento}` : ''}` : '',
+                            naLoja ? 'esperando retirada' : 'entregue',
+                          ].filter(Boolean).join(' · ')}
                         </p>
                       )}
-                    </>
+                    </div>
                   ) : (
-                    <p className="text-[13px] font-semibold text-ui-text truncate">
-                      {cliente?.nome ?? '—'}
-                      {veiculo && <> · {veiculo.marca} {veiculo.modelo} {veiculo.ano} · {veiculo.cor}{veiculo.placa && <> · <span className="font-mono">{veiculo.placa}</span></>}</>}
-                    </p>
+                    <>
+                      <p className="text-[14px] font-bold text-ui-text mb-2">{semServico ? 'O que vai fazer?' : 'Serviço e valor'}</p>
+                      <ServicoValor
+                        servicos={catalogo}
+                        itens={itens}
+                        onTocar={tocarServico}
+                        onValor={(id, valor) => setItens(l => l.map(i => (i.servicoId === id ? { ...i, valor } : i)))}
+                        precosDe={s => precosSugeridos(ordens.filter(o => o.id !== os.id), s, os.veiculoId)}
+                        somando={somando}
+                        onSomar={() => setSomando(true)}
+                      />
+                      {itens.length > 1 && (
+                        <div className="flex items-baseline justify-between gap-3 mt-3 pt-3 border-t border-ui-border">
+                          <span className="text-[14px] text-gray-500">Total</span>
+                          <span className="text-[18px] font-extrabold text-ui-text">{fmt(valorTotal)}</span>
+                        </div>
+                      )}
+                    </>
                   )}
-                  <p className="text-[11px] text-gray-500 truncate mt-0.5">
-                    {os.servicos.length > 0 && <>{os.servicos.map(s => s.nome).join(', ')} · </>}Aberta em {fmtDate(os.dataCriacao)}
-                  </p>
-                </div>
-                <span className="text-[17px] font-bold text-ui-text shrink-0">{fmt(valorTotal)}</span>
-              </div>
+                </section>
 
-              {/* ── Corpo scrollável ── */}
-              <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
-
-                {/* 0) Completar cadastro — só quando ainda não passou do check-in */}
-                {os.status === 'checkin' && (
-                  <section>
-                    <p className="text-[10px] font-semibold uppercase tracking-widest mb-3 text-gray-500">Completar cadastro</p>
-                    <div className="mb-3">
-                      <label className="block text-[11px] mb-1.5 text-gray-500">Telefone do cliente</label>
-                      <input
-                        type="text"
-                        placeholder="(00) 00000-0000"
-                        value={enriquecimento.telefone}
-                        onChange={e => setEnriquecimento(p => ({ ...p, telefone: e.target.value }))}
-                        onBlur={commitTelefone}
-                        className={inputCls}
+                {/* 2) Entrega */}
+                {podeCancelar && (
+                  <section className="pb-5">
+                    <p className="text-[14px] font-bold text-ui-text mb-2">Entrega</p>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => setDataSaidaPrevista(hoje)} aria-pressed={ehHoje} className={chipCls(ehHoje)}>Hoje</button>
+                      <button type="button" onClick={() => setDataSaidaPrevista(amanha)} aria-pressed={ehAmanha} className={chipCls(ehAmanha)}>Amanhã</button>
+                      <DateField
+                        value={dataSaidaPrevista} onChange={setDataSaidaPrevista}
+                        rotulo={!dataSaidaPrevista || ehHoje || ehAmanha ? 'Outro dia' : fmtDate(dataSaidaPrevista).slice(0, 5)}
+                        className={chipCls(!!dataSaidaPrevista && !ehHoje && !ehAmanha)}
                       />
                     </div>
-                    <div className="mb-3">
-                      <VeiculoMarcaModeloSelect
-                        marca={enriquecimento.marca}
-                        modelo={enriquecimento.modelo}
-                        onChangeMarca={handleChangeMarca}
-                        onChangeModelo={handleChangeModelo}
-                      />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  </section>
+                )}
+
+                {/* 3) O resto, fechado com resumo */}
+                <Secao titulo="Observação" resumo={form.observacoes.trim() || 'Nenhuma'} aberta={!!abertas.obs} onAlternar={() => alternar('obs')}>
+                  <textarea
+                    value={form.observacoes}
+                    onChange={e => setForm(p => ({ ...p, observacoes: e.target.value }))}
+                    rows={3}
+                    aria-label="Observação"
+                    placeholder="Ex.: riscos na porta, chave com o porteiro"
+                    className={`${inputCls} resize-none`}
+                  />
+                </Secao>
+
+                <Secao titulo="Carro e cliente" resumo={resumoCadastro} alerta={faltaCadastro.length > 0 && !fechada} aberta={!!abertas.cadastro} onAlternar={() => alternar('cadastro')}>
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] mb-1.5 text-gray-500">Placa</label>
+                        <label className={labelCls}>Placa</label>
                         <input
-                          type="text"
-                          placeholder="ABC1D23"
-                          value={enriquecimento.placa}
-                          onChange={e => setEnriquecimento(p => ({ ...p, placa: e.target.value }))}
-                          onBlur={commitPlaca}
-                          className={`${inputCls} uppercase font-mono`}
+                          type="text" placeholder="ABC1D23" aria-label="Placa" autoComplete="off" autoCapitalize="characters" maxLength={8}
+                          value={cadastro.placa}
+                          onChange={e => setCadastro(p => ({ ...p, placa: e.target.value.toUpperCase() }))}
+                          onBlur={() => gravarVeiculo({})}
+                          className={`${inputCls} tracking-[0.06em]`}
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] mb-1.5 text-gray-500">Cor</label>
+                        <label className={labelCls}>WhatsApp do cliente</label>
                         <input
-                          type="text"
-                          placeholder="Ex: Preto"
-                          value={enriquecimento.cor}
-                          onChange={e => setEnriquecimento(p => ({ ...p, cor: e.target.value }))}
-                          onBlur={commitCor}
+                          type="tel" inputMode="tel" placeholder="(11) 99999-0000" aria-label="WhatsApp do cliente" autoComplete="off"
+                          value={cadastro.telefone}
+                          onChange={e => setCadastro(p => ({ ...p, telefone: e.target.value }))}
+                          onBlur={gravarCliente}
+                          className={inputCls}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Cor</label>
+                        <SeletorCorVeiculo valor={cadastro.cor} onChange={cor => gravarVeiculo({ cor })} inputCls={inputCls} />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Ano</label>
+                        <input
+                          type="text" inputMode="numeric" placeholder="Ex.: 2021" aria-label="Ano do carro" maxLength={4}
+                          value={cadastro.ano}
+                          onChange={e => setCadastro(p => ({ ...p, ano: e.target.value.replace(/\D/g, '') }))}
+                          onBlur={() => gravarVeiculo({})}
                           className={inputCls}
                         />
                       </div>
                     </div>
-                  </section>
-                )}
-
-                {/* a) Operacional */}
-                <section>
-                  <p className="text-[10px] font-semibold uppercase tracking-widest mb-3 text-gray-500">Operacional</p>
-                  {os.status === 'checkin' ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setMostrarMaisOpcoes(v => !v)}
-                        className="flex items-center gap-1 text-[11px] font-medium text-gray-500 hover:text-ui-text transition-colors"
-                      >
-                        Mais opções
-                        {mostrarMaisOpcoes ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                      </button>
-                      {mostrarMaisOpcoes && (
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
-                          <div>
-                            <label className="block text-[11px] mb-1.5 text-gray-500">Responsável</label>
-                            <select value={form.instaladorId} onChange={e => setForm(p => ({ ...p, instaladorId: e.target.value }))} className={inputCls}>
-                              <option className="bg-surface-700 text-ui-text" value="">Não definido</option>
-                              {instaladores.filter(i => i.ativo).map(i => (
-                                <option className="bg-surface-700 text-ui-text" key={i.id} value={i.id}>{i.nome.split(' ')[0]}</option>
-                              ))}
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block text-[11px] mb-1.5 text-gray-500">Forma de Pagamento</label>
-                            <select value={form.formaPagamento} onChange={e => setForm(p => ({ ...p, formaPagamento: e.target.value }))} className={inputCls}>
-                              <option className="bg-surface-700 text-ui-text" value="">Não definida</option>
-                              {FORMAS_PAGAMENTO.map(f => <option className="bg-surface-700 text-ui-text" key={f}>{f}</option>)}
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block text-[11px] mb-1.5 text-gray-500">Comissão (R$)</label>
-                            <input
-                              type="number" min={0} step={10}
-                              value={form.comissao || ''}
-                              onChange={e => setForm(p => ({ ...p, comissao: parseFloat(e.target.value) || 0 }))}
-                              className={inputCls}
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[11px] mb-1.5 text-gray-500">Responsável</label>
-                        <select value={form.instaladorId} onChange={e => setForm(p => ({ ...p, instaladorId: e.target.value }))} className={inputCls}>
-                          <option className="bg-surface-700 text-ui-text" value="">Não definido</option>
-                          {instaladores.filter(i => i.ativo).map(i => (
-                            <option className="bg-surface-700 text-ui-text" key={i.id} value={i.id}>{i.nome.split(' ')[0]}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-[11px] mb-1.5 text-gray-500">Forma de Pagamento</label>
-                        <select value={form.formaPagamento} onChange={e => setForm(p => ({ ...p, formaPagamento: e.target.value }))} className={inputCls}>
-                          <option className="bg-surface-700 text-ui-text" value="">Não definida</option>
-                          {FORMAS_PAGAMENTO.map(f => <option className="bg-surface-700 text-ui-text" key={f}>{f}</option>)}
-                        </select>
-                      </div>
-                      {/* Prazo muda no meio do serviço: dá pra remarcar até concluir */}
-                      {podeCancelar && (
-                        <div>
-                          <label className="block text-[11px] mb-1.5 text-gray-500">Entrega prevista</label>
-                          <DateField value={dataSaidaPrevista} onChange={setDataSaidaPrevista} />
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  <div className="mt-3">
-                    <label className="block text-[11px] mb-1.5 text-gray-500">Descrição do serviço / observações</label>
-                    <textarea
-                      value={form.observacoes}
-                      onChange={e => setForm(p => ({ ...p, observacoes: e.target.value }))}
-                      rows={3}
-                      placeholder="Notas sobre o serviço…"
-                      className={`${inputCls} resize-none`}
+                    <VeiculoMarcaModeloSelect
+                      marca={cadastro.marca}
+                      modelo={cadastro.modelo}
+                      onChangeMarca={marca => gravarVeiculo({ marca })}
+                      onChangeModelo={modelo => gravarVeiculo({ modelo })}
                     />
                   </div>
-                </section>
+                </Secao>
 
-                {/* b) Materiais */}
-                <section>
-                  <div className="flex items-center justify-between mb-3">
-                    <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">Materiais Utilizados</p>
-                    {custoMateriais > 0 && (
-                      <span className="text-[11px] font-semibold" style={{ color: 'var(--wrap-warn)' }}>Custo: {fmt(custoMateriais)}</span>
-                    )}
-                  </div>
-                  <MaterialSelector materiais={materiais} onChange={setMateriais} produtos={produtos} />
-                </section>
-
-                {/* c) Serviços editáveis */}
-                <section>
-                  <p className="text-[10px] font-semibold uppercase tracking-widest mb-3 text-gray-500">Serviços</p>
-                  <div className="space-y-1.5">
-                    {servicosForm.map((s, i) => (
-                      <div key={i} className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-surface-600 border border-ui-border">
-                        <span className="text-[13px] text-ui-text truncate">{s.nome}</span>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-[12px] text-gray-500">R$</span>
-                          <input
-                            type="number" min={0} step={10}
-                            value={s.preco || ''}
-                            onChange={e => updateValorServico(i, parseFloat(e.target.value) || 0)}
-                            className="w-24 bg-surface-700 border border-ui-border rounded-lg px-2 py-1 text-[13px] text-right text-ui-text focus:border-accent/50 outline-none"
-                          />
-                          <button onClick={() => removeServico(i)} className="text-gray-600 hover:text-red-400 transition-colors">
-                            <X size={13} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-
-                    {servicosDisponiveis.length > 0 && (
-                      <select
-                        value={novoServicoId}
-                        onChange={e => addServico(e.target.value)}
-                        className={`${inputCls} mt-1`}
-                      >
-                        <option className="bg-surface-700 text-ui-text" value="">+ Adicionar serviço...</option>
-                        {servicosDisponiveis.map(s => (
-                          <option className="bg-surface-700 text-ui-text" key={s.id} value={s.id}>{s.nome}</option>
+                <Secao titulo="Responsável e pagamento" resumo={resumoDetalhes} aberta={!!abertas.detalhes} onAlternar={() => alternar('detalhes')}>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className={labelCls}>Responsável</label>
+                      <select value={form.instaladorId} onChange={e => setForm(p => ({ ...p, instaladorId: e.target.value }))} aria-label="Responsável" className={inputCls}>
+                        <option className="bg-surface-700 text-ui-text" value="">Não definido</option>
+                        {instaladores.filter(i => i.ativo || i.id === form.instaladorId).map(i => (
+                          <option className="bg-surface-700 text-ui-text" key={i.id} value={i.id}>{i.nome}</option>
                         ))}
                       </select>
-                    )}
-
-                    <div className="flex items-center justify-between px-3.5 py-2.5 mt-1 border-t border-ui-border">
-                      <span className="text-[12px] font-medium text-gray-500">Total</span>
-                      <span className="text-[16px] font-bold text-ui-text">{fmt(valorTotal)}</span>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Pagamento combinado</label>
+                      <select value={FORMAS_PAGAMENTO.includes(form.formaPagamento) ? form.formaPagamento : ''} onChange={e => setForm(p => ({ ...p, formaPagamento: e.target.value }))} aria-label="Pagamento combinado" className={inputCls}>
+                        <option className="bg-surface-700 text-ui-text" value="">Na hora de receber</option>
+                        {FORMAS_PAGAMENTO.map(f => <option className="bg-surface-700 text-ui-text" key={f}>{f}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Comissão (R$)</label>
+                      <input
+                        type="number" min={0} step={10} inputMode="decimal" aria-label="Comissão"
+                        value={form.comissao || ''}
+                        onChange={e => setForm(p => ({ ...p, comissao: parseFloat(e.target.value) || 0 }))}
+                        className={inputCls}
+                      />
                     </div>
                   </div>
+                </Secao>
 
-                  {os.status === 'checkin' && (
-                    <div className="mt-3">
-                      <label className="block text-[11px] mb-1.5 text-gray-500">Entrega prevista</label>
-                      <DateField value={dataSaidaPrevista} onChange={setDataSaidaPrevista} />
-                    </div>
-                  )}
-                </section>
+                <Secao titulo="Material usado" resumo={resumoMaterial} aberta={!!abertas.material} onAlternar={() => alternar('material')}>
+                  <MaterialSelector materiais={materiais} onChange={setMateriais} produtos={produtos} />
+                </Secao>
 
-                {/* d) Informações adicionais */}
-                {((os.dataSaidaPrevista && !podeCancelar) || os.comissao > 0) && (
-                  <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {os.dataSaidaPrevista && !podeCancelar && (
-                      <div className="p-3 bg-surface-700 rounded-xl border border-ui-border">
-                        <p className="text-[11px] text-gray-600 mb-1">Entrega prevista</p>
-                        <p className="text-sm font-semibold text-ui-text">{fmtDate(os.dataSaidaPrevista)}</p>
-                      </div>
-                    )}
-                    {os.comissao > 0 && (
-                      <div className="p-3 bg-surface-700 rounded-xl border border-ui-border">
-                        <p className="text-[11px] text-gray-600 mb-1">Comissão</p>
-                        <p className="text-sm font-semibold text-ui-text">{fmt(os.comissao)}</p>
-                      </div>
-                    )}
-                  </section>
-                )}
-
-                {/* e) Histórico (só no computador) */}
-                {!isMobile && <HistoricoOS os={os} />}
+                {/* Histórico (só no computador) */}
+                {!isMobile && <div className="border-t border-ui-border py-5"><HistoricoOS os={os} /></div>}
               </div>
 
-              {/* ── Footer ── */}
-              <div className="px-5 py-4 shrink-0 space-y-2" style={{ borderTop: '1px solid var(--wrap-border)' }}>
-                {os.status !== 'concluido' && os.status !== 'cancelado' && (
+              {/* ── Rodapé: o próximo passo ── */}
+              <div className="shrink-0 border-t border-ui-border p-3 md:px-5 flex items-center gap-2" style={{ paddingBottom: 'calc(0.75rem + var(--safe-bottom))' }}>
+                <div className="relative" ref={menuRef}>
+                  <button onClick={() => setMenu(m => !m)} aria-label="Mais opções" aria-expanded={menu} className="w-[52px] h-[52px] rounded-[14px] bg-surface-600 text-ui-text flex items-center justify-center shrink-0">
+                    <MoreHorizontal size={22} />
+                  </button>
+                  {menu && (
+                    <div className="absolute left-0 bottom-[60px] z-10 w-[250px] rounded-[14px] border border-ui-border bg-surface-800 shadow-2xl overflow-hidden py-1">
+                      <button className={`${itemMenu} text-ui-text`} onClick={() => { setMenu(false); window.print() }}><Printer size={18} className="text-gray-500" /> Imprimir</button>
+                      {emExecucao && (
+                        <button className={`${itemMenu} text-ui-text`} onClick={() => mudarEtapa('aguardando_material')}><Hand size={18} className="text-gray-500" /> Deixar aguardando</button>
+                      )}
+                      {os.status === 'concluido' && (
+                        <button className={`${itemMenu} text-ui-text`} onClick={() => { setMenu(false); setVoltarConfirm(true) }}><RotateCcw size={18} className="text-gray-500" /> Reabrir OS</button>
+                      )}
+                      {podeCancelar && (
+                        <button className={`${itemMenu} text-red-400`} onClick={() => { setMenu(false); setCancelarConfirm(true) }}><Ban size={18} /> Cancelar OS</button>
+                      )}
+                      {onExcluir && os.status !== 'concluido' && (
+                        <button className={`${itemMenu} text-red-400`} onClick={() => { setMenu(false); setExcluirConfirm(true) }}><Trash2 size={18} /> Excluir OS</button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Começar e Concluir já salvam. No celular o "Salvar" só aparece quando é a única saída. */}
+                {isDirty && (!isMobile || emExecucao || fechada || semServico) && (
+                  <button onClick={handleSalvar} className="h-[52px] px-4 rounded-[14px] bg-surface-600 text-ui-text flex items-center justify-center gap-2 text-[15px] font-bold shrink-0">
+                    <Save size={17} /> Salvar
+                  </button>
+                )}
+
+                {podeCancelar && !emExecucao && (
+                  <button
+                    onClick={() => mudarEtapa('em_andamento')}
+                    disabled={semServico}
+                    className={`flex-1 h-[52px] rounded-[14px] border-2 border-accent text-accent flex items-center justify-center gap-2 text-[15px] font-extrabold disabled:opacity-40 ${isDirty && semServico ? 'max-md:hidden' : ''}`}
+                  >
+                    <Play size={17} /> Começar
+                  </button>
+                )}
+                {podeCancelar && pode('receber') && (
+                  <button
+                    onClick={handleConcluir}
+                    disabled={semServico}
+                    className="flex-1 h-[52px] rounded-[14px] flex items-center justify-center gap-2 text-[15px] font-extrabold disabled:opacity-40"
+                    style={{ background: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}
+                  >
+                    <CheckCircle2 size={18} /> Concluir
+                  </button>
+                )}
+                {aReceber && pode('receber') && (
+                  <button
+                    onClick={() => setPagamentoConfirm(true)}
+                    className="flex-1 h-[52px] rounded-[14px] flex items-center justify-center gap-2 text-[15px] font-extrabold"
+                    style={{ background: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}
+                  >
+                    <Wallet size={18} /> Registrar pagamento
+                  </button>
+                )}
+                {fechada && !naLoja && !aReceber && (
                   <>
-                    {os.status === 'checkin' ? (
-                      <>
-                        <p className="text-center text-[11px] text-gray-500">{textoGate}</p>
-                        <button
-                          onClick={handleMoverParaAguardando}
-                          disabled={!gateOk}
-                          className="w-full flex items-center justify-center gap-2 py-2 max-md:py-3 max-md:text-[15px] rounded-xl text-[13px] font-bold transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:opacity-40"
-                          style={{ backgroundColor: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}
-                        >
-                          <ArrowRight size={15} />
-                          Mover para Aguardando
-                        </button>
-                      </>
-                    ) : os.status === 'em_andamento' ? (
-                      <button
-                        onClick={handleConcluir}
-                        className="w-full flex items-center justify-center gap-2 py-2 max-md:py-3 max-md:text-[15px] rounded-xl text-[13px] font-bold transition-opacity hover:opacity-90 active:scale-[0.98]"
-                        style={{ backgroundColor: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}
-                      >
-                        <CheckCircle2 size={15} />
-                        Concluir
-                      </button>
-                    ) : nextAction && (
-                      <button
-                        onClick={() => mudarStatusOS(os.id, nextAction.proximo)}
-                        className="w-full flex items-center justify-center gap-2 py-2 max-md:py-3 max-md:text-[15px] rounded-xl text-[13px] font-bold transition-opacity hover:opacity-90 active:scale-[0.98]"
-                        style={{ backgroundColor: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}
-                      >
-                        <nextAction.icon size={15} />
-                        {nextAction.label}
-                      </button>
+                    <button onClick={() => window.print()} className="flex-1 h-[52px] rounded-[14px] bg-surface-600 text-ui-text flex items-center justify-center gap-2 text-[15px] font-bold"><Printer size={18} /> Imprimir</button>
+                    {pode('entrada') && (
+                      <button onClick={() => { onClose(); abrirEntrada({ modo: 'entrada', veiculoId: os.veiculoId }) }} className="flex-1 h-[52px] rounded-[14px] border-2 border-accent text-accent flex items-center justify-center gap-2 text-[15px] font-extrabold"><Plus size={18} strokeWidth={2.6} /> Nova entrada</button>
                     )}
                   </>
                 )}
-
-                {os.status === 'concluido' && os.statusPagamento === 'a_receber' && (
+                {naLoja && pode('receber') && (
                   <button
-                    onClick={() => setPagamentoConfirm(true)}
-                    className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-[12px] font-semibold transition-opacity hover:opacity-80"
-                    style={{ backgroundColor: 'rgb(var(--tom-verde) / 0.10)', color: 'var(--wrap-ok)', border: '1px solid rgb(var(--tom-verde) / 0.28)' }}
+                    onClick={handleEntregar}
+                    className={`flex-1 h-[52px] rounded-[14px] flex items-center justify-center gap-2 text-[15px] font-extrabold ${aReceber ? 'border-2 border-accent text-accent' : 'bg-accent text-white'}`}
                   >
-                    Registrar pagamento
+                    <Truck size={18} /> Entregar
                   </button>
                 )}
-
-                {os.status === 'concluido' && (
-                  <button
-                    onClick={() => setVoltarConfirm(true)}
-                    className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-[12px] font-semibold transition-opacity hover:opacity-80"
-                    style={{ backgroundColor: 'rgb(var(--tom-vermelho) / 0.08)', color: 'var(--wrap-danger)', border: '1px solid rgb(var(--tom-vermelho) / 0.28)' }}
-                  >
-                    <RotateCcw size={13} />
-                    Voltar OS ao pátio
-                  </button>
-                )}
-
-                {/* Celular: duas colunas (Salvar/Imprimir em cima, vermelhos embaixo) e sem o Fechar — o X do topo já fecha */}
-                <div className="space-y-2 max-md:space-y-0 max-md:grid max-md:grid-cols-2 max-md:gap-2">
-                  {podeCancelar && (
-                    <button
-                      onClick={() => setCancelarConfirm(true)}
-                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-[12px] font-semibold transition-opacity hover:opacity-80 max-md:order-2 max-md:py-2.5 max-md:text-[13px]"
-                      style={{ backgroundColor: 'rgb(var(--tom-vermelho) / 0.08)', color: 'var(--wrap-danger)', border: '1px solid rgb(var(--tom-vermelho) / 0.28)' }}
-                    >
-                      Cancelar OS
-                    </button>
-                  )}
-
-                  <div className={`grid gap-2 max-md:contents ${onExcluir ? 'grid-cols-4' : 'grid-cols-3'}`}>
-                    <button onClick={handleSalvar} className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors bg-surface-600 text-ui-text border border-ui-border hover:bg-surface-500 max-md:order-1 max-md:py-2.5 max-md:text-[13px]">
-                      <Save size={13} /> Salvar
-                    </button>
-                    <button onClick={() => window.print()} className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors bg-surface-600 text-ui-text border border-ui-border hover:bg-surface-500 max-md:order-1 max-md:py-2.5 max-md:text-[13px]">
-                      <Printer size={13} /> Imprimir
-                    </button>
-                    <button onClick={attemptClose} className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors bg-surface-600 text-ui-text border border-ui-border hover:bg-surface-500 max-md:hidden">
-                      Fechar
-                    </button>
-                    {onExcluir && (
-                      <button
-                        onClick={() => setExcluirConfirm(true)}
-                        className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors max-md:order-3 max-md:py-2.5 max-md:text-[13px] ${podeCancelar ? '' : 'max-md:col-span-2'}`}
-                        style={{ backgroundColor: 'rgb(var(--tom-vermelho) / 0.08)', color: 'var(--wrap-danger)', border: '1px solid rgb(var(--tom-vermelho) / 0.28)' }}
-                      >
-                        <Trash2 size={13} /> Excluir OS
-                      </button>
-                    )}
-                  </div>
-                </div>
               </div>
             </motion.div>
           </div>
         </>
       )}
     </AnimatePresence>
+    <EntregarModal os={entregando} onClose={() => setEntregando(null)} />
+    </>
+  )
+}
+
+function Pergunta({ titulo, texto, nao, sim, perigo, onNao, onSim }: {
+  titulo: string; texto: string; nao: string; sim: string; perigo?: boolean; onNao: () => void; onSim: () => void
+}) {
+  return (
+    <>
+      <div>
+        <p className="text-[17px] font-extrabold text-ui-text">{titulo}</p>
+        <p className="text-[14px] text-gray-500 mt-1">{texto}</p>
+      </div>
+      <div className="flex gap-2">
+        <button onClick={onNao} className="flex-1 h-12 rounded-[12px] text-[14px] font-bold bg-surface-600 text-ui-text">{nao}</button>
+        <button
+          onClick={onSim}
+          className={`flex-1 h-12 rounded-[12px] text-[14px] font-extrabold ${perigo ? 'bg-red-500/10 text-red-400 border border-red-500/30' : 'bg-accent text-white'}`}
+        >
+          {sim}
+        </button>
+      </div>
+    </>
   )
 }

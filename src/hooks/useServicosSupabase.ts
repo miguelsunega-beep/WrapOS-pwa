@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { Servico } from '../types'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -30,23 +31,7 @@ function paraLinha(id: string, lojaId: string, s: Omit<Servico, 'id'>) {
 export function useServicosSupabase(lojaId: string) {
   const [servicos, setServicos] = useState<Servico[]>([])
 
-  useEffect(() => {
-    let cancelado = false
-
-    async function carregar() {
-      const { data, error } = await supabase.from('servicos').select('*').eq('lojaId', lojaId)
-      if (cancelado) return
-
-      if (error) {
-        toast.error('Não foi possível carregar os serviços. Verifique sua conexão.')
-        return
-      }
-      setServicos((data ?? []).map(normalizarServico))
-    }
-
-    carregar()
-    return () => { cancelado = true }
-  }, [lojaId])
+  useListaDaLoja({ tabela: 'servicos', lojaId, lista: servicos, setLista: setServicos, normalizar: normalizarServico })
 
   const adicionarServico = (s: Omit<Servico, 'id'>): void => {
     const id = uid()
@@ -68,7 +53,13 @@ export function useServicosSupabase(lojaId: string) {
       return { ...x, ...patch }
     }))
 
-    supabase.from('servicos').update(patch).eq('id', id).eq('lojaId', lojaId).then(({ error }) => {
+    // `undefined` some no JSON: sem virar null, apagar o preço na tela não apagava no banco
+    const linha = {
+      ...patch,
+      ...('preco'        in patch ? { preco:        patch.preco        ?? null } : {}),
+      ...('tempEstimado' in patch ? { tempEstimado: patch.tempEstimado ?? null } : {}),
+    }
+    supabase.from('servicos').update(linha).eq('id', id).eq('lojaId', lojaId).then(({ error }) => {
       if (error && anterior) {
         const snapshot = anterior
         setServicos(prev => prev.map(x => x.id === id ? snapshot : x))

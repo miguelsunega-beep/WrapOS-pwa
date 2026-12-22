@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { Produto, TipoControleEstoque, TipoMovimentacaoEstoque } from '../types'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -52,23 +53,7 @@ export function useProdutosSupabase(lojaId: string, usuarioId: string) {
   const produtosRef = useRef<Produto[]>(produtos)
   produtosRef.current = produtos
 
-  useEffect(() => {
-    let cancelado = false
-
-    async function carregar() {
-      const { data, error } = await supabase.from('produtos').select('*').eq('lojaId', lojaId)
-      if (cancelado) return
-
-      if (error) {
-        toast.error('Não foi possível carregar os produtos. Verifique sua conexão.')
-        return
-      }
-      setProdutos((data ?? []).map(normalizarProduto))
-    }
-
-    carregar()
-    return () => { cancelado = true }
-  }, [lojaId])
+  useListaDaLoja({ tabela: 'produtos', lojaId, lista: produtos, setLista: setProdutos, normalizar: normalizarProduto })
 
   const adicionarProduto = (p: Omit<Produto, 'id'>): void => {
     const id = uid()

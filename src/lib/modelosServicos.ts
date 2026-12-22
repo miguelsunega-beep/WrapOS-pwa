@@ -20,6 +20,17 @@ export interface GrupoModelos {
 
 export const MODELOS_SERVICOS: GrupoModelos[] = [
   {
+    // Vem primeiro: é o que mais entra no dia a dia
+    grupo: 'Lavagem e estética',
+    modelos: [
+      { nome: 'Lavagem Detalhada',    dica: 'Por dentro e por fora' },
+      { nome: 'Lavagem Simples',      dica: 'A rápida, por fora' },
+      { nome: 'Higienização Interna', dica: 'Bancos, carpete e teto' },
+      { nome: 'Polimento Técnico',    dica: 'Correção de riscos e brilho' },
+      { nome: 'Vitrificação',         dica: 'Proteção cerâmica da pintura' },
+    ],
+  },
+  {
     grupo: 'PPF',
     modelos: [
       { nome: 'PPF Full',          dica: 'Carro inteiro' },
@@ -41,14 +52,6 @@ export const MODELOS_SERVICOS: GrupoModelos[] = [
     modelos: [
       { nome: 'Insulfilm',             dica: 'Vidros laterais e traseiro' },
       { nome: 'Insulfilm Para-brisa',  dica: 'Película no para-brisa' },
-    ],
-  },
-  {
-    grupo: 'Estética',
-    modelos: [
-      { nome: 'Vitrificação',        dica: 'Proteção cerâmica da pintura' },
-      { nome: 'Polimento Técnico',   dica: 'Correção de riscos e brilho' },
-      { nome: 'Higienização Interna', dica: 'Bancos, carpete e teto' },
     ],
   },
 ]

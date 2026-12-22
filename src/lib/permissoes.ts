@@ -25,7 +25,7 @@ export const GRUPOS_PERMISSOES: { titulo: string; itens: InfoPermissao[] }[] = [
   {
     titulo: 'Dia a dia',
     itens: [
-      { chave: 'entrada',    nome: 'Dar entrada nos carros', descricao: 'Check-in rápido quando o carro chega' },
+      { chave: 'entrada',    nome: 'Dar entrada nos carros', descricao: 'Registrar o carro quando ele chega' },
       { chave: 'os',         nome: 'Montar e editar OS',     descricao: 'Serviços, prazo e valor da OS', requer: ['valores'] },
       { chave: 'orcamentos', nome: 'Orçamentos',             descricao: 'Fazer orçamento e virar OS quando aprovar', requer: ['os'] },
       { chave: 'agenda',     nome: 'Agenda',                 descricao: 'Ver e marcar horários' },

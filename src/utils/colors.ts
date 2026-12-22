@@ -21,16 +21,50 @@ export function corDaLoja(corPrimaria: string): string {
   return corPrimaria.toUpperCase() === COR_PADRAO_ANTIGA ? COR_PADRAO : corPrimaria
 }
 
-/** No tema escuro, clareia cores muito escuras pra continuarem legíveis. No claro, devolve a própria cor. */
-export function corParaTema(hex: string, tema: 'dark' | 'light'): string {
-  if (tema === 'light') return hex
-  const [r, g, b] = hexToRgb(hex).split(' ').map(Number)
-  const canal = (v: number) => {
-    const c = v / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+type Rgb = [number, number, number]
+
+const paraRgb = (hex: string) => hexToRgb(hex).split(' ').map(Number) as Rgb
+const paraHex = (c: Rgb) => `#${c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`
+const misturar = (a: Rgb, b: Rgb, quanto: number) => a.map((v, i) => v + (b[i] - v) * quanto) as Rgb
+
+function luminancia(c: Rgb): number {
+  const [r, g, b] = c.map(v => {
+    const x = v / 255
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+/** Quanto uma cor se destaca da outra (4,5 é o mínimo pra ler texto sem esforço). */
+export function contraste(a: Rgb, b: Rgb): number {
+  const [x, y] = [luminancia(a), luminancia(b)].sort((m, n) => n - m)
+  return (x + 0.05) / (y + 0.05)
+}
+
+const BRANCO: Rgb = [255, 255, 255]
+const PRETO:  Rgb = [0, 0, 0]
+/** Fundo mais difícil de cada tema onde a cor aparece como texto (surface-800 no claro, surface-600 no escuro). */
+const FUNDO: Record<'light' | 'dark', Rgb> = { light: BRANCO, dark: [35, 40, 51] }
+const MINIMO = 4.55
+
+/**
+ * A cor da loja em dois papéis, pra continuar legível seja qual for:
+ * - `fundo`: botões e marcações com letra branca em cima (escurece se for clara demais);
+ * - `texto`: letra, ícone e barra em cima do fundo do tema, inclusive sobre a própria
+ *   cor bem clarinha (escurece no claro, clareia no escuro, só o quanto precisa).
+ */
+export function coresDoTema(hex: string, tema: 'dark' | 'light'): { texto: string; fundo: string } {
+  const cor = paraRgb(hex)
+  const ajustar = (de: Rgb, alvo: Rgb, serve: (c: Rgb) => boolean) => {
+    for (let q = 0; q <= 1; q += 0.02) {
+      const c = misturar(de, alvo, q)
+      if (serve(c)) return c
+    }
+    return alvo
   }
-  const luminancia = 0.2126 * canal(r) + 0.7152 * canal(g) + 0.0722 * canal(b)
-  if (luminancia >= 0.16) return hex
-  const clarear = (v: number) => Math.round(v + (255 - v) * 0.2).toString(16).padStart(2, '0')
-  return `#${clarear(r)}${clarear(g)}${clarear(b)}`
+  const legivel = ajustar(cor, PRETO, c => contraste(c, BRANCO) >= MINIMO)
+  // Loja de cor preta no tema escuro: o botão sumiria no fundo
+  const fundo = tema === 'dark' ? ajustar(legivel, BRANCO, c => contraste(c, FUNDO.dark) >= 2) : legivel
+  const texto = ajustar(cor, tema === 'light' ? PRETO : BRANCO, c =>
+    contraste(c, misturar(FUNDO[tema], fundo, 0.15)) >= MINIMO)
+  return { texto: paraHex(texto), fundo: paraHex(fundo) }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState, ElementType } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Banknote, Calendar, CalendarPlus, Car, ChevronRight, CircleUser, ClipboardList, DollarSign, FilePlus2, FileText,
+  Banknote, Calendar, CalendarPlus, Car, ChevronRight, CircleUser, ClipboardList, DollarSign, FileText,
   Home, LayoutGrid, LogOut, Moon, Package, Plus, Settings, Sun, UserCheck, Users,
 } from 'lucide-react'
 import { BottomSheet } from './BottomSheet'
@@ -12,6 +12,7 @@ type Folha = 'atalhos' | 'mais' | null
 
 interface BarraMobileProps {
   onDarEntrada:   () => void
+  onAgendar:      () => void
   temAlerta:      boolean
   estoqueCritico: number
   nomeLoja:       string
@@ -36,7 +37,7 @@ const ROTAS_OS   = ['/ordens', '/patio', '/orcamentos']
 
 /** Navegação do celular: barra de baixo, atalhos do botão "+" e menu "Mais". */
 export function BarraMobile({
-  onDarEntrada, temAlerta, estoqueCritico, nomeLoja, avatar, email, nomeUsuario, onSair,
+  onDarEntrada, onAgendar, temAlerta, estoqueCritico, nomeLoja, avatar, email, nomeUsuario, onSair,
 }: BarraMobileProps) {
   const { pode, podeAbrir } = usePerfil()
   // Abas conforme o que a pessoa pode abrir: sem Início, a 1ª aba é o Pátio
@@ -55,11 +56,10 @@ export function BarraMobile({
   const alternar = (f: Exclude<Folha, null>) => setFolha(atual => (atual === f ? null : f))
 
   const atalhos: { label: string; sub: string; icon: ElementType; acao: () => void; destaque?: boolean; liberado: boolean }[] = [
-    { label: 'Dar entrada',     sub: 'o carro chegou',  icon: Car,          acao: () => { fechar(); onDarEntrada() }, destaque: true, liberado: pode('entrada') },
-    { label: 'Nova OS',         sub: 'serviço e valor', icon: FilePlus2,    acao: () => navigate('/ordens',      { state: { novaOS: true } }),         liberado: pode('os') },
+    { label: 'Dar entrada',     sub: 'chegou, ou já está pronto', icon: Car,          acao: () => { fechar(); onDarEntrada() }, destaque: true, liberado: pode('entrada') },
     { label: 'Orçamento',       sub: 'PDF pro cliente', icon: FileText,     acao: () => navigate('/orcamentos',  { state: { novoOrcamento: true } }),  liberado: pode('orcamentos') },
-    { label: 'Agendar',         sub: 'dia e horário',   icon: CalendarPlus, acao: () => navigate('/agendamento', { state: { novoAgendamento: true } }), liberado: pode('agenda') },
-    { label: 'Lançar no caixa', sub: 'entrou ou saiu',  icon: Banknote,     acao: () => navigate('/financeiro',  { state: { novoLancamento: true } }), liberado: pode('financeiro') },
+    { label: 'Agendar',         sub: 'dia e horário',   icon: CalendarPlus, acao: () => { fechar(); onAgendar() }, liberado: pode('agenda') },
+    { label: 'Caixa',           sub: 'entrou ou saiu',  icon: Banknote,     acao: () => navigate('/financeiro',  { state: { novoLancamento: true } }), liberado: pode('financeiro') },
   ].filter(a => a.liberado)
 
   // Sem Início, o Pátio vira aba da barra e sai da lista do "Mais"
@@ -77,15 +77,15 @@ export function BarraMobile({
   return (
     <>
       <BottomSheet aberto={folha === 'atalhos'} onFechar={fechar} titulo="O que você quer fazer?">
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className={`grid gap-2.5 ${atalhos.length % 2 === 0 ? 'grid-cols-3' : 'grid-cols-2'}`}>
           {atalhos.map(a => (
             <button
               key={a.label}
               onClick={a.acao}
               className={`flex flex-col items-start gap-3 p-3.5 rounded-2xl text-left transition-transform active:scale-[0.98] ${
-                a.destaque ? 'text-white col-span-2 !flex-row !items-center' : 'bg-surface-600 text-ui-text'
+                a.destaque ? 'text-white col-span-full !flex-row !items-center !py-4' : 'bg-surface-600 text-ui-text'
               }`}
-              style={a.destaque ? { background: 'var(--wrap-accent)' } : undefined}
+              style={a.destaque ? { background: 'var(--wrap-accent-fundo)' } : undefined}
             >
               <a.icon size={26} strokeWidth={1.9} style={a.destaque ? undefined : { color: 'var(--wrap-accent)' }} />
               <span className="flex flex-col">
@@ -127,7 +127,7 @@ export function BarraMobile({
         <div className={`flex items-center gap-2 ${itensMais.length > 0 ? 'mt-3 pt-3 border-t border-ui-border' : ''}`}>
           <div
             className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 text-[12px] font-bold"
-            style={{ background: 'rgb(var(--wrap-accent-rgb) / 0.15)', color: 'var(--wrap-accent)' }}
+            style={{ background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.15)', color: 'var(--wrap-accent)' }}
           >
             {avatar}
           </div>
@@ -187,11 +187,12 @@ export function BarraMobile({
 
         {atalhos.length > 0 && (
           <button
-            onClick={() => alternar('atalhos')}
-            aria-label={folha === 'atalhos' ? 'Fechar' : 'Novo'}
+            // Quem só pode fazer uma coisa vai direto, sem menu de um item
+            onClick={() => (atalhos.length === 1 ? atalhos[0].acao() : alternar('atalhos'))}
+            aria-label={folha === 'atalhos' ? 'Fechar' : atalhos.length === 1 ? atalhos[0].label : 'Novo'}
             aria-expanded={folha === 'atalhos'}
             className="w-[58px] h-[58px] -mt-[18px] mx-auto rounded-[20px] flex items-center justify-center text-white transition-transform active:scale-95"
-            style={{ background: 'var(--wrap-accent)', boxShadow: '0 6px 14px -4px rgb(var(--wrap-accent-rgb) / 0.5)' }}
+            style={{ background: 'var(--wrap-accent-fundo)', boxShadow: '0 6px 14px -4px rgb(var(--wrap-accent-rgb) / 0.5)' }}
           >
             <Plus size={28} strokeWidth={2.4} className={`transition-transform duration-200 ${folha === 'atalhos' ? 'rotate-45' : ''}`} />
           </button>

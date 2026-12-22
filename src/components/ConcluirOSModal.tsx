@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react'
-import { toast } from 'sonner'
-import { CheckCheck } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { Modal } from './Modal'
-import { Button } from './Button'
 import { ActionButton } from './ActionButton'
 import { MaterialSelector } from './MaterialSelector'
+import { FechamentoOS } from './FechamentoOS'
 import { useApp } from '../context/AppContext'
 import { useRecebimento } from '../hooks/useRecebimento'
-import { CampoRecebimento } from './CampoRecebimento'
+import { useFinalizarOS } from '../hooks/useFinalizarOS'
+import { nomeCarro } from '../lib/carro'
+import { reais } from '../lib/orcamento'
 import type { OrdemServico, MaterialUsado } from '../types'
 
 interface ConcluirOSModalProps {
@@ -17,93 +18,90 @@ interface ConcluirOSModalProps {
   onConcluded?: (osId: string, pago: boolean) => void
 }
 
+/** Concluir a OS: como recebeu, se o carro já foi embora e, só se precisar, o material usado. */
 export function ConcluirOSModal({ os, onClose, onConcluded }: ConcluirOSModalProps) {
-  const { produtos, concluirOS } = useApp()
+  const { produtos, clientes, veiculos } = useApp()
+  const { finalizar } = useFinalizarOS()
   const [materiais, setMateriais] = useState<MaterialUsado[]>([])
-  const [pago, setPago] = useState(true)
+  const [verMaterial, setVerMaterial] = useState(false)
+  const [naoPagou, setNaoPagou] = useState(false)
+  const [jaFoi, setJaFoi] = useState(true)
   // Forma recebida + taxa da maquininha (se a loja configurou)
   const rec = useRecebimento(os?.valorTotal ?? 0)
 
   // Ao abrir, parte dos materiais já salvos na OS (via OSModal > Salvar) para não perdê-los.
-  // Forma de pagamento recebida começa igual à prevista da OS — usuário corrige se o
-  // cliente pagou diferente do combinado (ver CLAUDE.md / relatório Bug 5).
+  // A forma recebida começa igual à prevista da OS; sem previsão, nada vem marcado.
   useEffect(() => {
-    if (os) { setMateriais(os.materiaisUsados ?? []); setPago(true); rec.iniciar(os.formaPagamento) }
+    if (!os) return
+    setMateriais(os.materiaisUsados ?? [])
+    setVerMaterial((os.materiaisUsados ?? []).length > 0)
+    setNaoPagou(false)
+    setJaFoi(true)
+    rec.iniciar(os.formaPagamento)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [os?.id])
 
+  const escolheu = naoPagou || rec.forma !== ''
+
   const confirmar = () => {
-    if (!os) return
-    const mats = materiais.filter(m =>
-      m.quantidade > 0 && (
-        (m.origem === 'estoque' && m.produtoId) ||
-        (m.origem === 'compra'  && m.nome?.trim() && (m.custo ?? 0) > 0) ||
-        (m.origem === 'retalho' && m.nome?.trim())
-      )
-    )
-    const { created } = concluirOS(os.id, mats, pago, pago ? rec.forma : undefined, pago ? rec.recebimento : undefined)
-    const parts: string[] = ['OS concluída!']
-    if (created.includes('receita')) parts.push('Receita lançada')
-    if (created.includes('taxa_maquininha')) parts.push('Taxa da maquininha lançada')
-    if (created.includes('a_receber')) parts.push('Marcada como A RECEBER')
-    // Garantia continua sendo criada no banco, mas está escondida das telas (dez/2026)
-    if (mats.some(m => m.origem === 'estoque')) parts.push('Estoque baixado')
-    if (created.includes('despesa_material')) parts.push('Despesa de material lançada')
-    toast.success(parts.join(' · '))
-    onConcluded?.(os.id, pago)
+    if (!os || !escolheu) return false
+    finalizar(os, {
+      materiais,
+      pago: !naoPagou,
+      forma: rec.forma,
+      recebimento: rec.recebimento,
+      entregar: jaFoi,
+    })
+    onConcluded?.(os.id, !naoPagou)
     onClose()
   }
+
+  const veiculo = os ? veiculos.find(v => v.id === os.veiculoId) : undefined
+  const cliente = os ? clientes.find(c => c.id === os.clienteId) : undefined
 
   return (
     <Modal
       isOpen={os !== null}
       onClose={onClose}
       title={`Concluir OS #${os?.numero ?? ''}`}
-      size="lg"
+      size="md"
+      rodape={
+        <ActionButton onClick={confirmar} disabled={!escolheu} size="xl" variant="ok" className="w-full">
+          {!escolheu ? 'Escolha como recebeu' : jaFoi ? 'Concluir e entregar' : 'Concluir OS'}
+        </ActionButton>
+      }
     >
       <div className="space-y-5">
-        <p className="text-sm text-gray-400">
-          A OS será marcada como concluída.
-        </p>
-
-        {/* Materiais utilizados */}
-        <div className="space-y-3">
-          <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Materiais Utilizados (opcional)</p>
-          <MaterialSelector materiais={materiais} onChange={setMateriais} produtos={produtos} />
-        </div>
-
-        {/* Seletor pago / a receber */}
-        <div>
-          <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-2">Pagamento</p>
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setPago(true)}
-              className={`py-2 rounded-lg text-sm font-medium border transition-all ${pago ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400' : 'border-ui-border text-gray-500 hover:text-gray-300'}`}>
-              ✓ Recebido agora
-            </button>
-            <button type="button" onClick={() => setPago(false)}
-              className={`py-2 rounded-lg text-sm font-medium border transition-all ${!pago ? 'bg-amber-500/15 border-amber-500/40 text-amber-400' : 'border-ui-border text-gray-500 hover:text-gray-300'}`}>
-              ⏳ A receber
-            </button>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[17px] font-extrabold text-ui-text truncate">{nomeCarro(veiculo)}</p>
+            <p className="text-[13px] text-gray-500 truncate">
+              {[cliente?.nome, os?.servicos.map(s => s.nome).join(' + ')].filter(Boolean).join(' · ')}
+            </p>
           </div>
+          <p className="text-[20px] font-extrabold text-ui-text whitespace-nowrap">{reais(os?.valorTotal ?? 0)}</p>
         </div>
 
-        {/* Forma de pagamento realmente recebida (pode divergir da prevista na OS) */}
-        {pago && (
+        <FechamentoOS
+          rec={rec}
+          naoPagou={naoPagou}
+          // Não pagou: o carro normalmente ainda está na loja (dá pra mudar na chave)
+          onNaoPagou={v => { setNaoPagou(v); setJaFoi(!v) }}
+          jaFoi={jaFoi}
+          onJaFoi={setJaFoi}
+        />
+
+        {/* Material: fechado até alguém precisar (quase nenhuma OS usa) */}
+        {verMaterial ? (
           <div>
-            <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-2">Forma de pagamento recebida</p>
-            <CampoRecebimento
-              rec={rec}
-              selectCls="w-full bg-surface-700 border border-ui-border rounded-lg px-3 py-2 text-sm text-ui-text focus:border-accent/50 outline-none"
-            />
+            <p className="text-[14px] font-bold text-ui-text mb-2">Material usado</p>
+            <MaterialSelector materiais={materiais} onChange={setMateriais} produtos={produtos} />
           </div>
+        ) : (
+          <button type="button" onClick={() => setVerMaterial(true)} className="min-h-[44px] inline-flex items-center gap-1 text-[14px] font-semibold text-gray-500">
+            Usou material do estoque? <ChevronDown size={16} />
+          </button>
         )}
-
-        <div className="flex justify-end gap-3 pt-4 border-t border-ui-border">
-          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <ActionButton onClick={confirmar}>
-            <CheckCheck size={15} /> Concluir OS
-          </ActionButton>
-        </div>
       </div>
     </Modal>
   )

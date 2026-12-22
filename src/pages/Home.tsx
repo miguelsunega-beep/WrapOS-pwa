@@ -1,10 +1,16 @@
+import { type KeyboardEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ChevronRight, Package, Plus } from 'lucide-react'
 import { usePerfil } from '../context/PerfilContext'
-import { useState, type KeyboardEvent } from 'react'
-import { ChevronRight, Plus } from 'lucide-react'
 import { useHome } from '../hooks/useHome'
-import { AcaoCard } from '../components/AcaoCard'
+import { useCarrosNaLoja, type CarroNaLoja } from '../hooks/useCarrosNaLoja'
+import { useIsMobile } from '../hooks/useBreakpoint'
 import { KpiCard } from '../components/KpiCard'
-import { CheckinRapido } from '../components/CheckinRapido'
+import { ListaCarros } from '../components/ListaCarros'
+import { LinhaAgenda } from '../components/LinhaAgenda'
+import { useAbrirEntrada } from '../context/JanelaEntrada'
+import { ConcluirOSModal } from '../components/ConcluirOSModal'
+import { EntregarModal } from '../components/EntregarModal'
 import { ChecklistInicio } from '../components/ChecklistInicio'
 import { EscolherServicos } from '../components/EscolherServicos'
 import { Modal } from '../components/Modal'
@@ -24,78 +30,106 @@ function cartaoClicavel(acao: (() => void) | undefined) {
   }
 }
 const CLICAVEL = 'cursor-pointer transition-[transform,background-color] active:scale-[0.99] hover:!bg-[var(--wrap-surface2)]'
+const CARTAO = 'rounded-[14px] bg-surface-800 border border-ui-border'
+
+/** Título de cada bloco do Início, com o atalho pra tela completa. */
+function Titulo({ children, total, acao, onAcao }: { children: string; total?: number; acao?: string; onAcao?: () => void }) {
+  return (
+    <div className="flex items-center justify-between min-h-[32px] mb-1.5">
+      <h2 className="text-[16px] font-extrabold text-ui-text">
+        {children}{total !== undefined && total > 0 && <span className="ml-1.5 text-gray-500 font-bold">{total}</span>}
+      </h2>
+      {acao && onAcao && (
+        <button onClick={onAcao} className="min-h-[44px] -my-2 -mr-2 px-2 text-[14px] font-bold text-accent">{acao}</button>
+      )}
+    </div>
+  )
+}
 
 export function Home() {
-  const podeNovaOS = usePerfil().pode('os')
-  const {
-    saudacao,
-    dataHojeLabel,
-    totalAtencao,
-    acoes,
-    kpis,
-    mostrarMeta,
-    metaVazia,
-    metaMesStr,
-    faturamentoMesStr,
-    progresso,
-    faltamStr,
-    diasRestantes,
-    equipe,
-    proximoAgendamento,
-    irParaAgendamento,
-    abrirAgendamento,
-    irParaEquipe,
-    irParaFinanceiro,
-    irParaNovaOS,
-    irParaMetas,
-  } = useHome()
-
+  const { pode, podeAbrir } = usePerfil()
+  const h = useHome()
+  const loja = useCarrosNaLoja()
   const boasVindas = useBoasVindas()
+  const isMobile = useIsMobile()
+  const navigate = useNavigate()
 
-  // Toque em qualquer lugar do cartão abre o agendamento; sem nenhum marcado, abre a agenda
-  const acaoProximo = proximoAgendamento && abrirAgendamento
-    ? () => abrirAgendamento(proximoAgendamento.id)
-    : irParaAgendamento
-  const acaoMeta = metaVazia ? undefined : irParaEquipe ? () => irParaEquipe('metas') : irParaFinanceiro
-  const acaoCarga = irParaEquipe ? () => irParaEquipe('equipe') : undefined
+  const abrirEntrada = useAbrirEntrada()
 
-  const [checkinAgendamentoId, setCheckinAgendamentoId] = useState<string | null>(null)
+  const acaoMeta  = h.metaVazia ? undefined : h.irParaEquipe ? () => h.irParaEquipe!('metas') : h.irParaFinanceiro
+  const acaoCarga = h.irParaEquipe ? () => h.irParaEquipe!('equipe') : undefined
+
+  const abrirOS = (c: CarroNaLoja) =>
+    podeAbrir('/ordens') ? navigate('/ordens', { state: { openOSId: c.os.id } }) : navigate('/patio')
+  const andar = (c: CarroNaLoja) => { if (loja.andar(c)) abrirOS(c) }
+
+  const barraMeta = (
+    <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--wrap-border2)' }}>
+      <div className="h-full rounded-full transition-all duration-500" style={{ width: `${h.progresso}%`, background: 'var(--wrap-accent)' }} />
+    </div>
+  )
+
+  const blocoLoja = (
+    <section aria-label="Na loja agora">
+      <Titulo total={loja.carros.length} acao={loja.carros.length > 0 ? 'Ver pátio' : undefined} onAcao={() => navigate('/patio')}>Na loja agora</Titulo>
+      {loja.carros.length > 0 ? (
+        <ListaCarros carros={loja.carros.slice(0, 6)} podeDar={loja.podeDar} onAndar={andar} onAbrir={abrirOS} />
+      ) : (
+        <div className={`${CARTAO} flex items-center justify-between gap-3 px-4 py-4`}>
+          <p className="text-[14px] text-gray-500">Nenhum carro na loja.</p>
+          {pode('entrada') && (
+            <button onClick={() => abrirEntrada({ modo: 'entrada' })} className="h-11 px-4 rounded-[12px] bg-accent text-white text-[14px] font-extrabold inline-flex items-center gap-1.5 shrink-0">
+              <Plus size={17} strokeWidth={2.6} /> Dar entrada
+            </button>
+          )}
+        </div>
+      )}
+      {loja.carros.length > 6 && (
+        <button onClick={() => navigate('/patio')} className="w-full min-h-[44px] text-[14px] font-bold text-accent">Ver os {loja.carros.length} carros</button>
+      )}
+    </section>
+  )
+
+  const blocoAgenda = (
+    <section aria-label="Agenda">
+      <Titulo acao={h.irParaAgendamento ? 'Ver agenda' : undefined} onAcao={h.irParaAgendamento}>{h.agenda[0]?.ehHoje ? 'Faltam chegar hoje' : 'Próximo agendamento'}</Titulo>
+      <div className={`${CARTAO} divide-y divide-ui-border overflow-hidden`}>
+        {h.agenda.length === 0 && <p className="px-4 py-4 text-[14px] text-gray-500">Ninguém agendado.</p>}
+        {h.agenda.slice(0, 4).map(item => (
+          <LinhaAgenda
+            key={item.id}
+            horario={item.horario}
+            legenda={item.passou ? 'passou' : item.diaLabel}
+            alerta={item.passou}
+            carro={item.carro}
+            detalhe={[item.cliente, item.servicoNome].filter(Boolean).join(' · ')}
+            onAbrir={h.abrirAgendamento ? () => h.abrirAgendamento!(item.id) : undefined}
+            onChegou={item.ehHoje && pode('entrada') ? () => abrirEntrada({ modo: 'entrada', agendamentoId: item.id }) : undefined}
+          />
+        ))}
+      </div>
+    </section>
+  )
+
+  const blocoEstoque = h.estoqueBaixo && (
+    <button onClick={h.irParaEstoque} className={`${CARTAO} ${CLICAVEL} w-full min-h-[56px] px-4 py-2.5 flex items-center gap-3 text-left`}>
+      <Package size={19} className="text-amber-400 shrink-0" />
+      <span className="flex-1 min-w-0">
+        <span className="block text-[14px] font-bold text-ui-text">{h.estoqueBaixo.total === 1 ? '1 produto acabando' : `${h.estoqueBaixo.total} produtos acabando`}</span>
+        <span className="block text-[13px] text-gray-500 truncate">{h.estoqueBaixo.nomes}</span>
+      </span>
+      <ChevronRight size={18} className="text-gray-500 shrink-0" />
+    </button>
+  )
 
   return (
     <div className="p-4 md:p-6 space-y-6">
-      <h1 className="sr-only">Início</h1>
-
-      {/* ── Header ──────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-4 max-md:!mt-1">
+      {/* ── Topo ─────────────────────────────────────────────── */}
+      <div className="flex items-start justify-between gap-4 max-md:!-mb-1">
         <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1
-              className="text-2xl font-bold font-display"
-              style={{ color: 'var(--wrap-text)' }}
-            >
-              {saudacao}
-            </h1>
-            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider bg-emerald-500/15 text-emerald-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Ao vivo
-            </span>
-          </div>
-          <p className="text-sm mt-0.5 first-letter:uppercase" style={{ color: 'var(--wrap-muted)' }}>
-            {dataHojeLabel}
-            {totalAtencao > 0 && (
-              <> · {totalAtencao} {totalAtencao === 1 ? 'item precisa' : 'itens precisam'} de você hoje</>
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {podeNovaOS && <button
-            onClick={irParaNovaOS}
-            className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors hover:bg-[var(--wrap-surface2)]"
-            style={{ border: '1px solid var(--wrap-border2)', color: 'var(--wrap-text)' }}
-          >
-            <Plus size={13} />
-            Nova OS
-          </button>}
+          <h1 className="sr-only">Início</h1>
+          <p className="text-2xl max-md:text-[22px] font-extrabold font-display text-ui-text">{h.saudacao}</p>
+          <p className="text-[14px] mt-0.5 first-letter:uppercase text-gray-500">{h.dataHojeLabel}</p>
         </div>
       </div>
 
@@ -111,248 +145,100 @@ export function Home() {
         />
       )}
 
-      {/* ── 2-col grid ──────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_288px] gap-5">
+      {isMobile ? (
+        <>
+          {blocoLoja}
+          {blocoAgenda}
 
-        {/* ── LEFT ──────────────────────────────────────────── */}
-        <div className="space-y-5 min-w-0">
-
-          {/* Atenção */}
-          {acoes.length > 0 && (
-            <section>
-              <p
-                className="h-[15px] text-[10px] font-semibold uppercase tracking-widest mb-2.5 flex items-center gap-1.5"
-                style={{ color: 'var(--wrap-muted)' }}
-              >
-                Precisa da sua atenção
-                <span className="w-4 h-4 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">
-                  {acoes.length}
-                </span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-                {acoes.map(a => (
-                  <AcaoCard
-                    key={a.id}
-                    {...a}
-                    secondaryLabel={a.id === 'checkin' ? 'Dar entrada' : undefined}
-                    onSecondary={a.id === 'checkin' && a.agendamentoId ? () => setCheckinAgendamentoId(a.agendamentoId!) : undefined}
-                  />
-                ))}
+          {/* Dinheiro: hoje e o mês, com a meta junto */}
+          {h.resumo ? (
+            <section aria-label="Dinheiro">
+              <Titulo acao="Ver caixa" onAcao={h.irParaFinanceiro}>Dinheiro</Titulo>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button onClick={h.irParaFinanceiro} className={`${CARTAO} p-3.5 text-left active:scale-[0.99] transition-transform`}>
+                  <span className="block text-[13px] font-semibold text-gray-500">Hoje</span>
+                  <span className="block text-[22px] font-extrabold text-ui-text leading-tight mt-0.5">{h.resumo.hojeStr}</span>
+                  <span className="block text-[13px] text-gray-500 mt-1">ontem {h.resumo.ontemStr}</span>
+                </button>
+                <button onClick={h.metaVazia ? h.irParaMetas : h.irParaFinanceiro} className={`${CARTAO} p-3.5 text-left active:scale-[0.99] transition-transform`}>
+                  <span className="block text-[13px] font-semibold text-gray-500 first-letter:uppercase">{h.resumo.mesNome}</span>
+                  <span className="block text-[22px] font-extrabold text-ui-text leading-tight mt-0.5">{h.faturamentoMesStr}</span>
+                  {h.metaVazia
+                    ? <span className="block text-[13px] font-bold text-accent mt-1">Definir meta</span>
+                    : <span className="block mt-2">{barraMeta}<span className="block text-[13px] text-gray-500 mt-1">{h.progresso}% de {h.metaMesStr}</span></span>}
+                </button>
               </div>
             </section>
+          ) : h.concluidasHoje > 0 && (
+            <p className="text-[14px] text-gray-500">{h.concluidasHoje === 1 ? '1 OS concluída hoje' : `${h.concluidasHoje} OS concluídas hoje`}.</p>
           )}
 
-          {/* KPIs */}
-          <section>
-            <p
-              className="text-[10px] font-semibold uppercase tracking-widest mb-2.5"
-              style={{ color: 'var(--wrap-muted)' }}
-            >
-              Hoje em números
-            </p>
-            <div className="grid grid-cols-2 auto-rows-fr md:auto-rows-auto xl:grid-cols-4 gap-3">
-              {kpis.map(k => (
-                <KpiCard key={k.label} {...k} />
-              ))}
-            </div>
-          </section>
-
-          {/* Próximo agendamento */}
-          <section
-            {...cartaoClicavel(acaoProximo)}
-            aria-label="Próximo agendamento"
-            className={`rounded-[14px] overflow-hidden ${acaoProximo ? CLICAVEL : ''}`}
-            style={{ background: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}
-          >
-            <div
-              className="px-5 py-3.5 flex items-center justify-between"
-              style={{ borderBottom: '1px solid var(--wrap-border)' }}
-            >
-              <h2 className="text-sm font-semibold" style={{ color: 'var(--wrap-text)' }}>
-                Próximo agendamento
-              </h2>
-              {irParaAgendamento && (
-                <button
-                  onClick={e => { e.stopPropagation(); irParaAgendamento() }}
-                  className="text-xs font-medium transition-opacity hover:opacity-70 -my-3 py-3 -mr-2 px-2"
-                  style={{ color: 'var(--wrap-accent)' }}
-                >
-                  Ver agenda →
-                </button>
-              )}
-            </div>
-
-            {!proximoAgendamento ? (
-              <p className="py-8 text-center text-sm" style={{ color: 'var(--wrap-muted)' }}>
-                Nenhum agendamento futuro.
-              </p>
-            ) : (
-              <div className="flex gap-3 md:gap-4 px-4 py-3.5 md:px-5 md:py-4">
-                <div className="flex flex-col items-start shrink-0 w-14">
-                  <span
-                    className="text-[11px] font-semibold uppercase tracking-wide"
-                    style={{ color: 'var(--wrap-accent)' }}
-                  >
-                    {proximoAgendamento.diaLabel}
-                  </span>
-                  <span className="text-[20px] font-medium mt-1" style={{ color: 'var(--wrap-text)' }}>
-                    {proximoAgendamento.horario}
-                  </span>
-                </div>
-
-                <div className="shrink-0 self-stretch" style={{ width: '0.5px', background: 'var(--wrap-border)' }} />
-
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold truncate" style={{ color: 'var(--wrap-text)' }}>
-                    {proximoAgendamento.clienteVeiculo}
-                  </p>
-                  <p className="text-xs truncate mt-0.5" style={{ color: 'var(--wrap-muted)' }}>
-                    {proximoAgendamento.servicoNome}
-                  </p>
-                  <div className="flex items-center gap-2 mt-2">
-                    <span
-                      className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                      style={{ background: 'rgb(var(--wrap-accent-rgb) / 0.15)', color: 'var(--wrap-accent)' }}
-                    >
-                      {proximoAgendamento.statusLabel}
-                    </span>
-                    <span className="text-[11px]" style={{ color: 'var(--wrap-muted)' }}>
-                      Box {proximoAgendamento.box}
-                    </span>
-                  </div>
-                </div>
-                {acaoProximo && <ChevronRight size={18} className="shrink-0 self-center" style={{ color: 'var(--wrap-muted)' }} />}
+          {blocoEstoque}
+        </>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6">
+          <div className="space-y-6 min-w-0">
+            <section aria-label="Hoje em números">
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                {h.kpis.map(k => <KpiCard key={k.label} {...k} />)}
               </div>
-            )}
-          </section>
-        </div>
-
-        {/* ── RIGHT ─────────────────────────────────────────── */}
-        <div>
-
-          {/* Spacer invisível — alinha o topo do card com as seções da coluna
-              esquerda, que sempre têm um rótulo (uppercase + mb-2.5) acima do
-              primeiro card. Sem isso o card fica ~26px mais alto que o resto. */}
-          <p
-            className="max-lg:hidden text-[10px] font-semibold uppercase tracking-widest mb-2.5 invisible"
-            aria-hidden="true"
-          >
-            Meta do mês
-          </p>
-
-          <div className="space-y-4">
-          {/* Meta do mês — sempre visível pro dono (gerente não vê o faturamento) */}
-          {mostrarMeta && <div
-            {...cartaoClicavel(acaoMeta)}
-            className={`rounded-[14px] p-5 ${acaoMeta ? CLICAVEL : ''}`}
-            style={{ background: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}
-          >
-            <div className="flex items-center justify-between mb-1">
-              <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'var(--wrap-muted)' }}>
-                Meta do mês
-              </p>
-              {!metaVazia && (
-                <span className="text-xs font-bold" style={{ color: 'var(--wrap-text)' }}>
-                  {progresso}%
-                </span>
-              )}
-            </div>
-
-            {metaVazia ? (
-              <div className="mt-2">
-                <p className="text-sm" style={{ color: 'var(--wrap-muted)' }}>
-                  Nenhuma meta configurada este mês.
-                </p>
-                <button
-                  onClick={irParaMetas}
-                  className="mt-2 text-xs font-semibold transition-opacity hover:opacity-70"
-                  style={{ color: 'var(--wrap-accent)' }}
-                >
-                  Configurar agora →
-                </button>
-              </div>
-            ) : (
-              <>
-                <p className="text-2xl font-bold mt-1" style={{ color: 'var(--wrap-text)' }}>
-                  {faturamentoMesStr}
-                </p>
-                <p className="text-xs" style={{ color: 'var(--wrap-muted)' }}>de {metaMesStr}</p>
-
-                <div
-                  className="w-full h-1.5 rounded-full mt-3 overflow-hidden"
-                  style={{ background: 'var(--wrap-border2)' }}
-                >
-                  <div
-                    className="h-full rounded-full transition-all duration-500"
-                    style={{ width: `${progresso}%`, background: 'var(--wrap-accent)' }}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between mt-2">
-                  <p className="text-xs" style={{ color: 'var(--wrap-muted)' }}>
-                    Faltam {faltamStr}
-                  </p>
-                  <p className="text-xs" style={{ color: 'var(--wrap-muted)' }}>
-                    {diasRestantes} dia{diasRestantes !== 1 ? 's' : ''} restante{diasRestantes !== 1 ? 's' : ''}
-                  </p>
-                </div>
-              </>
-            )}
-          </div>}
-
-          {/* Carga da equipe */}
-          {equipe.length > 0 && (
-            <div
-              {...cartaoClicavel(acaoCarga)}
-              className={`rounded-[14px] p-5 ${acaoCarga ? CLICAVEL : ''}`}
-              style={{ background: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}
-            >
-              <p className="text-[10px] font-semibold uppercase tracking-widest mb-3" style={{ color: 'var(--wrap-muted)' }}>
-                Carga da equipe
-              </p>
-              <div className="space-y-3">
-                {equipe.map(m => (
-                  <div key={m.id} className="flex items-center gap-2.5">
-                    <div
-                      className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-[10px] font-bold"
-                      style={{ background: 'rgb(var(--wrap-accent-rgb) / 0.18)', color: 'var(--wrap-accent)' }}
-                    >
-                      {m.iniciais}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-1">
-                        <p className="text-xs font-semibold truncate" style={{ color: 'var(--wrap-text)' }}>
-                          {m.nome.split(' ')[0]}
-                        </p>
-                        <p className="text-[10px] shrink-0 ml-1" style={{ color: 'var(--wrap-muted)' }}>
-                          {m.ativo} ativo{m.ativo !== 1 ? 's' : ''}
-                        </p>
-                      </div>
-                      <div className="w-full h-1 rounded-full overflow-hidden" style={{ background: 'var(--wrap-border2)' }}>
-                        <div
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{
-                            width: `${m.maxAtivo > 0 ? Math.round((m.ativo / m.maxAtivo) * 100) : 0}%`,
-                            background: 'var(--wrap-accent)',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+            </section>
+            {blocoLoja}
           </div>
 
-        </div>
-      </div>
+          <div className="space-y-6">
+            {blocoAgenda}
 
-      <CheckinRapido
-        open={checkinAgendamentoId !== null}
-        onClose={() => setCheckinAgendamentoId(null)}
-        agendamentoId={checkinAgendamentoId ?? undefined}
-      />
+            {/* Meta do mês — sempre visível pro dono (gerente não vê o faturamento) */}
+            {h.mostrarMeta && (
+              <div {...cartaoClicavel(acaoMeta)} className={`${CARTAO} p-4 ${acaoMeta ? CLICAVEL : ''}`}>
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-[14px] font-bold text-ui-text">Meta do mês</p>
+                  {!h.metaVazia && <span className="text-[13px] font-extrabold text-ui-text">{h.progresso}%</span>}
+                </div>
+                {h.metaVazia ? (
+                  <button onClick={h.irParaMetas} className="text-[14px] font-bold text-accent">Configurar agora</button>
+                ) : (
+                  <>
+                    {barraMeta}
+                    <p className="text-[13px] text-gray-500 mt-2">
+                      {h.faturamentoMesStr} de {h.metaMesStr}. Faltam {h.faltamStr} em {h.diasRestantes} dia{h.diasRestantes !== 1 ? 's' : ''}.
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
+
+            {blocoEstoque}
+
+            {/* Carga da equipe: só com 2 pessoas ou mais (com uma só, é sempre 100%) */}
+            {h.equipe.length > 1 && (
+              <div {...cartaoClicavel(acaoCarga)} className={`${CARTAO} p-4 ${acaoCarga ? CLICAVEL : ''}`}>
+                <p className="text-[14px] font-bold text-ui-text mb-3">Carga da equipe</p>
+                <div className="space-y-3">
+                  {h.equipe.map(m => (
+                    <div key={m.id} className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-[12px] font-bold bg-accent/10 text-accent">{m.iniciais}</div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between mb-1">
+                          <p className="text-[13px] font-semibold truncate text-ui-text">{m.nome.split(' ')[0]}</p>
+                          <p className="text-[12px] shrink-0 ml-1 text-gray-500">{m.ativo} {m.ativo === 1 ? 'carro' : 'carros'}</p>
+                        </div>
+                        <div className="w-full h-1 rounded-full overflow-hidden" style={{ background: 'var(--wrap-border2)' }}>
+                          <div className="h-full rounded-full transition-all duration-500" style={{ width: `${m.maxAtivo > 0 ? Math.round((m.ativo / m.maxAtivo) * 100) : 0}%`, background: 'var(--wrap-accent)' }} />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <ConcluirOSModal os={loja.concluindo} onClose={loja.fecharConcluir} />
+      <EntregarModal os={loja.entregando} onClose={loja.fecharEntregar} />
 
       <Modal
         isOpen={boasVindas.servicosOpen}

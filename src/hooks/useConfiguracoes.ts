@@ -1,23 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { Palette } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useTheme } from '../context/ThemeContext'
 import { corDaLoja } from '../utils/colors'
+import { precosSugeridos, servicosPorUso } from '../lib/sugestoes'
 import { resetarDadosTeste } from '../utils/resetDadosTeste'
 import { reduzirImagem, mascaraCnpj } from '../utils/imagem'
 import type { Servico } from '../types'
-
-const inferirCategoria = (nome: string): string => {
-  const n = nome.toLowerCase()
-  if (n.includes('ppf'))           return 'PPF'
-  if (n.includes('envelopamento')) return 'Envelopamento'
-  if (n.includes('insulfilm'))     return 'Insulfilm'
-  if (n.includes('higieni'))       return 'Higienização'
-  if (n.includes('personaliz'))    return 'Personalização'
-  return 'Outros'
-}
 
 const blankServico = () => ({ nome: '', preco: '', tempEstimado: '' })
 
@@ -26,17 +15,17 @@ interface MetaForm    { faturamento: string; numeroOS: string; ticketMedio: stri
 interface OpForm      { comissaoPadrao: string; corPrimaria: string }
 interface ServicoForm { nome: string; preco: string; tempEstimado: string }
 
-export interface ToggleItem {
-  icon:   LucideIcon
-  titulo: string
-  ativo:  boolean
-  toggle: () => void
+/** Serviço na lista de preços. */
+export interface ServicoPreco {
+  servico: Servico
+  /** Sem preço na tabela, mas já cobrado antes: o valor mais comum. */
+  costume?: number
 }
 
 export function useConfiguracoes(role: string) {
   const {
     configuracoes, atualizarConfiguracoes,
-    servicos, adicionarServico, editarServico, deletarServico,
+    servicos, ordens, adicionarServico, editarServico, deletarServico,
     meta, atualizarMeta,
   } = useApp()
   const { theme, toggleTheme } = useTheme()
@@ -101,7 +90,7 @@ export function useConfiguracoes(role: string) {
       ticketMedio:   Math.max(0, parseFloat(metaForm.ticketMedio)    || 0),
       novosClientes: Math.max(0, parseInt(metaForm.novosClientes)    || 0),
     })
-    toast.success('Meta do mês salva!')
+    toast.success('Meta do mês salva', { duration: 2500 })
   }
 
   // ── Save handlers ──────────────────────────────────────────────
@@ -114,7 +103,7 @@ export function useConfiguracoes(role: string) {
       cnpj:      loja.cnpj.trim(),
       endereco:  loja.endereco.trim(),
     })
-    toast.success('Dados da loja salvos com sucesso!')
+    toast.success('Dados da loja salvos', { duration: 2500 })
   }
 
   const setCnpj = (valor: string) => setLoja(p => ({ ...p, cnpj: mascaraCnpj(valor) }))
@@ -146,24 +135,25 @@ export function useConfiguracoes(role: string) {
       comissaoPadrao: Math.max(0, Math.min(100, parseFloat(op.comissaoPadrao) || 0)),
       corPrimaria:    op.corPrimaria,
     })
-    toast.success('Configurações operacionais salvas!')
+    toast.success('Salvo!', { duration: 2500 })
   }
-
-  // ── Toggles array ─────────────────────────────────────────────
-  const toggles: ToggleItem[] = [
-    { icon: Palette, titulo: 'Tema Escuro', ativo: theme === 'dark', toggle: toggleTheme },
-  ]
 
   // ── Serviço state ──────────────────────────────────────────────
   const [servForm,   setServForm]   = useState<ServicoForm>(blankServico)
   const [servEditId, setServEditId] = useState<string | null>(null)
 
-  const categorias = servicos.reduce((acc, s) => {
-    const cat = inferirCategoria(s.nome)
-    if (!acc[cat]) acc[cat] = []
-    acc[cat].push(s)
-    return acc
-  }, {} as Record<string, Servico[]>)
+  /** Do mais feito pro menos feito; sem preço na tabela, sugere o que a loja mais cobra. */
+  const tabela = useMemo((): ServicoPreco[] => servicosPorUso(ordens, servicos).map(servico => ({
+    servico,
+    costume: servico.preco ? undefined : precosSugeridos(ordens, servico).find(p => p.origem === 'costume')?.valor,
+  })), [ordens, servicos])
+
+  const setPreco = (id: string, preco: number | null) => editarServico(id, { preco: preco ?? undefined })
+  const usarCostumeEmTodos = () => {
+    const semPreco = tabela.filter(t => t.costume)
+    semPreco.forEach(t => editarServico(t.servico.id, { preco: t.costume }))
+    toast.success(`${semPreco.length} ${semPreco.length === 1 ? 'preço preenchido' : 'preços preenchidos'}`, { duration: 2500 })
+  }
 
   const prepararEditarServico = (s: Servico) => {
     setServEditId(s.id)
@@ -184,7 +174,8 @@ export function useConfiguracoes(role: string) {
     const dados = {
       nome:         servForm.nome.trim(),
       preco:        servForm.preco.trim()        === '' ? undefined : Math.max(0, parseFloat(servForm.preco)        || 0),
-      tempEstimado: servForm.tempEstimado.trim() === '' ? undefined : Math.max(0, parseFloat(servForm.tempEstimado) || 0),
+      // A coluna é inteira: "1,5 h" era recusado pelo banco e o serviço sumia da lista
+      tempEstimado: servForm.tempEstimado.trim() === '' ? undefined : Math.max(0, Math.round(parseFloat(servForm.tempEstimado) || 0)),
     }
     if (servEditId) {
       editarServico(servEditId, dados)
@@ -247,11 +238,10 @@ export function useConfiguracoes(role: string) {
     metaForm, setMetaForm, handleSalvarMeta,
     loja,        setLoja,       handleSalvarLoja,
     op,          setOp,         handleSalvarOp,
-    toggles,
-    servicos,
+    temaEscuro: theme === 'dark', alternarTema: toggleTheme,
+    configuracoes, meta, servicos, tabela, setPreco, usarCostumeEmTodos,
     servForm,    setServForm,
     servEditId,
-    categorias,
     prepararEditarServico,
     resetServico,
     salvarServico,

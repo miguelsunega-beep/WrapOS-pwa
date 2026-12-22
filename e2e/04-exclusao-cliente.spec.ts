@@ -24,7 +24,7 @@ test.describe('Cenário 4 — Exclusão / inativação de cliente', () => {
     const linhaCliente = await linhaDaTabela(page, NOME_CLIENTE)
     await linhaCliente.locator('button[title="Excluir"]').click()
     const modalConfirmarExclusao = modalAberto(page)
-    await expect(modalConfirmarExclusao.getByText('Confirmar exclusão')).toBeVisible()
+    await expect(modalConfirmarExclusao.getByText('Excluir cliente', { exact: true })).toBeVisible()
     await modalConfirmarExclusao.getByRole('button', { name: 'Excluir', exact: true }).click()
 
     await expect(
@@ -33,7 +33,7 @@ test.describe('Cenário 4 — Exclusão / inativação de cliente', () => {
     ).toHaveCount(0)
 
     // confirma que foi excluído de verdade, e não apenas inativado
-    await page.getByRole('button', { name: 'Inativos', exact: true }).click()
+    await page.getByRole('button', { name: /^Inativos/ }).click()
     await expect(
       page.locator('table tbody tr').filter({ hasText: NOME_CLIENTE }),
       `esperava que "${NOME_CLIENTE}" também não aparecesse na lista de Inativos — ele não tinha OS vinculada, então a exclusão deveria ser permanente, não uma inativação`,
@@ -57,29 +57,26 @@ test.describe('Cenário 4 — Exclusão / inativação de cliente', () => {
 
     await page.locator('table tbody tr').filter({ hasText: NOME_CLIENTE }).click()
     const modalDetalhesCliente = modalAberto(page)
-    await modalDetalhesCliente.getByRole('button', { name: /Veículos/ }).click()
-    await modalDetalhesCliente.getByText('Adicionar Veículo', { exact: true }).click()
-
-    await modalDetalhesCliente.getByPlaceholder('Ex: Toyota').fill('Fiat')
-    await modalDetalhesCliente.getByPlaceholder('Ex: Corolla').fill('Uno')
-    await modalDetalhesCliente.getByText('Ano', { exact: true })
-      .locator('xpath=following-sibling::input').fill('2020')
-    await modalDetalhesCliente.getByPlaceholder('Ex: Preto').fill('Branco')
-    await modalDetalhesCliente.getByPlaceholder('ABC1D23').fill('TST123')
-    await modalDetalhesCliente.getByRole('button', { name: 'Salvar Veículo' }).click()
-    await expect(modalDetalhesCliente.getByText('Fiat Uno 2020')).toBeVisible()
-    await modalDetalhesCliente.getByRole('button', { name: 'Fechar' }).click()
+    await modalDetalhesCliente.getByRole('button', { name: 'Adicionar carro' }).click()
+    await modalDetalhesCliente.getByLabel('Qual é o carro').fill('fiat uno')
+    await modalDetalhesCliente.getByRole('button', { name: 'Fiat Uno', exact: true }).click()
+    await modalDetalhesCliente.getByPlaceholder('ABC1D23').fill('TST1230')
+    await modalDetalhesCliente.getByRole('button', { name: 'Cor e ano' }).click()
+    await modalDetalhesCliente.getByPlaceholder('Ex.: 2021').fill('2020')
+    await modalDetalhesCliente.getByRole('button', { name: 'Salvar carro' }).click()
+    await expect(modalDetalhesCliente.getByText('TST1230')).toBeVisible()
+    await modalDetalhesCliente.getByRole('button', { name: 'Fechar janela' }).click()
 
     // ── Criar uma OS vinculada a esse cliente ───────────────────────────
     await irPara(page, 'Ordens de Serviço')
     await page.getByRole('button', { name: 'Nova OS' }).click()
 
     const modalNovaOS = modalAberto(page)
-    await modalNovaOS.getByPlaceholder('Nome ou CPF...').fill(NOME_CLIENTE)
+    await modalNovaOS.getByPlaceholder('Nome, placa ou CPF...').fill(NOME_CLIENTE)
     await modalNovaOS.getByText(NOME_CLIENTE, { exact: true }).click()
     await modalNovaOS.getByText('Veículo', { exact: true })
       .locator('xpath=following-sibling::select')
-      .selectOption({ label: 'Fiat Uno 2020 · TST123' })
+      .selectOption({ label: 'Fiat Uno 2020 · TST1230' })
 
     const servicoNome = modalNovaOS.getByText(SERVICO, { exact: true })
     await servicoNome.click()
@@ -110,7 +107,7 @@ test.describe('Cenário 4 — Exclusão / inativação de cliente', () => {
     ).toHaveCount(0)
 
     // ── Aparece na lista de Inativos, com badge e botão Reativar ────────
-    await page.getByRole('button', { name: 'Inativos', exact: true }).click()
+    await page.getByRole('button', { name: /^Inativos/ }).click()
     const linhaInativo = page.locator('table tbody tr').filter({ hasText: NOME_CLIENTE })
     await expect(
       linhaInativo,
@@ -132,7 +129,7 @@ test.describe('Cenário 4 — Exclusão / inativação de cliente', () => {
 
     // ── Reativar o cliente ───────────────────────────────────────────────
     await irPara(page, 'Clientes')
-    await page.getByRole('button', { name: 'Inativos', exact: true }).click()
+    await page.getByRole('button', { name: /^Inativos/ }).click()
     await page.locator('table tbody tr').filter({ hasText: NOME_CLIENTE })
       .locator('button[title="Reativar"]').click()
 
@@ -141,7 +138,7 @@ test.describe('Cenário 4 — Exclusão / inativação de cliente', () => {
       `esperava que "${NOME_CLIENTE}" não aparecesse mais na lista de Inativos depois de reativado`,
     ).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Ativos', exact: true }).click()
+    await page.getByRole('button', { name: /^Ativos/ }).click()
     await expect(
       page.locator('table tbody tr').filter({ hasText: NOME_CLIENTE }),
       `esperava que "${NOME_CLIENTE}" voltasse a aparecer na lista de Ativos depois de reativado`,

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { usePerfil } from '../context/PerfilContext'
-import { todayLocal } from '../lib/dateUtils'
+import { isoLocal, todayLocal } from '../lib/dateUtils'
 import { useNomesDaEquipe } from './useNomesDaEquipe'
 import {
   descreverEvento, diaLocal, horaLocal, quandoCurto, tituloDoDia,
@@ -125,7 +125,7 @@ export function useAtividadeLoja() {
   const [pessoa, setPessoa] = useState('')
   const [tipo, setTipo] = useState<TipoHistorico | 'tudo'>('tudo')
   const [periodo, setPeriodo] = useState<Periodo>('7d')
-  const [de, setDe] = useState(() => meiaNoite(hoje, -29).toLocaleDateString('sv-SE'))
+  const [de, setDe] = useState(() => isoLocal(meiaNoite(hoje, -29)))
   const [ate, setAte] = useState(hoje)
   const [busca, setBusca] = useState('')
   const [buscaFinal, setBuscaFinal] = useState('')

@@ -33,7 +33,7 @@ function Secao({ numero, titulo, dica, children }: { numero: number; titulo: str
       <div className="flex items-center gap-2.5 mb-3.5">
         <span
           className="w-6 h-6 rounded-full flex items-center justify-center text-[12px] font-extrabold text-white shrink-0"
-          style={{ background: 'var(--wrap-accent)' }}
+          style={{ background: 'var(--wrap-accent-fundo)' }}
         >
           {numero}
         </span>
@@ -53,7 +53,7 @@ function Chip({ ativo, onClick, children }: { ativo: boolean; onClick: () => voi
       className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-full text-[13px] font-semibold border transition-all ${
         ativo ? 'text-white border-transparent' : 'bg-surface-600 text-ui-text border-ui-border hover:border-gray-400'
       }`}
-      style={ativo ? { background: 'var(--wrap-accent)' } : undefined}
+      style={ativo ? { background: 'var(--wrap-accent-fundo)' } : undefined}
     >
       {ativo && <Check size={13} strokeWidth={3} />}
       {children}
@@ -88,7 +88,7 @@ export function OrcamentoEditor({ aberta, titulo, editor, loja, cor, cartaoDe, s
       onClick={onSalvar}
       disabled={salvando}
       className="h-11 px-5 rounded-xl text-[15px] font-bold text-white whitespace-nowrap transition-opacity disabled:opacity-60"
-      style={{ background: 'var(--wrap-accent)' }}
+      style={{ background: 'var(--wrap-accent-fundo)' }}
     >
       {salvando ? 'Salvando…' : isMobile ? 'Salvar e ver' : 'Salvar orçamento'}
     </button>

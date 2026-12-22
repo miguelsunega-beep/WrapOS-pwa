@@ -10,7 +10,9 @@ export default defineConfig({
       // Bibliotecas do PDF do orçamento (~200 KB) só baixam quando alguém abre um
       // orçamento — fora da instalação/atualização do app no celular.
       workbox: {
-        globIgnores: ['**/jspdf*.js', '**/html2canvas*.js'],
+        globIgnores: ['**/jspdf*.js', '**/html2canvas*.js', '**/index.es*.js', '**/purify.es*.js'],
+        // Fontes junto: a tela abre com a letra certa mesmo sem internet
+        globPatterns: ['**/*.{js,css,html,woff2}'],
       },
       manifest: {
         name: 'WrapOS',

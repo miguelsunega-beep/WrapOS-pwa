@@ -6,19 +6,19 @@ import { abrirApp, irPara, modalAberto, parseBRL } from './helpers'
  * Regressão do bug real encontrado na OS #27 (produção, 2026-09-12): um serviço
  * de catálogo sem preço padrão (`servicos.preco = null`, comum em serviços
  * cotados caso a caso, ex. "Vitrificação") + um agendamento com valor próprio
- * negociado (`agendamentos.valor`) fazia handleAprovarEntrada (useAgendamento.ts)
- * gravar `valorTotal` a partir de `ag.valor`, mas `servicos[0].preco` a partir
- * do preço de catálogo — duas fontes diferentes pro mesmo valor. 3 das 4 OS
+ * negociado (`agendamentos.valor`) fazia a antiga "Aprovar entrada" gravar
+ * `valorTotal` a partir de `ag.valor`, mas `servicos[0].preco` a partir do
+ * preço de catálogo — duas fontes diferentes pro mesmo valor. 3 das 4 OS
  * de produção originadas de agendamento já tinham nascido divergentes (ver
  * diagnóstico); a correção unifica as duas atribuições na mesma variável.
  *
- * Cliente/veículo: "Rodrigo Mendes" / BMW M3 (c2/v2) — não usado por nenhum
- * outro spec (01 usa Gabriela Alves, 02 Isabela Martins, 03 Gabriela Alves,
- * 06 Ricardo Fonseca, 07 Thiago Lima/Mariana Souza — ver cada spec).
+ * Cliente: "Rodrigo Mendes" (c2), não usado por nenhum outro spec. O carro é
+ * só deste teste: o BMW M3 dele já tem uma OS aberta no seed, e carro que está
+ * na loja não recebe entrada nova.
  */
 const CLIENTE  = 'Rodrigo Mendes'
 const CLIENTE_ID = 'c2'
-const VEICULO_ID = 'v2'
+const VEICULO_ID = 'e2e-v-agenda'
 const INSTALADOR_ID = 'i1'
 
 const SERVICO_ID   = 'e2e-servico-sem-preco'
@@ -63,6 +63,13 @@ test.describe('Cenário 9 — Agendamento → OS usa a mesma fonte de valor (fix
     // isoladamente (sem passar pelo reseed completo do global-setup).
     await client.from('agendamentos').delete().eq('lojaId', lojaId).eq('id', AGENDAMENTO_ID)
     await client.from('servicos').delete().eq('lojaId', lojaId).eq('id', SERVICO_ID)
+    await client.from('ordens_servico').delete().eq('lojaId', lojaId).eq('veiculoId', VEICULO_ID)
+    await client.from('veiculos').delete().eq('lojaId', lojaId).eq('id', VEICULO_ID)
+
+    const { error: erroVeiculo } = await client.from('veiculos').insert({
+      id: VEICULO_ID, lojaId, clienteId: CLIENTE_ID, marca: 'BMW', modelo: 'X1', ano: 0, cor: '', placa: 'AGE2E09',
+    })
+    if (erroVeiculo) throw new Error(`falha ao criar o carro de teste — ${erroVeiculo.message}`)
 
     const { error: erroServico } = await client.from('servicos').insert({
       id: SERVICO_ID, lojaId, nome: SERVICO_NOME, preco: null,
@@ -77,43 +84,26 @@ test.describe('Cenário 9 — Agendamento → OS usa a mesma fonte de valor (fix
     })
     if (erroAgendamento) throw new Error(`falha ao criar o agendamento de teste — ${erroAgendamento.message}`)
 
-    // ── Act: abrir o agendamento (card na grade semanal) e aprovar a entrada ──
+    // ── Act: abrir o horário (card na grade semanal) e dar entrada no carro ──
     await abrirApp(page)
-    await irPara(page, 'Agendamento')
+    await irPara(page, 'Agenda')
+    await page.getByRole('button', { name: new RegExp(CLIENTE) }).click()
+    const horario = modalAberto(page)
+    await expect(horario).toContainText(CLIENTE)
+    await expect(horario).toContainText(SERVICO_NOME)
+    await horario.getByRole('button', { name: 'Chegou, dar entrada' }).click()
 
-    // No viewport desktop (1280px), só o AgendaGrid é visível — o AgendaList (mobile)
-    // continua no DOM por trás de "md:hidden", então um getByText simples por nome do
-    // cliente casaria com os dois (ambíguo). Os dois são <button>, então escopamos pelo
-    // que está realmente visível.
-    await page.getByRole('button', { name: new RegExp(CLIENTE) }).filter({ visible: true }).click()
-    const modalDetalhes = modalAberto(page)
-    await expect(modalDetalhes).toContainText(CLIENTE)
-    await expect(modalDetalhes).toContainText(SERVICO_NOME)
-
-    await modalDetalhes.getByRole('button', { name: 'Aprovar entrada' }).click()
-
-    // handleAprovarEntrada navega pra /ordens e reabre a OS recém-criada automaticamente
-    // assim que ela aparece no estado local (ver useEffect em useAgendamento.ts) — depende
-    // do insert + refetch de `ordens` resolverem, por isso um timeout maior que o padrão.
-    await expect(page).toHaveURL(/\/ordens/, { timeout: 15_000 })
-    const modalOS = modalAberto(page)
-    await expect(modalOS).toContainText(CLIENTE)
-    await expect(modalOS).toContainText(SERVICO_NOME)
-
-    // ── Assert (UI): campo "R$" do serviço e "Total" batem com o valor do agendamento ──
-    const linhaServico = modalOS.locator('div.bg-surface-600').filter({ hasText: SERVICO_NOME })
-    const inputValorServico = linhaServico.locator('input[type="number"]')
-    await expect(inputValorServico).toHaveValue(String(VALOR_AGENDAMENTO))
-
-    const totalFooter = modalOS.getByText('Total', { exact: true }).locator('xpath=following-sibling::span[1]')
-    expect(
-      parseBRL(await totalFooter.textContent()),
-      `esperava que o "Total" do modal fosse R$ ${VALOR_AGENDAMENTO} (mesmo valor do serviço), mas veio diferente`,
-    ).toBe(VALOR_AGENDAMENTO)
-
-    await modalOS.getByRole('button', { name: 'Fechar', exact: true }).click()
+    // ── Assert (UI): a entrada já vem com o serviço e o valor combinados ──
+    const entrada = page.getByRole('dialog', { name: 'Dar entrada' })
+    await expect(entrada).toContainText(CLIENTE)
+    await expect(entrada.getByRole('button', { name: SERVICO_NOME })).toHaveAttribute('aria-pressed', 'true')
+    await expect(entrada.getByLabel(`Valor de ${SERVICO_NOME}`)).toHaveValue(String(VALOR_AGENDAMENTO))
+    await entrada.getByRole('button', { name: 'Dar entrada', exact: true }).click()
+    await expect(entrada).not.toBeVisible()
 
     // ── Assert (lista): a coluna "Valor" da listagem também bate ──────
+    await irPara(page, 'Ordens de Serviço')
+    await expect(page.locator('table tbody tr').first()).toContainText(CLIENTE)
     const valorNaLista = parseBRL(await page.locator('table tbody tr').first().locator('td').nth(4).textContent())
     expect(
       valorNaLista,

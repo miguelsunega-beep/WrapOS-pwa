@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { LancamentoFinanceiro } from '../types'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -43,23 +44,7 @@ function paraLinha(id: string, lojaId: string, l: Omit<LancamentoFinanceiro, 'id
 export function useLancamentosSupabase(lojaId: string) {
   const [lancamentos, setLancamentos] = useState<LancamentoFinanceiro[]>([])
 
-  useEffect(() => {
-    let cancelado = false
-
-    async function carregar() {
-      const { data, error } = await supabase.from('lancamentos_financeiro').select('*').eq('lojaId', lojaId)
-      if (cancelado) return
-
-      if (error) {
-        toast.error('Não foi possível carregar os lançamentos financeiros. Verifique sua conexão.')
-        return
-      }
-      setLancamentos((data ?? []).map(normalizarLancamento))
-    }
-
-    carregar()
-    return () => { cancelado = true }
-  }, [lojaId])
+  useListaDaLoja({ tabela: 'lancamentos_financeiro', lojaId, lista: lancamentos, setLista: setLancamentos, normalizar: normalizarLancamento })
 
   const adicionarLancamento = (l: Omit<LancamentoFinanceiro, 'id'>): void => {
     const id = uid()

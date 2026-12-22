@@ -5,10 +5,10 @@ export function MiniAvatar({ nome }: { nome: string }) {
   const sistema = nome === 'Sistema'
   return (
     <span
-      className="w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0 text-[10px] font-bold"
+      className="w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0 text-[11px] font-bold"
       style={sistema
         ? { background: 'var(--wrap-surface2)', color: 'var(--wrap-muted)' }
-        : { background: 'rgb(var(--wrap-accent-rgb) / 0.14)', color: 'var(--wrap-accent)' }}
+        : { background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.14)', color: 'var(--wrap-accent)' }}
     >
       {sistema ? '·' : iniciais(nome)}
     </span>

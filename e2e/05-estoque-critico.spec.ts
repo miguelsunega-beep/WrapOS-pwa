@@ -1,13 +1,21 @@
 import { test, expect } from '@playwright/test'
-import { abrirApp, irPara, kpiValor, parseInt0, modalAberto, linhaDaTabela } from './helpers'
+import { abrirApp, irPara, parseInt0, modalAberto, linhaDaTabela } from './helpers'
 
 const NOME_PRODUTO = 'Produto Crítico E2E'
 
-/** Lê o "X Itens em estoque crítico" da faixa de ação na tela Início (some se X for 0). */
+/** Lê o "X produtos acabando" da tela Início (some se for 0). */
 async function lerAvisoEstoqueCriticoHome(page: import('@playwright/test').Page) {
-  const aviso = page.getByText(/Itens em estoque crítico/)
+  const aviso = page.getByText(/^\d+ produtos? acabando$/)
   if (await aviso.count() === 0) return 0
   return parseInt0(await aviso.first().textContent())
+}
+
+/** Número do filtro "Acabando" da tela Estoque (o filtro some se for 0). */
+async function lerAcabando(page: import('@playwright/test').Page) {
+  await expect(page.getByRole('heading', { name: 'Estoque' })).toBeVisible()
+  const filtro = page.getByRole('button', { name: /^Acabando/ })
+  if (await filtro.count() === 0) return 0
+  return parseInt0(await filtro.textContent())
 }
 
 test.describe('Cenário 5 — Estoque crítico', () => {
@@ -19,7 +27,7 @@ test.describe('Cenário 5 — Estoque crítico', () => {
     const avisoHomeInicial = await lerAvisoEstoqueCriticoHome(page)
 
     await irPara(page, 'Estoque')
-    const criticosKpiInicial = parseInt0(await kpiValor(page, 'Estoque Crítico').textContent())
+    const criticosKpiInicial = await lerAcabando(page)
 
     // ── Criar produto já em condição crítica (quantidade <= mínimo) ─
     await page.getByRole('button', { name: 'Novo Produto' }).click()
@@ -49,10 +57,10 @@ test.describe('Cenário 5 — Estoque crítico', () => {
       `esperava que o produto "${NOME_PRODUTO}" (quantidade 2, mínimo 10) aparecesse com o selo "Crítico" na tela Estoque`,
     ).toBeVisible()
 
-    const criticosKpiDepoisCriar = parseInt0(await kpiValor(page, 'Estoque Crítico').textContent())
+    const criticosKpiDepoisCriar = await lerAcabando(page)
     expect(
       criticosKpiDepoisCriar,
-      `esperava que o KPI "Estoque Crítico" aumentasse em 1 (de ${criticosKpiInicial} para ${criticosKpiInicial + 1}) após criar o produto crítico, mas o valor ficou em ${criticosKpiDepoisCriar}`,
+      `esperava que o filtro "Acabando" aumentasse em 1 (de ${criticosKpiInicial} para ${criticosKpiInicial + 1}) após criar o produto crítico, mas o valor ficou em ${criticosKpiDepoisCriar}`,
     ).toBe(criticosKpiInicial + 1)
 
     // ── Aviso aparece na tela Início ──────────────────────────────────
@@ -60,7 +68,7 @@ test.describe('Cenário 5 — Estoque crítico', () => {
     const avisoHomeDepoisCriar = await lerAvisoEstoqueCriticoHome(page)
     expect(
       avisoHomeDepoisCriar,
-      `esperava que o aviso "Itens em estoque crítico" da tela Início aumentasse em 1 (de ${avisoHomeInicial} para ${avisoHomeInicial + 1}), mas o valor ficou em ${avisoHomeDepoisCriar}`,
+      `esperava que o aviso "produtos acabando" da tela Início aumentasse em 1 (de ${avisoHomeInicial} para ${avisoHomeInicial + 1}), mas o valor ficou em ${avisoHomeDepoisCriar}`,
     ).toBe(avisoHomeInicial + 1)
 
     // ── Registrar entrada suficiente para sair do crítico ────────────
@@ -70,8 +78,7 @@ test.describe('Cenário 5 — Estoque crítico', () => {
 
     const modalEntrada = modalAberto(page)
     await expect(modalEntrada.getByText('Entrada de Estoque', { exact: true })).toBeVisible()
-    await modalEntrada.getByText('Quantidade a Adicionar', { exact: false })
-      .locator('xpath=following-sibling::input').fill('10') // 2 + 10 = 12 > mínimo (10)
+    await modalEntrada.getByRole('spinbutton', { name: 'Quanto chegou?' }).fill('10') // 2 + 10 = 12 > mínimo (10)
     await modalEntrada.getByRole('button', { name: 'Registrar Entrada' }).click()
     await expect(modalEntrada).not.toBeVisible()
 
@@ -83,17 +90,17 @@ test.describe('Cenário 5 — Estoque crítico', () => {
     ).toBeVisible()
     await expect(linhaProduto3.getByText('Crítico', { exact: true })).toHaveCount(0)
 
-    const criticosKpiFinal = parseInt0(await kpiValor(page, 'Estoque Crítico').textContent())
+    const criticosKpiFinal = await lerAcabando(page)
     expect(
       criticosKpiFinal,
-      `esperava que o KPI "Estoque Crítico" voltasse ao valor original de ${criticosKpiInicial} após a entrada de estoque, mas o valor ficou em ${criticosKpiFinal}`,
+      `esperava que o filtro "Acabando" voltasse ao valor original de ${criticosKpiInicial} após a entrada de estoque, mas o valor ficou em ${criticosKpiFinal}`,
     ).toBe(criticosKpiInicial)
 
     await irPara(page, 'Início')
     const avisoHomeFinal = await lerAvisoEstoqueCriticoHome(page)
     expect(
       avisoHomeFinal,
-      `esperava que o aviso "Itens em estoque crítico" da tela Início voltasse ao valor original de ${avisoHomeInicial} após a entrada de estoque, mas o valor ficou em ${avisoHomeFinal}`,
+      `esperava que o aviso "produtos acabando" da tela Início voltasse ao valor original de ${avisoHomeInicial} após a entrada de estoque, mas o valor ficou em ${avisoHomeFinal}`,
     ).toBe(avisoHomeInicial)
   })
 })

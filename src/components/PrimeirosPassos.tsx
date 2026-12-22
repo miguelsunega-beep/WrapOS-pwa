@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Banknote, CalendarPlus, Car, Check, ChevronLeft, FilePlus2 } from 'lucide-react'
+import { Banknote, CalendarPlus, Car, Check, ChevronLeft, FileText } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useIsMobile } from '../hooks/useBreakpoint'
 import { EscolherServicos } from './EscolherServicos'
@@ -25,20 +25,20 @@ export function PrimeirosPassos({ onConcluir }: { onConcluir: () => void }) {
       eyebrow:    `Boas-vindas${nome ? `, ${nome}` : ''}! Veja em 1 minuto como funciona`,
       titulo:     'O carro chegou? Dê entrada',
       texto:      isMobile
-        ? 'Toque no + lá embaixo e em Dar entrada. Só o cliente e o carro, em segundos. Serviço, prazo e telefone você completa depois, na OS.'
-        : 'Clique em Check-in, no topo da tela. Só o cliente e o carro, em segundos. Serviço, prazo e telefone você completa depois, na OS.',
+        ? 'Toque no + lá embaixo e em Dar entrada: o carro, o serviço e o valor. Se ele já está pronto, você recebe e entrega ali mesmo.'
+        : 'Clique em Dar entrada, no topo da tela: o carro, o serviço e o valor. Se ele já está pronto, você recebe e entrega ali mesmo.',
       ilustracao: <IlustraEntrada />,
     },
     {
       eyebrow:    'Como funciona · 2 de 3',
       titulo:     'Acompanhe tudo no pátio',
-      texto:      'Cada carro vira um cartão: Aguardando, Execução e Concluído. Se uma OS passar do prazo, o Início te avisa.',
+      texto:      'Cada carro aparece com o próximo passo: Começar, Concluir, Entregar. Um toque e ele anda. Se passar do prazo, ele sobe pro topo.',
       ilustracao: <IlustraPatio />,
     },
     {
       eyebrow:    'Como funciona · 3 de 3',
       titulo:     'Concluiu? Entregue e receba',
-      texto:      'Ao concluir a OS, o valor entra no caixa (ou fica a receber), o carro fica pronto pra entrega e a meta do mês anda sozinha.',
+      texto:      'Diga como o cliente pagou e pronto: o valor entra no caixa sozinho. Se ele ainda não pagou, fica anotado como a receber.',
       ilustracao: <IlustraEntrega />,
     },
   ]
@@ -54,7 +54,7 @@ export function PrimeirosPassos({ onConcluir }: { onConcluir: () => void }) {
           <span className="flex items-center gap-2">
             <span
               className="w-7 h-7 rounded-lg flex items-center justify-center"
-              style={{ background: 'rgb(var(--wrap-accent-rgb) / 0.15)' }}
+              style={{ background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.15)' }}
             >
               <Car size={14} style={{ color: 'var(--wrap-accent)' }} />
             </span>
@@ -178,10 +178,10 @@ const cartao = { background: 'var(--wrap-surface)', border: '1px solid var(--wra
 
 function IlustraEntrada() {
   const linhas = [
-    { icon: Car,          label: 'Dar entrada',     sub: 'o carro chegou',  destaque: true },
-    { icon: FilePlus2,    label: 'Nova OS',         sub: 'serviço e valor' },
-    { icon: CalendarPlus, label: 'Agendar',         sub: 'dia e horário' },
-    { icon: Banknote,     label: 'Lançar no caixa', sub: 'entrou ou saiu' },
+    { icon: Car,          label: 'Dar entrada', sub: 'chegou, ou já está pronto', destaque: true },
+    { icon: FileText,     label: 'Orçamento',   sub: 'PDF pro cliente' },
+    { icon: CalendarPlus, label: 'Agendar',     sub: 'dia e horário' },
+    { icon: Banknote,     label: 'Caixa',       sub: 'entrou ou saiu' },
   ]
   return (
     <div className="w-full max-w-[280px] rounded-xl p-2 space-y-1.5 shadow-sm" style={cartao}>
@@ -192,7 +192,7 @@ function IlustraEntrada() {
             key={l.label}
             className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg"
             style={l.destaque
-              ? { background: 'rgb(var(--wrap-accent-rgb) / 0.10)', border: '1px solid rgb(var(--wrap-accent-rgb) / 0.35)' }
+              ? { background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.10)', border: '1px solid rgb(var(--wrap-accent-rgb) / 0.35)' }
               : { border: '1px solid transparent' }}
           >
             <span
@@ -213,25 +213,21 @@ function IlustraEntrada() {
 }
 
 function IlustraPatio() {
-  const colunas = [
-    { nome: 'Aguardando', cor: 'var(--wrap-ambar)', carros: [['Golf GTI', 'PPF Full'], ['Civic', 'Insulfilm']] },
-    { nome: 'Execução',   cor: 'var(--wrap-accent)', carros: [['Compass', 'Envelopamento']] },
-    { nome: 'Concluído',  cor: 'var(--wrap-ok)',    carros: [['Onix', 'Vitrificação']] },
+  const carros = [
+    { nome: 'Jeep Compass', sub: 'Envelopamento', cor: 'var(--wrap-ambar)',  passo: 'Começar',  fundo: 'rgb(var(--wrap-accent-fundo-rgb) / 0.12)', texto: 'var(--wrap-accent)' },
+    { nome: 'VW Golf GTI',  sub: 'PPF frontal',   cor: 'var(--wrap-accent)', passo: 'Concluir', fundo: 'var(--wrap-ok)', texto: 'var(--wrap-sobre-ok)' },
+    { nome: 'Chevrolet Onix', sub: 'Vitrificação', cor: 'var(--wrap-ok)',    passo: 'Entregar', fundo: 'var(--wrap-accent)', texto: '#fff' },
   ]
   return (
-    <div className="w-full max-w-[330px] grid grid-cols-3 gap-1.5">
-      {colunas.map(c => (
-        <div key={c.nome} className="rounded-lg p-1.5 space-y-1.5" style={{ background: 'var(--wrap-coluna)' }}>
-          <p className="flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wide px-0.5" style={{ color: 'var(--wrap-muted)' }}>
-            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: c.cor }} />
-            {c.nome}
-          </p>
-          {c.carros.map(([modelo, servico]) => (
-            <div key={modelo} className="rounded-md px-1.5 py-1.5 shadow-sm" style={cartao}>
-              <p className="text-[10.5px] font-bold truncate" style={{ color: 'var(--wrap-text)' }}>{modelo}</p>
-              <p className="text-[9px] truncate" style={{ color: 'var(--wrap-muted)' }}>{servico}</p>
-            </div>
-          ))}
+    <div className="w-full max-w-[300px] rounded-xl overflow-hidden shadow-sm" style={cartao}>
+      {carros.map((c, i) => (
+        <div key={c.nome} className="flex items-center gap-2.5 px-3 py-2.5" style={i > 0 ? { borderTop: '1px solid var(--wrap-border)' } : undefined}>
+          <span className="w-2 h-2 rounded-full shrink-0" style={{ background: c.cor }} />
+          <span className="flex-1 min-w-0">
+            <span className="block text-[12px] font-bold truncate" style={{ color: 'var(--wrap-text)' }}>{c.nome}</span>
+            <span className="block text-[11px] truncate" style={{ color: 'var(--wrap-muted)' }}>{c.sub}</span>
+          </span>
+          <span className="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold" style={{ background: c.fundo, color: c.texto }}>{c.passo}</span>
         </div>
       ))}
     </div>
@@ -240,33 +236,24 @@ function IlustraPatio() {
 
 function IlustraEntrega() {
   return (
-    <div className="w-full max-w-[280px] space-y-2">
-      <div className="rounded-xl p-3 shadow-sm" style={cartao}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-[12px] font-bold" style={{ color: 'var(--wrap-text)' }}>OS #12 · Rafael</p>
-            <p className="text-[10.5px]" style={{ color: 'var(--wrap-muted)' }}>Compass · PPF Frontal</p>
-          </div>
-          <p className="text-[13px] font-bold shrink-0" style={{ color: 'var(--wrap-text)' }}>R$ 4.200</p>
+    <div className="w-full max-w-[280px] rounded-xl p-3 shadow-sm space-y-2.5" style={cartao}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[12px] font-bold" style={{ color: 'var(--wrap-text)' }}>Jeep Compass</p>
+          <p className="text-[11px]" style={{ color: 'var(--wrap-muted)' }}>Rafael · PPF frontal</p>
         </div>
-        <div className="mt-2.5 py-1.5 rounded-lg text-center text-[11px] font-bold" style={{ background: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}>
-          Concluir OS
-        </div>
+        <p className="text-[14px] font-extrabold shrink-0" style={{ color: 'var(--wrap-text)' }}>R$ 4.200</p>
       </div>
-      <div className="flex gap-1.5">
-        {['Receita lançada', 'Pronto pra entrega'].map(t => (
-          <span key={t} className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg text-[10px] font-semibold" style={{ ...cartao, color: 'var(--wrap-ok)' }}>
-            <Check size={11} strokeWidth={3} /> {t}
-          </span>
+      <div className="grid grid-cols-3 gap-1.5">
+        {['PIX', 'Dinheiro', 'Crédito'].map((f, i) => (
+          <span key={f} className="py-1.5 rounded-lg text-center text-[11px] font-bold" style={i === 0
+            ? { border: '1.5px solid var(--wrap-accent)', background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.10)', color: 'var(--wrap-accent)' }
+            : { border: '1.5px solid var(--wrap-border)', color: 'var(--wrap-text)' }}
+          >{f}</span>
         ))}
       </div>
-      <div className="rounded-lg px-3 py-2" style={cartao}>
-        <div className="flex justify-between text-[10px] font-semibold" style={{ color: 'var(--wrap-muted)' }}>
-          <span>Meta do mês</span><span style={{ color: 'var(--wrap-text)' }}>62%</span>
-        </div>
-        <div className="h-1.5 rounded-full mt-1.5 overflow-hidden" style={{ background: 'var(--wrap-border2)' }}>
-          <div className="h-full rounded-full" style={{ width: '62%', background: 'var(--wrap-accent)' }} />
-        </div>
+      <div className="flex items-center justify-center gap-1.5 py-2 rounded-lg text-[12px] font-extrabold" style={{ background: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}>
+        <Check size={13} strokeWidth={3} /> Concluir e entregar
       </div>
     </div>
   )

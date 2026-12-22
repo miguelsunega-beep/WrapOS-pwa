@@ -15,6 +15,9 @@
   /* Accent — overridden at runtime via JS when corPrimaria changes */
   --wrap-accent:     #2c4bc7;
   --wrap-accent-rgb: 44 75 199;   /* space-separated for rgb() color-space syntax */
+  /* A mesma cor como fundo de botão (letra branca em cima) — ver coresDoTema */
+  --wrap-accent-fundo:     #2c4bc7;
+  --wrap-accent-fundo-rgb: 44 75 199;
 
   --wrap-ok:     #05785a;
   --wrap-sobre-ok: #ffffff;   /* texto em cima de botão verde */
@@ -33,6 +36,9 @@ html.dark {
   --wrap-border2:    rgba(255, 255, 255, 0.13);
   --wrap-text:       #eceef3;
   --wrap-muted:      #969dab;
+
+  --wrap-accent:     #8093dd;
+  --wrap-accent-rgb: 128 147 221;
 
   --wrap-ok:     #5ed3a2;
   --wrap-sobre-ok: #0a0c12;

@@ -11,6 +11,9 @@ interface DateFieldProps {
   onChange: (iso: string) => void
   min?: string
   placeholder?: string
+  /** Texto do botão no lugar da data (ex.: "Outro dia"). Com `className`, vira um botão comum. */
+  rotulo?: string
+  className?: string
 }
 
 const toDate = (iso: string): Date | undefined => {
@@ -19,7 +22,7 @@ const toDate = (iso: string): Date | undefined => {
   return isValid(d) ? d : undefined
 }
 
-export function DateField({ value, onChange, min, placeholder = 'Selecione a data' }: DateFieldProps) {
+export function DateField({ value, onChange, min, placeholder = 'Selecione a data', rotulo, className }: DateFieldProps) {
   const [open, setOpen] = useState(false)
   const [coords, setCoords] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 0 })
   const btnRef = useRef<HTMLButtonElement>(null)
@@ -75,11 +78,11 @@ export function DateField({ value, onChange, min, placeholder = 'Selecione a dat
         ref={btnRef}
         type="button"
         onClick={() => setOpen(o => !o)}
-        className="w-full flex items-center justify-between bg-surface-700 border border-ui-border rounded-lg px-3 py-2 text-sm text-left transition-colors hover:border-accent/40 focus:border-accent/50 outline-none"
-        style={{ color: selected ? 'var(--wrap-text, #f0f0f4)' : 'var(--wrap-muted)' }}
+        className={className ?? 'w-full flex items-center justify-between bg-surface-700 border border-ui-border rounded-lg px-3 py-2 text-sm text-left transition-colors hover:border-accent/40 focus:border-accent/50 outline-none'}
+        style={className ? undefined : { color: selected ? 'var(--wrap-text, #f0f0f4)' : 'var(--wrap-muted)' }}
       >
-        <span>{label}</span>
-        <CalendarIcon size={14} style={{ color: 'var(--wrap-muted)' }} />
+        <span>{rotulo ?? label}</span>
+        {!className && <CalendarIcon size={14} style={{ color: 'var(--wrap-muted)' }} />}
       </button>
 
       {open && createPortal(

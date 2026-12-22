@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { entregar } from '../lib/dadosDaLoja'
 import type { Configuracoes } from '../types'
 import { normalizarTaxas } from '../lib/maquininha'
 
@@ -103,7 +104,7 @@ export function useConfiguracoesSupabase(lojaId: string) {
       }
 
       if (existente) {
-        setConfiguracoes(normalizarConfiguracoes(existente))
+        entregar(() => { if (!cancelado) setConfiguracoes(normalizarConfiguracoes(existente)) }, 'configuracoes', lojaId)
         return
       }
 

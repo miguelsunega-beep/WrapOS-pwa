@@ -1,14 +1,13 @@
 import { useMemo } from 'react'
+import { isoLocal } from '../lib/dateUtils'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { usePerfil } from '../context/PerfilContext'
 import { getStatusEfetivo } from '../lib/agendamentoStatus'
 import { getEtapaPatio } from '../lib/patioEtapa'
-import { isOSAtrasada } from '../lib/osStatus'
+import { nomeCarro } from '../lib/carro'
 import { useHoje } from './useHoje'
-
-const fmt = (n: number) =>
-  n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+import { reaisInteiro as fmt } from '../lib/dinheiro'
 
 function saudacaoHora(): string {
   const h = new Date().getHours()
@@ -21,47 +20,18 @@ function iniciais(nome: string): string {
   return nome.split(' ').map(w => w[0] ?? '').join('').slice(0, 2).toUpperCase()
 }
 
-function minutosAte(horario: string): number {
-  const [hh, mm] = horario.split(':').map(Number)
-  const agora = new Date()
-  return (hh * 60 + (mm ?? 0)) - (agora.getHours() * 60 + agora.getMinutes())
-}
-
 /** "Hoje" / "Amanhã" / abreviação tipo "Seg, 15" para datas mais distantes. */
 function formatDiaRelativo(dataISO: string, hoje: string): string {
   if (dataISO === hoje) return 'Hoje'
   const amanha = new Date(hoje + 'T12:00:00')
   amanha.setDate(amanha.getDate() + 1)
-  if (dataISO === amanha.toLocaleDateString('sv-SE')) return 'Amanhã'
+  if (dataISO === isoLocal(amanha)) return 'Amanhã'
   const d = new Date(dataISO + 'T12:00:00')
   const diaSemana = d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')
   return `${diaSemana.charAt(0).toUpperCase()}${diaSemana.slice(1)}, ${d.getDate()}`
 }
 
-function tempoAtrasado(dataSaida: string): string {
-  const prazo = new Date(dataSaida + 'T23:59:59')
-  const diff  = Math.floor((Date.now() - prazo.getTime()) / 60000)
-  if (diff < 60)   return `${diff}min`
-  if (diff < 1440) return `${Math.floor(diff / 60)}h`
-  const dias = Math.floor(diff / 1440)
-  return `${dias} dia${dias !== 1 ? 's' : ''}`
-}
-
 // ── Public interfaces ──────────────────────────────────────────────
-
-export type AcaoTema = 'red' | 'amber' | 'blue'
-
-export interface AcaoEspecifica {
-  id: 'atrasada' | 'critico' | 'checkin'
-  badge: string
-  tema: AcaoTema
-  titulo: string
-  descricao: string
-  cta: string
-  onClick: () => void
-  /** Só preenchido para id === 'checkin' — agendamento de origem, usado pelo botão "Dar entrada". */
-  agendamentoId?: string
-}
 
 export interface KpiData {
   label: string
@@ -89,14 +59,17 @@ export interface PulsoData {
   concluido: number
 }
 
-export interface ProximoAgendamentoData {
+export interface AgendaItem {
   id: string
+  /** "Hoje" / "Amanhã" / "Seg, 15" */
   diaLabel: string
+  ehHoje: boolean
   horario: string
-  clienteVeiculo: string
+  /** Já passou da hora e o carro não chegou. */
+  passou: boolean
+  carro: string
+  cliente: string
   servicoNome: string
-  statusLabel: string
-  box: number
 }
 
 // ── Hook ───────────────────────────────────────────────────────────
@@ -126,7 +99,7 @@ export function useHome() {
     for (let i = 6; i >= 0; i--) {
       const d = new Date()
       d.setDate(d.getDate() - i)
-      dias.push(d.toLocaleDateString('sv-SE'))
+      dias.push(isoLocal(d))
     }
 
     const receita = dias.map(d =>
@@ -245,111 +218,33 @@ export function useHome() {
       .sort((a, b) => b.ativo - a.ativo)
   }, [instaladores, ordens])
 
-  // ── Ações específicas ───────────────────────────────────────────
-  const acoes = useMemo((): AcaoEspecifica[] => {
-    const result: AcaoEspecifica[] = []
+  // ── Estoque acabando ────────────────────────────────────────────
+  const criticos = produtos.filter(p => p.quantidade <= p.minimo)
+  const estoqueBaixo = criticos.length > 0 && podeAbrir('/estoque')
+    ? {
+        total: criticos.length,
+        nomes: criticos.slice(0, 3).map(p => p.nome.split(' ').slice(0, 2).join(' ')).join(', ') + (criticos.length > 3 ? '…' : ''),
+      }
+    : null
 
-    // OS atrasada
-    const atrasadas = ordens.filter(o => isOSAtrasada(o))
-    if (atrasadas.length > 0) {
-      const os = atrasadas[0]
-      const v  = veiculos.find(vv => vv.id === os.veiculoId)
-      const tempo = os.dataSaidaPrevista ? tempoAtrasado(os.dataSaidaPrevista) : ''
-      const desc  = v
-        ? `${v.marca} ${v.modelo}${tempo ? ` · prazo estourado há ${tempo}` : ''}`
-        : 'prazo estourado'
-      result.push({
-        id:      'atrasada',
-        badge:   'ATRASADA',
-        tema:    'red',
-        titulo:  `${atrasadas.length} OS atrasada${atrasadas.length > 1 ? 's' : ''}`,
-        descricao: desc,
-        cta:     'Resolver agora',
-        // Uma só: abre ela. Mais de uma: lista já filtrada nas atrasadas.
-        onClick: () => !podeAbrir('/ordens')
-          ? navigate('/patio')
-          : navigate('/ordens', { state: atrasadas.length === 1 ? { openOSId: os.id } : { statusFilter: 'atrasadas' } }),
-      })
-    }
-
-    // Estoque crítico
-    const criticos = produtos.filter(p => p.quantidade <= p.minimo)
-    if (criticos.length > 0) {
-      const nomes = criticos.slice(0, 2).map(p => p.nome.split(' ').slice(0, 2).join(' ')).join(', ')
-      const extra = criticos.length > 2 ? ` e +${criticos.length - 2}` : ''
-      result.push({
-        id:        'critico',
-        badge:     'CRÍTICO',
-        tema:      'amber',
-        titulo:    `${criticos.length} ${criticos.length === 1 ? 'Item em estoque crítico' : 'Itens em estoque crítico'}`,
-        descricao: `${nomes}${extra} abaixo do mínimo`,
-        cta:       'Repor estoque',
-        onClick:   () => navigate('/estoque'),
-      })
-    }
-
-    // Próximo check-in (agendado hoje, status agendado, mais próximo no futuro)
-    const proximo = agendamentos
-      .filter(a => a.data === hoje && getStatusEfetivo(a, ordens) === 'agendado')
-      .sort((a, b) => a.horario.localeCompare(b.horario))
-      .find(a => minutosAte(a.horario) > 0)
-
-    if (proximo) {
-      const mins = minutosAte(proximo.horario)
-      const v    = veiculos.find(vv => vv.id === proximo.veiculoId)
-      const svc  = servicos.find(s => s.id  === proximo.servicoId)
-      const inst = instaladores.find(i => i.id === proximo.instaladorId)
-      const partes = [
-        v    ? `${v.cor} ${v.modelo}`     : null,
-        svc  ? svc.nome                   : null,
-        inst ? inst.nome.split(' ')[0]    : null,
-      ].filter(Boolean)
-      const badge = mins < 60 ? `EM ${mins}MIN` : `EM ${Math.round(mins / 60)}H`
-      result.push({
-        id:        'checkin',
-        badge,
-        tema:      'blue',
-        titulo:    'Próximo check-in',
-        descricao: partes.join(' · '),
-        cta:       'Preparar',
-        onClick:   () => navigate('/agendamento', { state: { openAgendamentoId: proximo.id } }),
-        agendamentoId: proximo.id,
-      })
-    }
-
-    return result
-  }, [ordens, produtos, agendamentos, veiculos, servicos, instaladores, hoje, navigate, podeAbrir])
-
-  // ── Próximo agendamento (qualquer data futura, não só hoje) ──────
-  // Mesma lógica de seleção do card de destaque em useAgendamento.ts
-  // (proximoAgendamento): status efetivo 'agendado' (cobre agendado e
-  // confirmado — getStatusEfetivo não distingue os dois sem OS vinculada),
-  // timestamp >= agora, mais próximo primeiro.
-  const proximoAgendamento = useMemo((): ProximoAgendamentoData | null => {
+  // ── Agenda: quem falta chegar hoje (mesmo se já passou da hora) ──
+  // Sem ninguém hoje, mostra o próximo de qualquer dia. "Agendado" = ainda sem OS.
+  const agenda = useMemo((): AgendaItem[] => {
     const nowHM = agora.toTimeString().slice(0, 5)
-    const candidato = [...agendamentos]
-      .filter(a => getStatusEfetivo(a, ordens) === 'agendado')
-      .filter(a => a.data > hoje || (a.data === hoje && a.horario >= nowHM))
-      .sort((a, b) => (a.data + a.horario).localeCompare(b.data + b.horario))[0]
-
-    if (!candidato) return null
-
-    const cliente = clientes.find(c => c.id === candidato.clienteId)
-    const veic    = veiculos.find(v => v.id === candidato.veiculoId)
-    const servico = servicos.find(s => s.id === candidato.servicoId)
-
-    const clienteVeiculo = [cliente?.nome, veic?.modelo ? `${veic.modelo} ${veic.ano}` : null]
-      .filter(Boolean).join(' · ') || '—'
-
-    return {
-      id:             candidato.id,
-      diaLabel:       formatDiaRelativo(candidato.data, hoje),
-      horario:        candidato.horario,
-      clienteVeiculo,
-      servicoNome:    servico?.nome ?? 'Serviço não definido',
-      statusLabel:    candidato.status === 'confirmado' ? 'Confirmado' : 'Agendado',
-      box:            candidato.box,
-    }
+    const pendentes = agendamentos
+      .filter(a => a.data >= hoje && getStatusEfetivo(a, ordens) === 'agendado' && !ordens.some(o => o.agendamentoId === a.id && o.status !== 'cancelado'))
+      .sort((a, b) => (a.data + a.horario).localeCompare(b.data + b.horario))
+    const deHoje = pendentes.filter(a => a.data === hoje)
+    return (deHoje.length > 0 ? deHoje : pendentes.slice(0, 1)).map(a => ({
+      id:          a.id,
+      diaLabel:    formatDiaRelativo(a.data, hoje),
+      ehHoje:      a.data === hoje,
+      horario:     a.horario,
+      passou:      a.data === hoje && a.horario < nowHM,
+      carro:       nomeCarro(veiculos.find(v => v.id === a.veiculoId)),
+      cliente:     clientes.find(c => c.id === a.clienteId)?.nome ?? '',
+      servicoNome: servicos.find(x => x.id === a.servicoId)?.nome ?? '',
+    }))
   }, [agendamentos, ordens, clientes, veiculos, servicos, hoje, agora])
 
   // ── Return ──────────────────────────────────────────────────────
@@ -360,9 +255,16 @@ export function useHome() {
   return {
     saudacao:          `${saudacaoHora()}, ${nomePerfil}`,
     dataHojeLabel,
-    totalAtencao:      acoes.length,
-    acoes,
     kpis,
+    // Celular: os quatro números em dois cartões
+    resumo: verFinanceiro ? {
+      hojeStr:        fmt(receitaHoje),
+      ontemStr:       fmt(receitaOntem),
+      concluidasHoje,
+      mesNome:        agora.toLocaleDateString('pt-BR', { month: 'long' }),
+    } : null,
+    concluidasHoje,
+    estoqueBaixo,
     mostrarMeta:       verFinanceiro,
     metaMes,
     metaVazia,
@@ -372,7 +274,7 @@ export function useHome() {
     faltamStr:         fmt(faltam),
     diasRestantes,
     equipe,
-    proximoAgendamento,
+    agenda,
     // Undefined = a pessoa não tem essa tela: o cartão fica só de leitura
     irParaAgendamento: podeAbrir('/agendamento') ? () => navigate('/agendamento') : undefined,
     abrirAgendamento:  podeAbrir('/agendamento')
@@ -380,7 +282,7 @@ export function useHome() {
       : undefined,
     irParaEquipe:      podeAbrir('/equipe') ? (aba: 'equipe' | 'metas') => navigate('/equipe', { state: { aba } }) : undefined,
     irParaFinanceiro:  () => navigate('/financeiro'),
-    irParaNovaOS:      () => navigate('/ordens', { state: { novaOS: true } }),
+    irParaEstoque:     () => navigate('/estoque', { state: { filtro: 'acabando' } }),
     irParaMetas:       () => navigate('/configuracoes#meta'),
   }
 }

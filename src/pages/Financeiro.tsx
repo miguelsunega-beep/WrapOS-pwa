@@ -1,452 +1,299 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import {
-  ArrowUpRight, ArrowDownRight,
-  Plus, Trash2, BarChart2, Eye, EyeOff,
-  ChevronDown, ChevronUp, Download,
-} from 'lucide-react'
-import { Card } from '../components/Card'
-import { Badge } from '../components/Badge'
-import { Button } from '../components/Button'
-import { ActionButton } from '../components/ActionButton'
-import { Modal } from '../components/Modal'
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, Legend,
-} from 'recharts'
+import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronRight, Download, Eye, EyeOff, Minus, Plus, Printer, Trash2 } from 'lucide-react'
 import { Relatorios } from './Relatorios'
-import { FinanceiroMobile } from '../components/FinanceiroMobile'
+import { AReceber } from '../components/AReceber'
+import { Button } from '../components/Button'
+import { CampoBusca, Filtros } from '../components/Filtros'
+import { LancamentoModal } from '../components/LancamentoModal'
+import { ListaBarras } from '../components/ListaBarras'
+import { Modal } from '../components/Modal'
 import { ReceberPagamentoModal } from '../components/ReceberPagamentoModal'
-import { useFinanceiro } from '../hooks/useFinanceiro'
+import { useFinanceiro, type LancamentoEnriquecido } from '../hooks/useFinanceiro'
 import { useIsMobile } from '../hooks/useBreakpoint'
+import { imprimir } from '../utils/imprimir'
 import { usePerfil } from '../context/PerfilContext'
+
+const POR_VEZ = 40
+const CARTAO  = 'rounded-[14px] bg-surface-700 border border-ui-border shadow-card'
+
+const ABAS = [
+  { key: 'lancamentos', label: 'Lançamentos' },
+  { key: 'relatorios',  label: 'Relatórios'  },
+] as const
 
 export function Financeiro() {
   const fin = useFinanceiro()
-  const {
-    meses, mesSel, setMesSel,
-    aba, setAba,
-    kpisOcultos, setKpisOcultos,
-    kpisFinanceiro,
-    aReceber, aReceberStr,
-    chartData,
-    gridColor, tickColor, tooltipBg, tooltipBrd, tooltipLabel, tooltipItem, fmt,
-    lancOrdenados,
-    exportarCsv,
-    deletarLancamentoById,
-    form, setForm,
-    categorias,
-    FORMAS_PAGAMENTO,
-    setTipo,
-    salvarLancamento,
-    resetForm,
-    ordensPendentes,
-    confirmarRecebimentoOS,
-  } = fin
   const isMobile = useIsMobile()
   const { podeAbrir } = usePerfil()
-
-  const [aReceberExpandido, setAReceberExpandido] = useState(false)
-  const [modalOpen,   setModalOpen]  = useState(false)
-  const [confirmar,   setConfirmar]  = useState<string | null>(null)
-
-  const handleSalvar = () => {
-    if (!salvarLancamento()) return false
-    setModalOpen(false)
-  }
-
-  const closeModal = () => { setModalOpen(false); resetForm() }
-
-  const abrirNovo = (tipo: 'entrada' | 'saida') => {
-    resetForm()
-    setTipo(tipo)
-    setModalOpen(true)
-  }
-
-  // Atalho "Lançar no caixa" do botão "+" do celular
   const location = useLocation()
   const navigate = useNavigate()
+
+  const [lancando, setLancando]       = useState(false)
+  const [excluindo, setExcluindo]     = useState<LancamentoEnriquecido | null>(null)
+  const [linhaAberta, setLinhaAberta] = useState<string | null>(null)
+  const [limite, setLimite]           = useState(POR_VEZ)
+
+  const lancar = (tipo: 'entrada' | 'saida') => { fin.abrirForm(tipo); setLancando(true) }
+
+  // Atalho "Caixa" do botão "+" do celular
   useEffect(() => {
     const state = location.state as { novoLancamento?: boolean } | null
     if (!state?.novoLancamento) return
-    setAba('lancamentos')
-    abrirNovo('entrada')
+    fin.setAba('lancamentos')
+    lancar('saida')
     // Consome o atalho: sem isso, recarregar a página abriria o formulário de novo.
     navigate(location.pathname, { replace: true })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key])
 
+  useEffect(() => { setLimite(POR_VEZ); setLinhaAberta(null) }, [fin.filtro, fin.busca, fin.mesSel])
+
   const abrirOS = podeAbrir('/ordens') ? (osId: string) => navigate('/ordens', { state: { openOSId: osId } }) : undefined
+  const oculto  = fin.kpisOcultos ? 'blur-md select-none pointer-events-none' : ''
+  const naLista = fin.aba === 'lancamentos'
 
-  const handleDelete = () => {
-    if (!confirmar) return
-    deletarLancamentoById(confirmar)
-    setConfirmar(null)
-  }
+  /** Lançado na mão some na hora (dá pra desfazer); o que veio de uma OS pergunta antes. */
+  const excluir = (l: LancamentoEnriquecido) => { if (l.osId) setExcluindo(l); else fin.deletarLancamentoById(l.id) }
 
-  const inputCls = 'w-full bg-surface-700 border border-ui-border rounded-lg px-3 py-2 text-sm text-ui-text placeholder-gray-500 focus:outline-none focus:border-accent/50 transition-colors'
-  const labelCls = 'block text-xs font-medium text-gray-400 mb-1.5'
+  const visiveis = fin.lista.slice(0, limite)
 
-  // ── Pedaços usados no computador e no celular ─────────────────
-  const grafico = (
-    <Card>
-      <div className="flex items-start justify-between mb-5">
-        <div>
-          <h2 className="text-sm font-semibold text-ui-text">Fluxo de Caixa — Últimos 6 Meses</h2>
-          <p className="text-gray-600 text-xs mt-0.5">Receita vs. Despesas</p>
-        </div>
+  // ── Pedaços ─────────────────────────────────────────────────────
+  const mes = (
+    <label className="relative inline-flex items-center text-accent md:rounded-[10px] md:border md:border-ui-border md:bg-surface-700 md:text-ui-text md:pl-3.5 md:pr-3">
+      <select
+        value={fin.mesSel}
+        onChange={e => fin.setMesSel(e.target.value)}
+        aria-label="Mês"
+        className="appearance-none bg-transparent h-9 md:h-10 pr-6 font-bold md:text-[14px] cursor-pointer outline-none"
+      >
+        {fin.meses.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+      </select>
+      <ChevronDown size={17} strokeWidth={2.2} className="absolute right-0 md:right-3 pointer-events-none" />
+    </label>
+  )
+
+  const abas = (
+    <div className="grid grid-cols-2 gap-0.5 p-[3px] rounded-[13px] bg-surface-500 md:w-[300px] print:hidden">
+      {ABAS.map(a => (
+        <button
+          key={a.key}
+          onClick={() => fin.setAba(a.key)}
+          aria-pressed={fin.aba === a.key}
+          className={`h-[38px] rounded-[10px] text-[14px] font-bold transition-colors ${
+            fin.aba === a.key ? 'bg-surface-800 text-ui-text shadow-sm' : 'text-gray-400'}`}
+        >
+          {a.label}
+        </button>
+      ))}
+    </div>
+  )
+
+  const numeros = (
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-4">
+      {fin.kpisFinanceiro.map(k => {
+        const ligado = k.filtro !== undefined && fin.filtro === k.filtro
+        const cor = k.tom === 'ok' ? 'text-emerald-400' : k.tom === 'danger' ? 'text-red-400' : 'text-gray-400'
+        return (
+          <button
+            key={k.label}
+            type="button"
+            aria-pressed={k.filtro ? ligado : undefined}
+            onClick={() => {
+              if (k.filtro) fin.setFiltro(ligado ? 'tudo' : k.filtro)
+              else if (k.label === 'Ticket médio') fin.setAba('relatorios')
+              else fin.setFiltro('tudo')
+            }}
+            className={`${CARTAO} px-3.5 py-3 md:p-4 min-w-0 text-left transition-colors md:hover:border-gray-500 ${ligado ? '!border-accent' : ''}`}
+          >
+            <p className={`flex items-center gap-1.5 text-[13px] md:text-[14px] font-semibold ${cor}`}>
+              {k.tom === 'ok'     && <ArrowUpRight size={16} strokeWidth={2.4} />}
+              {k.tom === 'danger' && <ArrowDownRight size={16} strokeWidth={2.4} />}
+              {k.label}
+            </p>
+            <p className={`mt-0.5 md:mt-1 text-[22px] md:text-[26px] font-extrabold tracking-tight leading-snug truncate ${k.value < 0 ? 'text-red-400' : 'text-ui-text'} ${oculto}`}>
+              {k.valueStr}
+            </p>
+            <p className="max-md:hidden mt-1 text-[13px] text-gray-500 truncate">{k.detalhe}</p>
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  const linha = (l: LancamentoEnriquecido) => {
+    const entrada = l.tipo === 'entrada'
+    const aberta  = linhaAberta === l.id
+    const abrir   = l.osId && abrirOS ? () => abrirOS(l.osId!) : undefined
+    const icone = (
+      <span className={`w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 ${entrada ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
+        {entrada ? <ArrowUpRight size={18} strokeWidth={2.2} /> : <ArrowDownRight size={18} strokeWidth={2.2} />}
+      </span>
+    )
+    const texto = (
+      <span className="min-w-0">
+        <span className={`block text-[15px] font-bold leading-snug text-ui-text ${aberta ? '' : 'truncate'}`}>{l.titulo}</span>
+        <span className={`block text-[13px] text-gray-500 ${aberta ? '' : 'truncate'}`}>{l.detalhe}</span>
+      </span>
+    )
+    const valor = (
+      <span className={`text-[15px] font-extrabold whitespace-nowrap tabular-nums ${entrada ? 'text-emerald-400' : 'text-red-400'} ${oculto}`}>{l.valorFormatado}</span>
+    )
+
+    if (!isMobile) return (
+      <div key={l.id} className="flex items-center border-t border-ui-border hover:bg-surface-600 transition-colors">
+        <button
+          type="button" onClick={abrir} disabled={!abrir} title={abrir ? 'Abrir a OS' : undefined}
+          className="flex-1 min-w-0 grid grid-cols-[36px_minmax(0,1fr)_auto_16px] items-center gap-3 pl-4 pr-1 py-2.5 text-left"
+        >
+          {icone}{texto}{valor}
+          {abrir ? <ChevronRight size={16} className="text-gray-600" /> : <span />}
+        </button>
+        <button type="button" onClick={() => excluir(l)} aria-label={`Excluir ${l.titulo}`} title="Excluir" className="w-10 h-10 mr-2 rounded-lg flex items-center justify-center text-gray-600 hover:text-red-400 hover:bg-red-500/10 transition-colors">
+          <Trash2 size={16} />
+        </button>
       </div>
-      <ResponsiveContainer width="100%" height={220}>
-        <BarChart data={chartData} barSize={18} barGap={4} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-          <XAxis dataKey="mes" tick={{ fill: tickColor, fontSize: 11 }} axisLine={false} tickLine={false} />
-          <YAxis
-            tick={{ fill: tickColor, fontSize: 10 }}
-            axisLine={false}
-            tickLine={false}
-            tickFormatter={(v: number) => `R$${(v / 1000).toFixed(0)}k`}
-            width={46}
-          />
-          <Tooltip
-            contentStyle={{ background: tooltipBg, border: `1px solid ${tooltipBrd}`, borderRadius: 10 }}
-            labelStyle={{ color: tooltipLabel, fontSize: 11 }}
-            itemStyle={{ color: tooltipItem, fontSize: 12 }}
-            formatter={(v: number) => fmt(v)}
-          />
-          <Legend wrapperStyle={{ fontSize: 11, color: '#6b7280' }} />
-          <Bar dataKey="receita" name="Receita" fill="#10b981" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="despesa" name="Despesas" fill="#E94560" radius={[4, 4, 0, 0]} />
-        </BarChart>
-      </ResponsiveContainer>
-    </Card>
-  )
+    )
 
-  const modais = (
-    <>
-      {/* Receber OS com a taxa da maquininha (só abre se a loja configurou) */}
-      <ReceberPagamentoModal os={fin.recebendoOS} onClose={fin.fecharRecebimento} />
-      {/* Modal Novo Lançamento */}
-      <Modal isOpen={modalOpen} onClose={closeModal} title="Novo Lançamento" size="md">
-        <div className="space-y-4">
-          {/* Tipo toggle */}
-          <div>
-            <label className={labelCls}>Tipo</label>
-            <div className="grid grid-cols-2 gap-2">
-              {(['entrada', 'saida'] as const).map(t => (
-                <button
-                  key={t}
-                  onClick={() => setTipo(t)}
-                  className={`py-2 rounded-lg text-sm font-medium border transition-all ${
-                    form.tipo === t
-                      ? t === 'entrada'
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
-                        : 'bg-red-500/15 border-red-500/40 text-red-400'
-                      : 'border-ui-border text-gray-500 hover:text-gray-300'
-                  }`}
-                >
-                  {t === 'entrada' ? '▲ Entrada' : '▼ Saída'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Categoria */}
-          <div>
-            <label className={labelCls}>Categoria</label>
-            <select
-              value={form.categoria}
-              onChange={e => setForm(p => ({ ...p, categoria: e.target.value }))}
-              className={inputCls}
-            >
-              {categorias.map(c => <option key={c}>{c}</option>)}
-            </select>
-          </div>
-
-          {/* Descrição */}
-          <div>
-            <label className={labelCls}>Descrição <span className="text-accent">*</span></label>
-            <input
-              value={form.descricao}
-              onChange={e => setForm(p => ({ ...p, descricao: e.target.value }))}
-              placeholder="Ex: Pagamento OS #1090 — João Silva"
-              className={inputCls}
-            />
-          </div>
-
-          {/* Valor + Data */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>Valor (R$) <span className="text-accent">*</span></label>
-              <input
-                type="number"
-                min={0}
-                step={0.01}
-                value={form.valor}
-                onChange={e => setForm(p => ({ ...p, valor: e.target.value }))}
-                placeholder="0,00"
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>Data</label>
-              <input
-                type="date"
-                value={form.data}
-                onChange={e => setForm(p => ({ ...p, data: e.target.value }))}
-                className={inputCls}
-              />
-            </div>
-          </div>
-
-          {/* Forma de pagamento */}
-          <div>
-            <label className={labelCls}>Forma de Pagamento</label>
-            <select
-              value={form.formaPagamento}
-              onChange={e => setForm(p => ({ ...p, formaPagamento: e.target.value }))}
-              className={inputCls}
-            >
-              {FORMAS_PAGAMENTO.map(f => <option key={f}>{f}</option>)}
-            </select>
-          </div>
-
-          {/* Actions */}
-          <div className="flex justify-end gap-2 pt-1 border-t border-ui-border">
-            <Button variant="secondary" onClick={closeModal}>Cancelar</Button>
-            <ActionButton onClick={handleSalvar}>Salvar Lançamento</ActionButton>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Delete confirm modal */}
-      <Modal isOpen={!!confirmar} onClose={() => setConfirmar(null)} title="Excluir Lançamento" size="sm">
-        <p className="text-sm text-gray-400 mb-5">
-          Tem certeza que deseja excluir este lançamento? Essa ação não pode ser desfeita.
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => setConfirmar(null)}>Cancelar</Button>
-          <Button variant="danger" onClick={handleDelete}>Excluir</Button>
-        </div>
-      </Modal>
-    </>
-  )
-
-  if (isMobile) {
     return (
-      <>
-        <FinanceiroMobile fin={fin} grafico={grafico} onNovo={abrirNovo} onExcluir={setConfirmar} onAbrirOS={abrirOS} />
-        {modais}
-      </>
+      <div key={l.id} className="border-t border-ui-border">
+        <button type="button" onClick={() => setLinhaAberta(aberta ? null : l.id)} aria-expanded={aberta} className="w-full grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-2.5 text-left">
+          {icone}{texto}{valor}
+        </button>
+        {aberta && (
+          <div className="px-3.5 pb-3 flex justify-end gap-2">
+            {abrir && <button type="button" onClick={abrir} className="h-11 px-4 rounded-xl text-[14px] font-bold bg-surface-600 text-ui-text">Abrir a OS</button>}
+            <button type="button" onClick={() => excluir(l)} className="h-11 px-3.5 rounded-xl flex items-center gap-2 text-[14px] font-bold bg-red-500/10 text-red-400">
+              <Trash2 size={17} /> Excluir
+            </button>
+          </div>
+        )}
+      </div>
     )
   }
 
-  return (
-    <div>
-      {/* Header — always visible */}
-      <div className="p-6 pb-0">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-xl font-bold text-ui-text">Financeiro</h1>
-            <p className="text-gray-500 text-xs mt-0.5">Receitas, despesas e fluxo de caixa</p>
-          </div>
-          {aba === 'lancamentos' && (
-            <div className="flex items-center gap-2">
-              <select
-                value={mesSel}
-                onChange={e => setMesSel(e.target.value)}
-                className="bg-surface-700 border border-ui-border text-sm text-gray-400 rounded-lg px-3 py-2 focus:border-accent/50 transition-colors"
-              >
-                {meses.map(m => (
-                  <option key={m.value} value={m.value}>{m.label}</option>
-                ))}
-              </select>
-              <Button variant="secondary" onClick={exportarCsv}>
-                <Download size={15} />
-                Exportar CSV
-              </Button>
-              <Button onClick={() => setModalOpen(true)}>
-                <Plus size={15} />
-                Novo Lançamento
-              </Button>
-            </div>
+  const lista = (
+    <section className={`${CARTAO} overflow-hidden`}>
+      <div className="px-3.5 md:px-4 py-3 space-y-3">
+        <div className="flex items-center gap-3 max-md:flex-wrap">
+          <Filtros
+            opcoes={[
+              { valor: 'tudo',    label: 'Tudo',   total: fin.totais.tudo    },
+              { valor: 'entrada', label: 'Entrou', total: fin.totais.entrada },
+              { valor: 'saida',   label: 'Saiu',   total: fin.totais.saida   },
+            ]}
+            filtro={fin.filtro}
+            onFiltro={fin.setFiltro}
+          />
+          {(fin.totais.tudo > 8 || fin.busca) && (
+            <CampoBusca valor={fin.busca} onChange={fin.setBusca} placeholder="Cliente, descrição ou valor" className="md:ml-auto md:max-w-[280px]" />
           )}
         </div>
+      </div>
+      {visiveis.map(linha)}
+      {fin.lista.length === 0 && (
+        <p className="px-4 py-10 text-center text-[14px] text-gray-500 border-t border-ui-border">
+          {fin.busca ? `Nada com “${fin.busca.trim()}” neste mês.` : 'Nada lançado neste mês.'}
+        </p>
+      )}
+      {fin.lista.length > limite && (
+        <button type="button" onClick={() => setLimite(n => n + POR_VEZ)} className="w-full h-12 border-t border-ui-border text-[14px] font-bold text-accent">
+          Ver mais {Math.min(POR_VEZ, fin.lista.length - limite)}
+        </button>
+      )}
+    </section>
+  )
 
-        {/* Tab switcher */}
-        <div className="flex gap-1 border-b border-ui-border">
-          {([
-            { key: 'lancamentos' as const, label: 'Lançamentos' },
-            { key: 'relatorios'  as const, label: 'Relatórios'  },
-          ]).map(tab => (
+  const receber = (
+    <AReceber pendentes={fin.ordensPendentes} total={fin.aReceberStr} oculto={oculto} onRecebi={fin.confirmarRecebimentoOS} onAbrirOS={abrirOS} />
+  )
+
+  return (
+    <div className="px-4 pt-3.5 pb-6 md:p-6 space-y-3 md:space-y-5 print:p-0">
+      {/* Título, mês e ações */}
+      <div className="flex items-start md:items-center gap-1 md:gap-2.5 print:hidden">
+        <div className="flex-1 min-w-0">
+          <h1 className="text-2xl font-extrabold tracking-tight leading-tight text-ui-text">Financeiro</h1>
+          {isMobile && naLista && mes}
+        </div>
+        {naLista && (
+          <>
+            {!isMobile && mes}
             <button
-              key={tab.key}
-              onClick={() => setAba(tab.key)}
-              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${
-                aba === tab.key
-                  ? 'border-accent text-accent'
-                  : 'border-transparent text-gray-500 hover:text-gray-300'
-              }`}
+              onClick={() => fin.setKpisOcultos(o => !o)}
+              aria-label={fin.kpisOcultos ? 'Mostrar valores' : 'Ocultar valores'}
+              title={fin.kpisOcultos ? 'Mostrar valores' : 'Ocultar valores'}
+              className="w-11 h-11 md:w-10 md:h-10 rounded-[10px] flex items-center justify-center text-gray-400 md:border md:border-ui-border md:bg-surface-700 md:hover:bg-surface-600"
             >
-              {tab.key === 'relatorios' && <BarChart2 size={14} />}
-              {tab.label}
+              {fin.kpisOcultos ? <EyeOff size={isMobile ? 22 : 18} strokeWidth={1.8} /> : <Eye size={isMobile ? 22 : 18} strokeWidth={1.8} />}
             </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Relatórios tab */}
-      {aba === 'relatorios' && <Relatorios />}
-
-      {/* Lançamentos tab */}
-      {aba === 'lancamentos' && (
-      <div className="p-6 space-y-5">
-
-      {/* KPIs */}
-      <div>
-        {/* Barra de privacidade — olho discreto acima dos KPIs */}
-        <div className="flex justify-end mb-2">
-          <button
-            onClick={() => setKpisOcultos(o => !o)}
-            className="flex items-center gap-1.5 text-[11px] text-gray-500 hover:text-gray-300 transition-colors px-2 py-1 rounded-lg hover:bg-surface-600/40"
-            title={kpisOcultos ? 'Mostrar valores' : 'Ocultar valores'}
-          >
-            {kpisOcultos ? <EyeOff size={13} /> : <Eye size={13} />}
-            {kpisOcultos ? 'Mostrar valores' : 'Ocultar valores'}
-          </button>
-        </div>
-
-        <div className="grid grid-cols-4 gap-4">
-          {kpisFinanceiro.map(item => {
-            const Icon = item.icon
-            return (
-              <Card key={item.label}>
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-[11px] text-gray-500 font-medium uppercase tracking-wider">{item.label}</p>
-                    <p
-                      className={`text-2xl font-bold mt-2 transition-all duration-200 ${item.value < 0 ? 'text-red-400' : 'text-ui-text'} ${
-                        kpisOcultos ? 'blur-md select-none pointer-events-none' : ''
-                      }`}
-                    >
-                      {item.valueStr}
-                    </p>
-                    <p className="text-[11px] text-gray-600 mt-1.5">{item.subtitle}</p>
-                  </div>
-                  <div className={`w-9 h-9 ${item.bg} rounded-xl flex items-center justify-center shrink-0`}>
-                    <Icon size={17} className={item.color} />
-                  </div>
-                </div>
-              </Card>
-            )
-          })}
-        </div>
-
-        {aReceber > 0 && (
-          <div className="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/8 overflow-hidden transition-all duration-300">
-            <div
-              className="flex items-center justify-between px-4 py-3 cursor-pointer select-none hover:bg-amber-500/5 transition-colors"
-              onClick={() => setAReceberExpandido(!aReceberExpandido)}
+            <button
+              onClick={fin.exportarCsv}
+              aria-label="Baixar planilha"
+              title="Baixar planilha"
+              className="w-11 h-11 max-md:-mr-2 md:w-10 md:h-10 rounded-[10px] flex items-center justify-center text-gray-400 md:border md:border-ui-border md:bg-surface-700 md:hover:bg-surface-600"
             >
-              <div className="flex items-center gap-2">
-                <ArrowDownRight size={15} className="text-amber-400" />
-                <div>
-                  <p className="text-xs font-semibold text-amber-400 flex items-center gap-1">
-                    A Receber
-                    {aReceberExpandido ? <ChevronUp size={14} className="opacity-75" /> : <ChevronDown size={14} className="opacity-75" />}
-                  </p>
-                  <p className="text-[11px] text-gray-500 mt-0.5">valores entregues e ainda não recebidos</p>
-                </div>
+              <Download size={isMobile ? 22 : 18} strokeWidth={1.8} />
+            </button>
+            {!isMobile && <Button onClick={() => lancar('saida')} className="h-10"><Plus size={16} strokeWidth={2.4} /> Lançar no caixa</Button>}
+          </>
+        )}
+        {!naLista && (
+          <button
+            onClick={() => imprimir('imprimindo-relatorio')}
+            aria-label="Imprimir ou salvar em PDF"
+            title="Imprimir ou salvar em PDF"
+            className="w-11 h-11 max-md:-mr-2 md:w-10 md:h-10 rounded-[10px] flex items-center justify-center text-gray-400 md:border md:border-ui-border md:bg-surface-700 md:hover:bg-surface-600"
+          >
+            <Printer size={isMobile ? 22 : 18} strokeWidth={1.8} />
+          </button>
+        )}
+      </div>
+
+      {abas}
+
+      {!naLista ? <Relatorios /> : (
+        <>
+          {numeros}
+          {isMobile ? (
+            <>
+              {receber}
+              <div className="grid grid-cols-2 gap-2.5">
+                <button onClick={() => lancar('saida')} className="h-12 rounded-xl bg-surface-700 border border-[color:var(--wrap-border2)] flex items-center justify-center gap-2 text-[15px] font-bold text-ui-text active:bg-surface-600">
+                  <Minus size={20} strokeWidth={2.6} className="text-red-400" /> Lançar saída
+                </button>
+                <button onClick={() => lancar('entrada')} className="h-12 rounded-xl bg-surface-700 border border-[color:var(--wrap-border2)] flex items-center justify-center gap-2 text-[15px] font-bold text-ui-text active:bg-surface-600">
+                  <Plus size={20} strokeWidth={2.6} className="text-emerald-400" /> Lançar entrada
+                </button>
               </div>
-              <p className={`text-lg font-bold text-amber-400 ${kpisOcultos ? 'blur-md select-none pointer-events-none' : ''}`}>
-                {aReceberStr}
-              </p>
+              {lista}
+            </>
+          ) : (
+            <div className={fin.ordensPendentes.length > 0 || fin.saidasPorCategoria.length > 0 ? 'grid grid-cols-[minmax(0,1fr)_360px] gap-5 items-start' : ''}>
+              {lista}
+              <div className="space-y-5">
+                {receber}
+                {fin.saidasPorCategoria.length > 0 && (
+                  <section className={`${CARTAO} p-4`}>
+                    <h2 className="text-[16px] font-extrabold text-ui-text mb-3">Pra onde foi</h2>
+                    <ListaBarras itens={fin.saidasPorCategoria} oculto={oculto} />
+                  </section>
+                )}
+              </div>
             </div>
-
-            {aReceberExpandido && (
-              <div className="border-t border-amber-500/15 divide-y divide-amber-500/10 px-4 pb-2 max-h-60 overflow-y-auto">
-                {ordensPendentes.map(os => (
-                  <div key={os.id} className="py-2.5 flex items-center justify-between text-xs text-gray-300">
-                    <button onClick={() => abrirOS?.(os.id)} disabled={!abrirOS} className="text-left enabled:hover:underline">
-                      <p className="font-semibold text-amber-400/90">OS #{os.numero}</p>
-                      <p className="text-gray-500 text-[11px] mt-0.5">{os.clienteNome}</p>
-                    </button>
-                    <div className="flex items-center gap-4">
-                      <span className={`font-bold ${kpisOcultos ? 'blur-sm select-none pointer-events-none' : ''}`}>
-                        {os.valorFormatado}
-                      </span>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          confirmarRecebimentoOS(os.id)
-                        }}
-                        className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-all cursor-pointer"
-                      >
-                        Confirmar recebimento
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Chart */}
-      {grafico}
-
-      {/* Lançamentos */}
-      <Card padding={false}>
-        <div className="px-5 py-4 border-b border-ui-border flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-ui-text">Lançamentos do Mês</h2>
-          <span className="text-xs text-gray-500">{lancOrdenados.length} registro{lancOrdenados.length !== 1 ? 's' : ''}</span>
-        </div>
-        {lancOrdenados.length === 0 ? (
-          <div className="px-5 py-10 text-center text-gray-600 text-sm">
-            Nenhum lançamento neste mês.
-          </div>
-        ) : (
-          <div className="divide-y divide-ui-border">
-            {lancOrdenados.map(l => (
-              <div key={l.id} className="group px-5 py-3.5 flex items-center gap-4 hover:bg-surface-600/40 transition-colors">
-                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${l.tipo === 'entrada' ? 'bg-emerald-500/10' : 'bg-red-500/10'}`}>
-                  {l.tipo === 'entrada'
-                    ? <ArrowUpRight size={14} className="text-emerald-400" />
-                    : <ArrowDownRight size={14} className="text-red-400" />}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-gray-300 truncate">{l.descricao}</p>
-                  <p className="text-[11px] text-gray-600 mt-0.5">
-                    {l.dataFmt} · {l.categoria} · {l.formaPagamento}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="text-right">
-                    <p className={`text-sm font-bold ${l.tipo === 'entrada' ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {l.valorFormatado}
-                    </p>
-                    <Badge
-                      label={l.tipo === 'entrada' ? 'Receita' : 'Despesa'}
-                      variant={l.tipo === 'entrada' ? 'success' : 'danger'}
-                    />
-                  </div>
-                  <button
-                    onClick={() => setConfirmar(l.id)}
-                    className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-red-500/10 text-gray-600 hover:text-red-400 transition-all"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      </div>
+          )}
+        </>
       )}
 
-      {modais}
+      <LancamentoModal fin={fin} aberto={lancando} onClose={() => setLancando(false)} />
+      <ReceberPagamentoModal os={fin.recebendoOS} onClose={fin.fecharRecebimento} />
+      <Modal isOpen={excluindo !== null} onClose={() => setExcluindo(null)} title="Excluir lançamento" size="sm">
+        <p className="text-[15px] text-ui-text">Esse valor veio de uma OS. Ele sai do caixa, mas a OS continua marcada como paga.</p>
+        <div className="grid grid-cols-2 gap-2.5 mt-5">
+          <Button variant="secondary" className="h-12" onClick={() => setExcluindo(null)}>Voltar</Button>
+          <Button variant="danger" className="h-12" onClick={() => { if (excluindo) fin.deletarLancamentoById(excluindo.id); setExcluindo(null) }}>Excluir</Button>
+        </div>
+      </Modal>
     </div>
   )
 }

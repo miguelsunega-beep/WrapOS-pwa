@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { Instalador } from '../types'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -34,23 +35,7 @@ function paraLinha(id: string, lojaId: string, i: Omit<Instalador, 'id'>) {
 export function useInstaladoresSupabase(lojaId: string) {
   const [instaladores, setInstaladores] = useState<Instalador[]>([])
 
-  useEffect(() => {
-    let cancelado = false
-
-    async function carregar() {
-      const { data, error } = await supabase.from('instaladores').select('*').eq('lojaId', lojaId)
-      if (cancelado) return
-
-      if (error) {
-        toast.error('Não foi possível carregar os instaladores. Verifique sua conexão.')
-        return
-      }
-      setInstaladores((data ?? []).map(normalizarInstalador))
-    }
-
-    carregar()
-    return () => { cancelado = true }
-  }, [lojaId])
+  useListaDaLoja({ tabela: 'instaladores', lojaId, lista: instaladores, setLista: setInstaladores, normalizar: normalizarInstalador })
 
   const adicionarInstalador = (i: Omit<Instalador, 'id'>): void => {
     const id = uid()

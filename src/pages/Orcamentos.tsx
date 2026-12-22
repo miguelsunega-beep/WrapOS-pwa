@@ -83,7 +83,7 @@ export function Orcamentos() {
         <button
           onClick={abrirNovo}
           className="h-10 px-3.5 md:px-4 rounded-xl text-[14px] font-bold text-white flex items-center gap-1.5 shrink-0 shadow-sm"
-          style={{ background: 'var(--wrap-accent)' }}
+          style={{ background: 'var(--wrap-accent-fundo)' }}
         >
           <Plus size={17} strokeWidth={2.4} /> {isMobile ? 'Novo' : 'Novo orçamento'}
         </button>
@@ -97,7 +97,7 @@ export function Orcamentos() {
           onClick={() => navigate('/configuracoes')}
           className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-left bg-surface-700 border-ui-border"
         >
-          <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: 'rgb(var(--wrap-accent-rgb) / 0.12)', color: 'var(--wrap-accent)' }}>
+          <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.12)', color: 'var(--wrap-accent)' }}>
             <ImagePlus size={18} />
           </span>
           <span className="min-w-0 flex-1">
@@ -121,7 +121,7 @@ export function Orcamentos() {
               <button
                 onClick={abrirNovo}
                 className="mt-5 h-12 px-5 rounded-xl text-[15px] font-bold text-white inline-flex items-center gap-2"
-                style={{ background: 'var(--wrap-accent)' }}
+                style={{ background: 'var(--wrap-accent-fundo)' }}
               >
                 <FileText size={18} /> Fazer o primeiro orçamento
               </button>
@@ -146,7 +146,7 @@ export function Orcamentos() {
                     className={`h-9 px-3.5 rounded-full text-[13px] font-bold whitespace-nowrap border transition-colors ${
                       ativo ? 'text-white border-transparent' : 'bg-surface-700 text-ui-text border-ui-border'
                     }`}
-                    style={ativo ? { background: 'var(--wrap-accent)' } : undefined}
+                    style={ativo ? { background: 'var(--wrap-accent-fundo)' } : undefined}
                   >
                     {f.label} <span className={ativo ? 'text-white/80' : 'text-gray-500'}>{contagem[f.id]}</span>
                   </button>
@@ -202,7 +202,7 @@ export function Orcamentos() {
                 <thead>
                   <tr className="border-b border-ui-border">
                     {['Nº', 'Cliente', 'Serviços', 'Emitido', 'Situação', 'Total'].map(h => (
-                      <th key={h} className={`py-2.5 px-4 text-[10px] font-semibold text-gray-600 uppercase tracking-wider ${h === 'Total' ? 'text-right' : 'text-left'}`}>{h}</th>
+                      <th key={h} className={`py-2.5 px-4 text-[12px] font-semibold text-gray-500 ${h === 'Total' ? 'text-right' : 'text-left'}`}>{h}</th>
                     ))}
                   </tr>
                 </thead>

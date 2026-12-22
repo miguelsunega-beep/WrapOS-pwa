@@ -1,6 +1,16 @@
-import type { OrdemServico } from '../types'
+import type { OrdemServico, StatusOS } from '../types'
 
-const ATIVAS = ['em_andamento', 'aguardando_material', 'aguardando_aprovacao'] as const
+/** Nome de cada etapa na tela. Um só pro sistema inteiro (antes o mesmo estado tinha 2 ou 3 nomes). */
+export const STATUS_OS_LABEL: Record<StatusOS, string> = {
+  checkin:              'Chegou',
+  em_andamento:         'Em execução',
+  aguardando_material:  'Aguardando material',
+  aguardando_aprovacao: 'Aguardando aprovação',
+  concluido:            'Concluído',
+  cancelado:            'Cancelado',
+}
+
+const ATIVAS = ['checkin', 'em_andamento', 'aguardando_material', 'aguardando_aprovacao'] as const
 
 /** OS está atrasada se tem entrega prevista no passado e ainda não foi concluída/cancelada. */
 export function isOSAtrasada(

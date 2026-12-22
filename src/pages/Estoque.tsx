@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
-  Package, AlertTriangle, Plus, Pencil, PackagePlus, PackageMinus, Trash2,
-  Search, History, ChevronDown, MoreHorizontal, Minus,
+  Package, Plus, Pencil, PackagePlus, PackageMinus, Trash2, History, ChevronDown, Minus,
 } from 'lucide-react'
 import { Card } from '../components/Card'
 import { Badge } from '../components/Badge'
@@ -9,9 +9,10 @@ import { Button } from '../components/Button'
 import { ActionButton } from '../components/ActionButton'
 import { Modal } from '../components/Modal'
 import { BottomSheet } from '../components/BottomSheet'
+import { CampoBusca, Filtros } from '../components/Filtros'
 import type { Produto } from '../types'
 import { useEstoque, unidadeExibicao } from '../hooks/useEstoque'
-import type { ProdutoEnriquecido } from '../hooks/useEstoque'
+import type { FiltroEstoque, ProdutoEnriquecido } from '../hooks/useEstoque'
 import { useIsMobile } from '../hooks/useBreakpoint'
 import { usePerfil } from '../context/PerfilContext'
 import { formatarQtdUnidade } from '../lib/estoqueFormato'
@@ -35,12 +36,33 @@ function BarraNivel({ produto, className = '' }: { produto: ProdutoEnriquecido; 
   )
 }
 
+/** Quantidade grande, com menos e mais: quase sempre é 1 ou 2, sem abrir teclado. */
+function CampoQtd({ valor, onChange, rotulo, max, passo }: { valor: string; onChange: (v: string) => void; rotulo: string; max?: number; passo: number }) {
+  const n = parseFloat(valor) || 0
+  const andar = (d: number) => onChange(String(Math.max(0, Math.round((n + d) * 100) / 100)))
+  const botao = 'w-14 h-14 rounded-[14px] bg-surface-600 text-ui-text flex items-center justify-center shrink-0 disabled:opacity-40'
+  return (
+    <label className="block">
+      <span className="block text-[13px] font-semibold text-gray-500 mb-1.5">{rotulo}</span>
+      <span className="flex items-center gap-2.5">
+        <button type="button" onClick={() => andar(-passo)} disabled={n <= passo} aria-label="Menos" className={botao}><Minus size={20} /></button>
+        <input
+          type="number" inputMode="decimal" min={0} step={passo < 1 ? 0.1 : 1} max={max} value={valor}
+          onChange={e => onChange(e.target.value)} onFocus={e => e.target.select()} aria-label={rotulo}
+          className="flex-1 min-w-0 h-14 rounded-[14px] border-2 border-ui-border bg-surface-700 text-center text-[24px] md:text-[24px] font-extrabold text-ui-text focus:border-accent outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+        />
+        <button type="button" onClick={() => andar(passo)} disabled={max !== undefined && n + passo > max} aria-label="Mais" className={botao}><Plus size={20} /></button>
+      </span>
+    </label>
+  )
+}
+
 export function Estoque() {
-  const podeExcluir = usePerfil().pode('excluir')
+  const { pode } = usePerfil()
+  const podeExcluir = pode('excluir')
   const {
     search, setSearch,
-    filtrados,
-    kpisEstoque,
+    filtrados, totalProdutos, filtro, setFiltro, valorTotalStr,
     criticosCount,
     CATEGORIAS,
     UNIDADES,
@@ -75,7 +97,20 @@ export function Estoque() {
   const [deletarId, setDeletarId] = useState<string | null>(null)
 
   const isMobile = useIsMobile()
-  /** Celular: "⋯" de um produto abre Editar / Histórico / Excluir. */
+
+  // Aviso do Início ("3 produtos acabando") já abre filtrado
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const state = location.state as { filtro?: FiltroEstoque } | null
+    if (!state?.filtro) return
+    setFiltro(state.filtro)
+    setSearch('')
+    navigate(location.pathname, { replace: true })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key])
+
+  /** Celular: tocar no produto abre Editar / Histórico / Excluir. */
   const [menuProduto, setMenuProduto] = useState<ProdutoEnriquecido | null>(null)
 
   const abrirBaixa = (p: Produto) => {
@@ -120,68 +155,33 @@ export function Estoque() {
   const editandoProduto = produtoModal === 'editar'
 
   return (
-    <div className="p-4 space-y-5 md:p-6">
+    <div className="p-4 space-y-4 md:space-y-5 md:p-6">
 
-      {/* Header */}
-      <div className="flex items-center justify-between">
+      {/* Topo */}
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-ui-text">Estoque</h1>
-          <p className="text-gray-500 text-xs mt-0.5">Controle de materiais e insumos</p>
+          <h1 className="text-[22px] md:text-xl font-extrabold text-ui-text">Estoque</h1>
+          {pode('valores') && totalProdutos > 0 && <p className="text-[13px] text-gray-500">{valorTotalStr} em produtos</p>}
         </div>
-        <Button onClick={() => { prepararNovo(); setProdutoModal('novo') }}>
-          <Plus size={15} />
-          Novo Produto
-        </Button>
+        <button onClick={() => { prepararNovo(); setProdutoModal('novo') }} className="h-11 md:h-10 px-4 rounded-[12px] bg-accent text-white text-[14px] font-extrabold inline-flex items-center gap-1.5 shrink-0">
+          <Plus size={17} strokeWidth={2.6} /> Novo Produto
+        </button>
       </div>
 
-      {/* KPIs: 2 por linha no celular */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {kpisEstoque.map((item) => {
-          const Icon = item.icon
-          return (
-            <div key={item.label} className="min-w-0 [&>div]:h-full">
-              <Card>
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-[11px] text-gray-500 font-medium uppercase tracking-wider">{item.label}</p>
-                    <p className={`text-2xl font-bold mt-1.5 ${item.color}`}>{item.value}</p>
-                  </div>
-                  <div className={`max-md:hidden w-9 h-9 ${item.bg} rounded-xl flex items-center justify-center shrink-0`}>
-                    <Icon size={17} className={item.color} />
-                  </div>
-                </div>
-              </Card>
-            </div>
-          )
-        })}
+      {/* Busca e filtros */}
+      <div className="flex flex-col md:flex-row md:items-center gap-3">
+        <CampoBusca valor={search} onChange={setSearch} placeholder="Produto, categoria ou fornecedor" />
+        <Filtros<FiltroEstoque>
+          filtro={filtro} onFiltro={setFiltro} semFiltro="todos"
+          opcoes={[
+            { valor: 'todos', label: 'Todos', total: totalProdutos },
+            ...(criticosCount > 0 ? [{ valor: 'acabando' as const, label: 'Acabando', total: criticosCount }] : []),
+          ]}
+        />
       </div>
 
-      {/* Critical alert */}
-      {criticosCount > 0 && (
-        <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-3 flex items-center gap-3">
-          <AlertTriangle size={16} className="text-amber-400 shrink-0" />
-          <p className="text-sm text-amber-400">
-            <span className="font-semibold">{criticosCount} {criticosCount === 1 ? 'item' : 'itens'}</span>{' '}
-            com estoque abaixo do mínimo — faça um pedido de reposição.
-          </p>
-        </div>
-      )}
-
-      {/* Tabela Desktop / Cards Mobile */}
+      {/* Tabela no computador, lista no celular */}
       <Card padding={false}>
-        <div className="px-4 md:px-5 py-4 border-b border-ui-border flex flex-col md:flex-row md:items-center gap-3">
-          <h2 className="text-sm font-semibold text-ui-text shrink-0">Produtos em Estoque</h2>
-          <div className="relative flex-1 w-full md:max-w-xs md:ml-auto">
-            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600" />
-            <input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Buscar por nome, categoria..."
-              className="w-full bg-surface-700 border border-ui-border rounded-lg pl-8 pr-3 py-1.5 text-xs text-gray-300 placeholder-gray-600 focus:outline-none focus:border-accent/50 transition-colors"
-            />
-          </div>
-        </div>
-
         {/* Computador: tabela com Entrar/Baixar sempre à vista.
             Ordem dos botões no HTML (Editar, Entrar, Baixar, Histórico, Excluir) é a que
             o e2e usa (nth); a ordem na tela muda só pelo CSS `order`. */}
@@ -191,9 +191,7 @@ export function Estoque() {
             <thead>
               <tr className="border-b border-ui-border">
                 {['Produto', 'Categoria', 'Em estoque', 'Mín.', 'Valor Unit.', 'Status', ''].map((h) => (
-                  <th key={h} className="text-left py-2.5 px-4 text-[10px] font-semibold text-gray-600 uppercase tracking-wider">
-                    {h}
-                  </th>
+                  <th key={h} className="text-left py-3 px-4 text-[12px] font-semibold text-gray-500">{h}</th>
                 ))}
               </tr>
             </thead>
@@ -248,42 +246,25 @@ export function Estoque() {
         </div>
         )}
 
-        {/* Celular: uma linha por produto, quantidade grande + barra de nível,
-            Entrar/Baixar à vista e o resto no "⋯". */}
+        {/* Celular: uma linha por produto. Menos e mais do lado da quantidade; tocar no nome abre o resto. */}
         {isMobile && (
         <div className="divide-y divide-ui-border">
           {filtrados.length === 0 ? (
-            <div className="py-10 text-center text-gray-600 text-sm">Nenhum produto encontrado.</div>
+            <div className="py-10 px-4 text-center text-gray-500 text-[14px]">{search ? `Nada encontrado pra “${search.trim()}”.` : 'Nenhum produto cadastrado.'}</div>
           ) : filtrados.map((produto) => (
-            <div key={produto.id} className="px-4 py-3.5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[15px] font-semibold text-ui-text leading-snug">{produto.nome}</p>
-                  <p className="text-xs text-gray-500 mt-0.5 truncate">
-                    {[produto.categoria, produto.fornecedor].filter(Boolean).join(' · ')}
-                  </p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className={`text-lg font-extrabold leading-tight whitespace-nowrap ${produto.critico ? 'text-red-400' : 'text-ui-text'}`}>
-                    {produto.qtdStr}
-                  </p>
-                  <p className="text-[11px] text-gray-500 whitespace-nowrap">
-                    {produto.bobinaStr ?? `mín. ${produto.minimoStr}`}
-                  </p>
-                </div>
-              </div>
-              <BarraNivel produto={produto} className="mt-2.5" />
-              <div className="flex items-center gap-2 mt-3">
-                <button onClick={() => abrirEntrada(produto)} className="flex-1 h-9 rounded-lg bg-emerald-500/10 text-emerald-400 text-[13px] font-semibold flex items-center justify-center gap-1.5">
-                  <Plus size={15} /> Entrar
-                </button>
-                <button onClick={() => abrirBaixa(produto)} className="flex-1 h-9 rounded-lg bg-amber-500/10 text-amber-400 text-[13px] font-semibold flex items-center justify-center gap-1.5">
-                  <Minus size={15} /> Baixar
-                </button>
-                <button onClick={() => setMenuProduto(produto)} aria-label={`Mais opções de ${produto.nome}`} className="w-9 h-9 rounded-lg bg-surface-600 text-gray-400 flex items-center justify-center shrink-0">
-                  <MoreHorizontal size={17} />
-                </button>
-              </div>
+            <div key={produto.id} className="flex items-center gap-2 pl-3.5 pr-2.5 py-2.5">
+              <button onClick={() => setMenuProduto(produto)} aria-label={`${produto.nome}: editar, histórico`} className="flex-1 min-w-0 min-h-[44px] text-left">
+                <span className="line-clamp-2 text-[15px] font-bold text-ui-text leading-snug">{produto.nome}</span>
+                <span className="block text-[12px] text-gray-500 truncate">
+                  {produto.critico
+                    ? <span className="font-bold text-red-400">acabando</span>
+                    : produto.bobinaStr ?? `mínimo ${produto.minimoStr}`}
+                </span>
+                <BarraNivel produto={produto} className="mt-1.5 max-w-[150px]" />
+              </button>
+              <button onClick={() => abrirBaixa(produto)} aria-label={`Baixar ${produto.nome}`} className="w-11 h-11 rounded-[12px] bg-surface-600 text-ui-text flex items-center justify-center shrink-0"><Minus size={18} /></button>
+              <span className={`w-[72px] text-center text-[15px] font-extrabold leading-tight ${produto.critico ? 'text-red-400' : 'text-ui-text'}`}>{produto.qtdStr}</span>
+              <button onClick={() => abrirEntrada(produto)} aria-label={`Entrar ${produto.nome}`} className="w-11 h-11 rounded-[12px] bg-accent/10 text-accent flex items-center justify-center shrink-0"><Plus size={18} /></button>
             </div>
           ))}
         </div>
@@ -350,6 +331,7 @@ export function Estoque() {
             <div>
               <label className={labelCls}>Categoria</label>
               <select
+                aria-label="Categoria"
                 value={form.categoria}
                 onChange={e => setForm(p => ({ ...p, categoria: e.target.value }))}
                 className={inputCls}
@@ -450,6 +432,7 @@ export function Estoque() {
                 <div>
                   <label className={labelCls}>Unidade</label>
                   <select
+                    aria-label="Unidade"
                     value={form.unidade}
                     onChange={e => setForm(p => ({ ...p, unidade: e.target.value }))}
                     className={inputCls}
@@ -485,91 +468,58 @@ export function Estoque() {
         </div>
       </Modal>
 
-      {/* Modal Entrada de Estoque */}
+      {/* Entrada de Estoque */}
       <Modal
         isOpen={entradaProduto !== null}
         onClose={() => setEntradaProduto(null)}
         title="Entrada de Estoque"
         size="sm"
+        rodape={entradaProduto && (
+          <button onClick={handleRegistrarEntrada} className="w-full h-[52px] rounded-[14px] bg-accent text-white text-[16px] font-extrabold">Registrar Entrada</button>
+        )}
       >
         {entradaProduto && (
-          <div className="space-y-4">
-            <div className="bg-surface-700 border border-ui-border rounded-xl px-4 py-3 flex items-center gap-3">
-              <div className="w-8 h-8 bg-emerald-500/10 rounded-lg flex items-center justify-center shrink-0">
-                <Package size={15} className="text-emerald-400" />
-              </div>
-              <div>
-                <p className="text-sm font-medium text-ui-text">{entradaProduto.nome}</p>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Estoque atual: <span className="text-ui-text font-semibold">{formatarQtdUnidade(entradaProduto.quantidade, unidadeExibicao(entradaProduto))}</span>
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <label className={labelCls}>Quantidade a Adicionar <span className="text-accent">*</span></label>
-              <input
-                type="number"
-                min={1}
-                value={entradaQtd}
-                onChange={e => setEntradaQtd(e.target.value)}
-                className={inputCls}
-                autoFocus
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-1 border-t border-ui-border">
-              <Button variant="secondary" onClick={() => setEntradaProduto(null)}>Cancelar</Button>
-              <Button onClick={handleRegistrarEntrada}>Registrar Entrada</Button>
-            </div>
+          <div className="space-y-5">
+            <p className="text-[16px] font-extrabold text-ui-text leading-snug">
+              {entradaProduto.nome}
+              <span className="block text-[13px] font-medium text-gray-500 mt-0.5">
+                Tem {formatarQtdUnidade(entradaProduto.quantidade, unidadeExibicao(entradaProduto))}
+                {parseFloat(entradaQtd) > 0 && <> · vai ficar com <b className="text-ui-text">{formatarQtdUnidade(entradaProduto.quantidade + parseFloat(entradaQtd), unidadeExibicao(entradaProduto))}</b></>}
+              </span>
+            </p>
+            <CampoQtd rotulo="Quanto chegou?" valor={entradaQtd} onChange={setEntradaQtd} passo={1} />
           </div>
         )}
       </Modal>
 
-      {/* Modal Baixa de Estoque */}
+      {/* Baixa de Estoque */}
       <Modal
         isOpen={baixaProduto !== null}
         onClose={() => setBaixaProduto(null)}
         title="Baixa de Estoque"
         size="sm"
+        rodape={baixaProduto && (
+          <button onClick={handleBaixa} className="w-full h-[52px] rounded-[14px] bg-accent text-white text-[16px] font-extrabold">Registrar Baixa</button>
+        )}
       >
         {baixaProduto && (
-          <div className="space-y-4">
-            <div className="bg-surface-700 border border-ui-border rounded-xl px-4 py-3 flex items-center gap-3">
-              <div className="w-8 h-8 bg-amber-500/10 rounded-lg flex items-center justify-center shrink-0">
-                <Package size={15} className="text-amber-400" />
-              </div>
-              <div>
-                <p className="text-sm font-medium text-ui-text">{baixaProduto.nome}</p>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Estoque atual: <span className="text-ui-text font-semibold">{formatarQtdUnidade(baixaProduto.quantidade, unidadeExibicao(baixaProduto))}</span>
-                </p>
-              </div>
-            </div>
+          <div className="space-y-5">
+            <p className="text-[16px] font-extrabold text-ui-text leading-snug">
+              {baixaProduto.nome}
+              <span className="block text-[13px] font-medium text-gray-500 mt-0.5">
+                Tem {formatarQtdUnidade(baixaProduto.quantidade, unidadeExibicao(baixaProduto))}
+                {parseFloat(baixaQtd) > 0 && parseFloat(baixaQtd) <= baixaProduto.quantidade && <> · vai ficar com <b className="text-ui-text">{formatarQtdUnidade(baixaProduto.quantidade - parseFloat(baixaQtd), unidadeExibicao(baixaProduto))}</b></>}
+              </span>
+            </p>
+            <CampoQtd rotulo="Quanto saiu?" valor={baixaQtd} onChange={setBaixaQtd} max={baixaProduto.quantidade} passo={baixaProduto.tipoControle === 'bobina' ? 0.5 : 1} />
             <div>
-              <label className={labelCls}>Quantidade a Baixar <span className="text-accent">*</span></label>
-              <input
-                type="number"
-                min={1}
-                max={baixaProduto.quantidade}
-                value={baixaQtd}
-                onChange={e => setBaixaQtd(e.target.value)}
-                className={inputCls}
-                autoFocus
-              />
-            </div>
-            <div>
-              <label className={labelCls}>Motivo</label>
-              <input
-                value={baixaMotivo}
-                onChange={e => setBaixaMotivo(e.target.value)}
-                placeholder="Ex: Uso em OS #1087, perda, vencimento..."
-                className={inputCls}
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-1 border-t border-ui-border">
-              <Button variant="secondary" onClick={() => setBaixaProduto(null)}>Cancelar</Button>
-              <Button variant="danger" onClick={handleBaixa}>Registrar Baixa</Button>
+              <p className="text-[13px] font-semibold text-gray-500 mb-1.5">Motivo <span className="font-medium">(se quiser)</span></p>
+              <div className="flex flex-wrap gap-2 mb-2">
+                {['Usei', 'Perdi ou estragou', 'Acerto de contagem'].map(m => (
+                  <button key={m} type="button" aria-pressed={baixaMotivo === m} onClick={() => setBaixaMotivo(baixaMotivo === m ? '' : m)} className={`min-h-[40px] px-3 rounded-[11px] border-2 text-[13px] font-bold ${baixaMotivo === m ? 'border-accent bg-accent/10 text-accent' : 'border-ui-border bg-surface-700 text-ui-text'}`}>{m}</button>
+                ))}
+              </div>
+              <input value={baixaMotivo} onChange={e => setBaixaMotivo(e.target.value)} placeholder="Ou escreva: usado na OS 120…" aria-label="Motivo da baixa" className={inputCls} />
             </div>
           </div>
         )}
@@ -617,7 +567,7 @@ export function Estoque() {
                   <thead>
                     <tr className="border-b border-ui-border">
                       {['Data', 'Tipo', 'Qtd.', 'Motivo', 'Quem fez'].map(h => (
-                        <th key={h} className="text-left py-2 px-2 text-[10px] font-semibold text-gray-600 uppercase tracking-wider sticky top-0 bg-surface-800">{h}</th>
+                        <th key={h} className="text-left py-2 px-2 text-[12px] font-semibold text-gray-500 sticky top-0 bg-surface-800">{h}</th>
                       ))}
                     </tr>
                   </thead>

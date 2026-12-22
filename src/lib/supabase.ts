@@ -3,4 +3,19 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-export const supabase = createClient(supabaseUrl, supabaseKey);
+/** Gravações que ainda não voltaram do banco (ver useListaDaLoja em dadosDaLoja.ts). */
+let gravando = 0;
+export const gravacoesPendentes = () => gravando;
+
+export const supabase = createClient(supabaseUrl, supabaseKey, {
+  global: {
+    fetch: async (pedido, opcoes) => {
+      const metodo = (opcoes?.method ?? 'GET').toUpperCase();
+      const endereco = typeof pedido === 'string' ? pedido : pedido instanceof URL ? pedido.href : pedido.url;
+      const grava = metodo !== 'GET' && metodo !== 'HEAD' && endereco.includes('/rest/v1/');
+      if (!grava) return fetch(pedido, opcoes);
+      gravando++;
+      try { return await fetch(pedido, opcoes); } finally { gravando--; }
+    },
+  },
+});

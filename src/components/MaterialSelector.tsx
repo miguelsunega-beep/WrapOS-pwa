@@ -108,10 +108,10 @@ export function MaterialSelector({ materiais, onChange, produtos, categoriasFilt
             </div>
           )}
           {m.origem === 'compra' && !semCompra && (
-            <p className="text-[10px] text-amber-400/80">Lançado como despesa exclusiva desta OS no Financeiro.</p>
+            <p className="text-[12px] text-amber-400">Lançado como despesa exclusiva desta OS no Financeiro.</p>
           )}
           {m.origem === 'retalho' && (
-            <p className="text-[10px] text-gray-600">Não baixa estoque nem gera despesa.</p>
+            <p className="text-[12px] text-gray-500">Não baixa estoque nem gera despesa.</p>
           )}
         </div>
       ))}

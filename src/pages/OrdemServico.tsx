@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { AbasOS } from '../components/AbasOS'
 import {
   Plus, Search, Trash2, Check, X,
-  DollarSign, User, Wrench, MessageSquare, Zap, Link, Link2Off,
+  DollarSign, User, Wrench, MessageSquare, Link, Link2Off,
 } from 'lucide-react'
 import { useDraftState } from '../hooks/useDraftState'
 import { Card } from '../components/Card'
@@ -12,21 +12,25 @@ import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { ActionButton } from '../components/ActionButton'
 import { Modal } from '../components/Modal'
-import { CheckinRapido } from '../components/CheckinRapido'
 import { EscolherServicos } from '../components/EscolherServicos'
 import { ConcluirOSModal } from '../components/ConcluirOSModal'
 import { OSModal } from '../components/OSModal'
 import { DateField } from '../components/DateField'
 import { Placa } from '../components/Placa'
-import { isOSAtrasada } from '../lib/osStatus'
+import { CampoBusca, Filtros } from '../components/Filtros'
+import { useHoje } from '../hooks/useHoje'
+import { useIsMobile } from '../hooks/useBreakpoint'
+import { nomeCarro, nomeCompletoCarro } from '../lib/carro'
+import { isOSAtrasada, isOSEmAberto } from '../lib/osStatus'
 import {
   useOrdemServico,
-  statusConfig, fmt, FORMAS_PAGAMENTO, FILTRO_ESPECIAL_LABEL,
+  statusConfig, fmt, FORMAS_PAGAMENTO,
 } from '../hooks/useOrdemServico'
-import type { StatusOS, OrdemServico, Veiculo } from '../types'
+import type { OrdemServico, Veiculo } from '../types'
 import type { FiltroStatus } from '../hooks/useOrdemServico'
 import type { OrcamentoParaOS } from '../lib/orcamento'
 import { SeletorCorVeiculo } from '../components/SeletorCorVeiculo'
+import { isoLocal } from '../lib/dateUtils'
 
 // ── Visual helpers ────────────────────────────────────────────────
 
@@ -45,105 +49,148 @@ function FieldWrap({ children }: { children: React.ReactNode }) {
 const inputCls  = 'w-full bg-surface-700 border border-ui-border rounded-lg px-3 py-2 text-sm text-ui-text focus:border-accent/50 outline-none transition-colors'
 const selectCls = `${inputCls} cursor-pointer`
 
-// ── Sub-component: status filter cards ────────────────────────────
-
-interface StatusCardsProps {
-  counts:      Record<StatusOS, number>
-  statusFilter: FiltroStatus
-  onToggle:    (s: StatusOS) => void
-}
-
-function OSStatusCards({ counts, statusFilter, onToggle }: StatusCardsProps) {
-  return (
-    <div className="flex overflow-x-auto gap-2 -mx-4 px-4 [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-6 md:gap-3 md:overflow-visible md:mx-0 md:px-0">
-      {([
-        { s: 'checkin',              label: 'Check-in',          color: 'text-accent',      ring: 'ring-accent/30'      },
-        { s: 'em_andamento',         label: 'Em Andamento',      color: 'text-amber-400',   ring: 'ring-amber-500/30'   },
-        { s: 'aguardando_material',  label: 'Aguard. Material',  color: 'text-blue-400',    ring: 'ring-blue-500/30'    },
-        { s: 'aguardando_aprovacao', label: 'Aguard. Aprovação', color: 'text-purple-400',  ring: 'ring-purple-500/30'  },
-        { s: 'concluido',            label: 'Concluídas',        color: 'text-emerald-400', ring: 'ring-emerald-500/30' },
-        { s: 'cancelado',            label: 'Canceladas',        color: 'text-red-400',     ring: 'ring-red-500/30'     },
-      ] as { s: StatusOS; label: string; color: string; ring: string }[]).map(item => (
-        <button
-          key={item.s}
-          onClick={() => onToggle(item.s)}
-          className={`text-left transition-all shrink-0 border max-md:h-9 max-md:px-3 max-md:rounded-full max-md:flex max-md:items-center max-md:gap-1.5 md:p-4 md:rounded-xl md:min-w-0 md:shrink ${
-            statusFilter === item.s
-              ? `bg-surface-700 border-ui-border ring-2 ${item.ring}`
-              : 'bg-surface-800 border-ui-border hover:border-gray-600'
-          }`}
-        >
-          <p className="text-[13px] md:text-[11px] text-gray-500 font-medium whitespace-nowrap">{item.label}</p>
-          <p className={`text-[13px] font-extrabold md:text-2xl md:font-bold md:mt-1.5 ${item.color}`}>{counts[item.s]}</p>
-        </button>
-      ))}
-    </div>
-  )
-}
-
-// ── Sub-component: OS list (desktop table + mobile cards) ─────────
+// ── Lista: tabela no computador, linhas agrupadas por dia no celular ──
 
 interface OSListProps {
   filtered:          OrdemServico[]
   onOpen:            (os: OrdemServico) => void
-  onConfirmarDelete: (id: string) => void
+  onConfirmarDelete?: (id: string) => void
   clienteNome:       (id: string) => string
   veiculoLabel:      (id: string) => string
   getVeiculo:        (id: string) => Veiculo | undefined
+  vazio:             string
 }
 
-function OSList({ filtered, onOpen, onConfirmarDelete, clienteNome, veiculoLabel, getVeiculo }: OSListProps) {
+const POR_VEZ = 60
+
+/** "Em aberto" primeiro; depois hoje, ontem e os meses. */
+function grupoDaOS(os: OrdemServico, hoje: string, ontem: string): string {
+  if (isOSEmAberto(os)) return 'Em aberto'
+  const dia = os.dataFinalizacao ?? os.dataCriacao
+  if (dia === hoje) return 'Hoje'
+  if (dia === ontem) return 'Ontem'
+  const nome = new Date(dia + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'long', ...(dia.slice(0, 4) === hoje.slice(0, 4) ? {} : { year: 'numeric' }) })
+  return nome[0].toUpperCase() + nome.slice(1)
+}
+
+function LinhaOS({ os, placa, carro, cliente, onClick }: { os: OrdemServico; placa?: string; carro: string; cliente: string; onClick: () => void }) {
+  const aberta = isOSEmAberto(os)
+  const atrasada = isOSAtrasada(os)
+  const aReceber = os.status === 'concluido' && os.statusPagamento === 'a_receber'
+  return (
+    <button onClick={onClick} className="w-full grid grid-cols-[78px_minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-3 text-left active:bg-surface-600">
+      <Placa placa={placa} />
+      <span className="min-w-0">
+        <span className="block text-[15px] font-extrabold leading-snug text-ui-text truncate">{carro}</span>
+        <span className="block text-[13px] text-gray-500 truncate">{cliente}</span>
+        <span className="block text-[13px] text-gray-500 truncate">{os.servicos.map(s => s.nome).join(' + ') || 'Sem serviço'}</span>
+      </span>
+      <span className="flex flex-col items-end gap-0.5 text-right">
+        <span className="text-[15px] font-extrabold text-ui-text whitespace-nowrap">{os.valorTotal > 0 ? fmt(os.valorTotal) : '—'}</span>
+        {/* Concluída e paga é o normal: sem etiqueta. Só aparece o que pede atenção. */}
+        {atrasada ? <span className="text-[12px] font-bold text-red-400">atrasada</span>
+          : aReceber ? <span className="text-[12px] font-bold text-amber-400">a receber</span>
+          : os.status === 'cancelado' ? <span className="text-[12px] font-semibold text-gray-500">cancelada</span>
+          : aberta ? <span className="text-[12px] font-semibold text-accent">{os.status === 'em_andamento' ? 'em execução' : 'aguardando'}</span>
+          : null}
+        <span className="text-[12px] text-gray-500">OS {os.numero}</span>
+      </span>
+    </button>
+  )
+}
+
+function OSList({ filtered, onOpen, onConfirmarDelete, clienteNome, veiculoLabel, getVeiculo, vazio }: OSListProps) {
+  const isMobile = useIsMobile()
+  const hoje = useHoje()
+  // A lista cresce todo dia: mostra 60 por vez pra abrir sempre rápido
+  const [limite, setLimite] = useState(POR_VEZ)
+  const visiveis = filtered.slice(0, limite)
+
+  const maisBotao = filtered.length > limite && (
+    <button onClick={() => setLimite(l => l + POR_VEZ)} className="w-full min-h-[52px] text-[14px] font-bold text-accent">
+      Mostrar mais ({filtered.length - limite})
+    </button>
+  )
+
+  if (filtered.length === 0) {
+    return <div className="rounded-[14px] border border-ui-border bg-surface-800 py-12 px-4 text-center text-[14px] text-gray-500">{vazio}</div>
+  }
+
+  if (isMobile) {
+    const ontem = (() => { const d = new Date(hoje + 'T12:00:00'); d.setDate(d.getDate() - 1); return isoLocal(d) })()
+    const grupos: { nome: string; itens: OrdemServico[] }[] = []
+    const ordenadas = [...visiveis].sort((a, b) => Number(isOSEmAberto(b)) - Number(isOSEmAberto(a)))
+    for (const os of ordenadas) {
+      const nome = grupoDaOS(os, hoje, ontem)
+      const g = grupos.find(x => x.nome === nome)
+      if (g) g.itens.push(os); else grupos.push({ nome, itens: [os] })
+    }
+    return (
+      <div className="space-y-5">
+        {grupos.map(g => (
+          <section key={g.nome}>
+            <h2 className="text-[15px] font-extrabold text-ui-text mb-2">{g.nome}</h2>
+            <div className="rounded-[14px] border border-ui-border bg-surface-800 divide-y divide-ui-border overflow-hidden">
+              {g.itens.map(os => {
+                const v = getVeiculo(os.veiculoId)
+                return <LinhaOS key={os.id} os={os} placa={v?.placa} carro={nomeCarro(v)} cliente={clienteNome(os.clienteId)} onClick={() => onOpen(os)} />
+              })}
+            </div>
+          </section>
+        ))}
+        {maisBotao}
+      </div>
+    )
+  }
+
   return (
     <Card padding={false}>
-      <div className="hidden md:flex px-4 py-4 border-b border-ui-border justify-between items-center">
-        <div>
-          <h2 className="text-sm font-semibold text-ui-text">Todas as Ordens</h2>
-          <p className="text-gray-600 text-xs mt-0.5">{filtered.length} encontradas</p>
-        </div>
-      </div>
-
-      {/* Visão Desktop: Tabela */}
-      <div className="hidden md:block overflow-x-auto">
+      <div className="overflow-x-auto">
         <table className="w-full">
           <thead>
             <tr className="border-b border-ui-border">
-              {['#OS', 'Cliente', 'Veículo', 'Serviços', 'Valor', 'Status', ''].map(h => (
-                <th key={h} className="text-left py-2.5 px-4 text-[10px] font-semibold text-gray-600 uppercase tracking-wider">{h}</th>
+              {['#OS', 'Cliente', 'Carro', 'Serviços', 'Valor', 'Status', ''].map(h => (
+                <th key={h} className="text-left py-3 px-4 text-[12px] font-semibold text-gray-500">{h}</th>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-ui-border">
-            {filtered.map(os => {
+            {visiveis.map(os => {
               const v  = getVeiculo(os.veiculoId)
               const sc = statusConfig[os.status]
               return (
-                <tr key={os.id} onClick={() => onOpen(os)} className="hover:bg-surface-600/40 transition-colors cursor-pointer group">
-                  <td className="py-3.5 px-4 text-xs font-mono text-accent font-semibold">#{os.numero}</td>
-                  <td className="py-3.5 px-4 text-sm font-medium text-ui-text">{clienteNome(os.clienteId)}</td>
-                  <td className="py-3.5 px-4">
-                    <p className="text-sm text-gray-300">{veiculoLabel(os.veiculoId)}</p>
-                    <p className="text-[11px] text-gray-600 font-mono mt-0.5">{v?.placa ?? '—'}</p>
+                <tr key={os.id} onClick={() => onOpen(os)} className="hover:bg-[var(--wrap-surface2)] transition-colors cursor-pointer group">
+                  <td className="py-3 px-4 text-[13px] text-accent font-bold">#{os.numero}</td>
+                  <td className="py-3 px-4 text-[14px] font-semibold text-ui-text">{clienteNome(os.clienteId)}</td>
+                  <td className="py-3 px-4" title={veiculoLabel(os.veiculoId)}>
+                    <span className="flex items-center gap-2.5">
+                      <Placa placa={v?.placa} />
+                      <span className="text-[14px] text-ui-text whitespace-nowrap">{nomeCarro(v)}</span>
+                    </span>
                   </td>
-                  <td className="py-3.5 px-4 text-sm text-gray-400 max-w-[180px] truncate">{os.servicos.map(s => s.nome).join(', ')}</td>
-                  <td className="py-3.5 px-4 text-sm font-bold text-ui-text">{fmt(os.valorTotal)}</td>
-                  <td className="py-3.5 px-4">
+                  <td className="py-3 px-4 text-[14px] text-gray-400 max-w-[200px] truncate">{os.servicos.map(s => s.nome).join(', ')}</td>
+                  <td className="py-3 px-4 text-[14px] font-bold text-ui-text whitespace-nowrap">{fmt(os.valorTotal)}</td>
+                  <td className="py-3 px-4">
                     <div className="flex items-center gap-1.5">
                       <Badge label={sc.label} variant={sc.variant} />
                       {isOSAtrasada(os) && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/15 text-red-400 border border-red-500/30">ATRASADO</span>
+                        <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-red-500/15 text-red-400 border border-red-500/30">ATRASADO</span>
                       )}
                       {os.status === 'concluido' && os.statusPagamento === 'a_receber' && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">A RECEBER</span>
+                        <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">A RECEBER</span>
                       )}
                     </div>
                   </td>
-                  <td className="py-3.5 px-4 text-right">
-                    <button
-                      onClick={e => { e.stopPropagation(); onConfirmarDelete(os.id) }}
-                      className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-gray-600 hover:text-red-400 transition-all"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                  <td className="py-3 px-4 text-right">
+                    {onConfirmarDelete && (
+                      <button
+                        onClick={e => { e.stopPropagation(); onConfirmarDelete(os.id) }}
+                        aria-label={`Excluir OS ${os.numero}`} title="Excluir"
+                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 w-9 h-9 inline-flex items-center justify-center rounded-lg text-gray-600 hover:text-red-400 transition-all"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
                   </td>
                 </tr>
               )
@@ -151,43 +198,7 @@ function OSList({ filtered, onOpen, onConfirmarDelete, clienteNome, veiculoLabel
           </tbody>
         </table>
       </div>
-
-      {/* Visão Mobile: Lista de Cards */}
-      <div className="md:hidden flex flex-col divide-y divide-ui-border">
-        {filtered.length === 0 ? (
-          <div className="py-12 text-center text-gray-600 text-sm">Nenhuma OS encontrada.</div>
-        ) : filtered.map(os => {
-          const v  = getVeiculo(os.veiculoId)
-          const sc = statusConfig[os.status]
-          return (
-            <button
-              key={os.id}
-              onClick={() => onOpen(os)}
-              className="w-full grid grid-cols-[78px_minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-3 text-left active:bg-surface-600"
-            >
-              <Placa placa={v?.placa} />
-              <span className="min-w-0">
-                <span className="line-clamp-2 text-[15px] font-bold leading-snug text-ui-text">
-                  {v ? `${v.marca} ${v.modelo}` : 'Sem veículo'}
-                </span>
-                <span className="block text-[13px] text-gray-500 truncate">{clienteNome(os.clienteId)}</span>
-                <span className="block text-[13px] text-gray-500 truncate">
-                  OS {os.numero}{os.servicos.length > 0 && `, ${os.servicos.map(s => s.nome).join(', ')}`}
-                </span>
-              </span>
-              <span className="flex flex-col items-end gap-1">
-                <Badge label={sc.label} variant={sc.variant} />
-                {isOSAtrasada(os) ? (
-                  <span className="text-[12px] font-bold text-red-400">atrasada</span>
-                ) : os.status === 'concluido' && os.statusPagamento === 'a_receber' ? (
-                  <span className="text-[12px] font-bold text-amber-400">a receber</span>
-                ) : null}
-                <span className="text-[14px] font-extrabold text-ui-text">{fmt(os.valorTotal)}</span>
-              </span>
-            </button>
-          )
-        })}
-      </div>
+      {maisBotao}
     </Card>
   )
 }
@@ -200,7 +211,7 @@ export function OrdemServico() {
     servicos, instaladores,
     search, setSearch,
     statusFilter, setStatusFilter,
-    filtered, counts, totalOS, emAberto,
+    filtered, counts, emAberto, aReceber, atrasadas,
     osAberta, setOsAberta,
     confirmarDelete, setConfirmarDelete, handleDelete, excluirOS,
     concluirOSData, setConcluirOSData,
@@ -220,7 +231,6 @@ export function OrdemServico() {
 
   // ── UI state ──────────────────────────────────────────────────
   const [novaOSOpen, setNovaOSOpen]     = useDraftState('wrapos_draft_os_nova_open', false)
-  const [checkinOpen, setCheckinOpen]   = useState(false)
   const [dropdownOpen, setDropdown]     = useState(false)
   const dropdownRef                     = useRef<HTMLDivElement>(null)
   /** Veio do "Comece por aqui": depois de salvar a 1ª OS, volta pro Início. */
@@ -267,67 +277,44 @@ export function OrdemServico() {
     <div className="p-4 md:p-6 space-y-5">
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-ui-text">Ordens de Serviço</h1>
-          <p className="text-gray-500 text-xs mt-0.5">
-            {totalOS} OS — {emAberto} em aberto
-          </p>
-        </div>
-        {/* No celular estes dois botões ficam no "+" da barra de baixo */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-extrabold text-ui-text">Ordens de Serviço</h1>
+        {/* "Dar entrada" fica no topo da tela (computador) e no "+" (celular) */}
         <div className="hidden md:flex items-center gap-2">
-          <button
-            onClick={() => setCheckinOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all bg-accent/10 text-accent border border-accent/30 hover:bg-accent/15 md:bg-transparent md:text-gray-400 md:border-ui-border md:hover:text-accent md:hover:border-accent/40 md:hover:bg-accent/5"
-          >
-            <Zap size={14} /> Check-in Rápido
-          </button>
-          <Button onClick={onNova}>
-            <Plus size={15} /> Nova OS
-          </Button>
+          <Button variant="secondary" onClick={onNova} className="h-10">Nova OS</Button>
         </div>
       </div>
 
       <AbasOS />
 
-      {/* Status cards (filtro clicável) */}
-      <OSStatusCards
-        counts={counts}
-        statusFilter={statusFilter}
-        onToggle={s => setStatusFilter(f => f === s ? 'todos' : s)}
-      />
-
-      {/* Busca */}
-      <div className="flex items-center gap-3 max-md:flex-wrap">
-        <div className="relative flex-1 max-md:basis-full md:max-w-sm">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600" />
-          <input
-            placeholder="Cliente, placa, carro, nº ou serviço"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="w-full bg-surface-700 border border-ui-border rounded-lg pl-8 pr-4 py-2 text-sm text-ui-text placeholder-gray-500 focus:border-accent/50 outline-none"
-          />
-        </div>
-        {statusFilter !== 'todos' && (
-          <span className="flex items-center gap-2 px-3 py-1.5 bg-surface-700 border border-ui-border rounded-lg text-xs text-gray-400">
-            Filtro: <b className="text-ui-text">
-              {FILTRO_ESPECIAL_LABEL[statusFilter] ?? statusConfig[statusFilter as StatusOS].label}
-            </b>
-            <button onClick={() => setStatusFilter('todos')} className="hover:text-ui-text">
-              <X size={13} />
-            </button>
-          </span>
-        )}
+      {/* Busca e filtros */}
+      <div className="flex flex-col md:flex-row md:items-center gap-3">
+        <CampoBusca valor={search} onChange={setSearch} placeholder="Placa, cliente, carro ou nº" />
+        <Filtros<FiltroStatus>
+          filtro={statusFilter}
+          onFiltro={setStatusFilter}
+          semFiltro="todos"
+          opcoes={[
+            { valor: 'abertos', label: 'Em aberto', total: emAberto },
+            // Só aparece quando existe (ou quando já está ligado)
+            ...(atrasadas > 0 || statusFilter === 'atrasadas' ? [{ valor: 'atrasadas' as const, label: 'Atrasadas', total: atrasadas }] : []),
+            ...(aReceber > 0 || statusFilter === 'a_receber' ? [{ valor: 'a_receber' as const, label: 'A receber', total: aReceber }] : []),
+            ...(statusFilter === 'concluidas_hoje' ? [{ valor: 'concluidas_hoje' as const, label: 'Concluídas hoje' }] : []),
+            { valor: 'concluido', label: 'Concluídas', total: counts.concluido },
+            ...(counts.cancelado > 0 || statusFilter === 'cancelado' ? [{ valor: 'cancelado' as const, label: 'Canceladas', total: counts.cancelado }] : []),
+          ]}
+        />
       </div>
 
       {/* Lista */}
       <OSList
         filtered={filtered}
         onOpen={setOsAberta}
-        onConfirmarDelete={setConfirmarDelete}
+        onConfirmarDelete={pode('excluir') ? setConfirmarDelete : undefined}
         clienteNome={clienteNome}
         veiculoLabel={veiculoLabel}
         getVeiculo={getVeiculo}
+        vazio={search ? `Nada encontrado pra “${search}”.` : statusFilter === 'todos' ? 'Nenhuma OS ainda. Dê entrada no primeiro carro.' : 'Nenhuma OS nesse filtro.'}
       />
 
       {/* ════════════════════════════════════════════════════════
@@ -358,7 +345,7 @@ export function OrdemServico() {
                   <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600 pointer-events-none" />
                   <input
                     type="text"
-                    placeholder="Nome ou CPF..."
+                    placeholder="Nome, placa ou CPF..."
                     value={form.clienteSearch}
                     onChange={e => {
                       setForm(f => ({ ...f, clienteSearch: e.target.value, clienteId: '', veiculoId: '' }))
@@ -389,7 +376,7 @@ export function OrdemServico() {
                         className="w-full text-left px-3 py-2.5 hover:bg-surface-600 border-b border-ui-border last:border-0 transition-colors"
                       >
                         <p className="text-sm font-medium text-ui-text">{c.nome}</p>
-                        <p className="text-[11px] text-gray-500 mt-0.5">{c.telefone} · {c.cpf}</p>
+                        <p className="text-[12px] text-gray-500 mt-0.5">{[c.telefone, c.cpf].filter(Boolean).join(' · ')}</p>
                       </button>
                     ))}
                   </div>
@@ -405,6 +392,7 @@ export function OrdemServico() {
               <FieldWrap>
                 <Label>Veículo</Label>
                 <select
+                  aria-label="Veículo"
                   value={form.veiculoId}
                   onChange={e => setForm(f => ({ ...f, veiculoId: e.target.value }))}
                   disabled={!form.clienteId}
@@ -417,7 +405,7 @@ export function OrdemServico() {
                   </option>
                   {veiculosDoCliente.map(v => (
                     <option className="bg-surface-700 text-ui-text" key={v.id} value={v.id}>
-                      {v.marca} {v.modelo} {v.ano} · {v.placa}
+                      {[nomeCompletoCarro(v), v.placa].filter(Boolean).join(' · ')}
                     </option>
                   ))}
                 </select>
@@ -451,7 +439,7 @@ export function OrdemServico() {
                         </div>
                       </div>
                       <div className="pt-1 border-t border-ui-border">
-                        <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-2">Veículo (opcional)</p>
+                        <p className="text-[13px] font-semibold text-gray-500 mb-2">Veículo (opcional)</p>
                         <div className="grid grid-cols-2 gap-3">
                           <div>
                             <Label>Placa</Label>
@@ -459,7 +447,7 @@ export function OrdemServico() {
                           </div>
                           <div>
                             <Label>Ano</Label>
-                            <input type="number" value={novoCli.ano} onChange={e => setNovoCli(p => ({ ...p, ano: +e.target.value }))} min={1990} max={new Date().getFullYear()+1} className={inputCls} />
+                            <input type="number" placeholder="Ex.: 2021" value={novoCli.ano || ''} onChange={e => setNovoCli(p => ({ ...p, ano: +e.target.value }))} min={1990} max={new Date().getFullYear()+1} className={inputCls} />
                           </div>
                           <div>
                             <Label>Marca</Label>
@@ -547,6 +535,7 @@ export function OrdemServico() {
               <FieldWrap>
                 <Label>Forma de Pagamento</Label>
                 <select
+                  aria-label="Forma de pagamento"
                   value={form.formaPagamento}
                   onChange={e => setForm(f => ({ ...f, formaPagamento: e.target.value }))}
                   className={selectCls}
@@ -558,6 +547,7 @@ export function OrdemServico() {
               <FieldWrap>
                 <Label>Instalador</Label>
                 <select
+                  aria-label="Instalador"
                   value={form.instaladorId}
                   onChange={e => handleInstaladorChange(e.target.value)}
                   className={selectCls}
@@ -590,6 +580,9 @@ export function OrdemServico() {
                 </div>
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={form.comissaoAtiva}
+                  aria-label="Comissão"
                   onClick={() => setForm(f => ({ ...f, comissaoAtiva: !f.comissaoAtiva }))}
                   className={`relative rounded-full transition-colors ${form.comissaoAtiva ? 'bg-accent' : 'bg-surface-500'}`}
                   style={{ height: 22, width: 40 }}
@@ -713,8 +706,6 @@ export function OrdemServico() {
           <Button variant="danger" onClick={handleDelete}><Trash2 size={14} />Excluir</Button>
         </div>
       </Modal>
-
-      <CheckinRapido open={checkinOpen} onClose={() => setCheckinOpen(false)} />
 
       {/* ════════════════════════════════════════════════════════
           MODAL: VINCULAR AGENDAMENTO

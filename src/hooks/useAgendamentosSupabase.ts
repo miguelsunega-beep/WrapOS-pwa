@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { Agendamento } from '../types'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -46,23 +47,7 @@ function paraLinha(id: string, lojaId: string, a: Omit<Agendamento, 'id'>) {
 export function useAgendamentosSupabase(lojaId: string) {
   const [agendamentos, setAgendamentos] = useState<Agendamento[]>([])
 
-  useEffect(() => {
-    let cancelado = false
-
-    async function carregar() {
-      const { data, error } = await supabase.from('agendamentos').select('*').eq('lojaId', lojaId)
-      if (cancelado) return
-
-      if (error) {
-        toast.error('Não foi possível carregar os agendamentos. Verifique sua conexão.')
-        return
-      }
-      setAgendamentos((data ?? []).map(normalizarAgendamento))
-    }
-
-    carregar()
-    return () => { cancelado = true }
-  }, [lojaId])
+  useListaDaLoja({ tabela: 'agendamentos', lojaId, lista: agendamentos, setLista: setAgendamentos, normalizar: normalizarAgendamento })
 
   const adicionarAgendamento = (a: Omit<Agendamento, 'id'>): void => {
     const id = uid()

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { abrirApp, irPara, modalAberto } from './helpers'
+import { abrirApp, irPara, modalAberto, concluirOS } from './helpers'
 
 // Clientes não usados por nenhum outro spec (evita acoplamento com 01-06).
 const CLIENTE_A = 'Thiago Lima'
@@ -46,14 +46,14 @@ async function usuarioIdDoClient(client: SupabaseClient): Promise<string> {
   return usuario.id as string
 }
 
-/** Cria uma OS mínima e aprova (aguardando_aprovacao → em_andamento). Retorna o número (#N) exibido na listagem. */
-async function criarEAprovarOS(
+/** Cria uma OS mínima e começa (aguardando_aprovacao → em_andamento). Retorna o número (#N) exibido na listagem. */
+async function criarEComecarOS(
   page: import('@playwright/test').Page,
   cliente: string, veiculo: string, servico: string, valor: number,
 ): Promise<number> {
   await page.getByRole('button', { name: 'Nova OS' }).click()
   const modalNova = modalAberto(page)
-  await modalNova.getByPlaceholder('Nome ou CPF...').fill(cliente)
+  await modalNova.getByPlaceholder('Nome, placa ou CPF...').fill(cliente)
   await modalNova.getByText(cliente, { exact: true }).click()
   await modalNova.getByText('Veículo', { exact: true })
     .locator('xpath=following-sibling::select')
@@ -69,12 +69,11 @@ async function criarEAprovarOS(
   const numeroTexto = await page.locator('table tbody tr').first().locator('td').first().textContent()
   const numero = parseInt((numeroTexto ?? '').replace('#', '').trim(), 10)
 
-  // aprova (em_andamento) — necessário pro botão "Concluir" aparecer no OSModal
   await page.locator('table tbody tr').first().click()
   const modalDetalhes = modalAberto(page)
   await expect(modalDetalhes).toContainText(cliente)
-  await modalDetalhes.getByRole('button', { name: 'Aprovar' }).click()
-  await modalDetalhes.getByRole('button', { name: 'Fechar', exact: true }).click()
+  await modalDetalhes.getByRole('button', { name: 'Começar', exact: true }).click()
+  await expect(page.locator('div.fixed.inset-0.z-50')).toHaveCount(0)
 
   return numero
 }
@@ -92,7 +91,7 @@ test.describe('Cenário 7 — Conclusão de OS é atômica (migration 009_conclu
     await abrirApp(page)
     await irPara(page, 'Ordens de Serviço')
 
-    const numero = await criarEAprovarOS(page, CLIENTE_A, VEICULO_A, SERVICO_A, VALOR_A)
+    const numero = await criarEComecarOS(page, CLIENTE_A, VEICULO_A, SERVICO_A, VALOR_A)
 
     // ── Concluir com 1 material de estoque, pago agora ─────────────
     await page.locator('table tbody tr').first().click()
@@ -102,8 +101,9 @@ test.describe('Cenário 7 — Conclusão de OS é atômica (migration 009_conclu
     const modalConcluir = modalAberto(page)
     await expect(modalConcluir.getByText(/Concluir OS #/)).toBeVisible()
 
+    await modalConcluir.getByRole('button', { name: 'Usou material do estoque?' }).click()
     await modalConcluir.getByRole('button', { name: '+ Adicionar material' }).click()
-    // 1º <select> do modal é o de produto (o de "forma de pagamento recebida" vem depois no DOM).
+    // 1º <select> do modal é o de produto.
     // O texto da option inclui a quantidade em estoque (variável), então lê o
     // "value" (o id do produto) pela <option> cujo texto começa com o nome do
     // produto, em vez de tentar casar o label inteiro.
@@ -113,16 +113,14 @@ test.describe('Cenário 7 — Conclusão de OS é atômica (migration 009_conclu
       .getAttribute('value')
     await selectProduto.selectOption(valorOpcaoProduto!)
 
-    await modalConcluir.getByRole('button', { name: '✓ Recebido agora' }).click()
-    await modalConcluir.getByRole('button', { name: 'Concluir OS' }).click()
-    await expect(page.getByText(/Concluir OS #/)).toHaveCount(0)
+    await concluirOS(page, 'PIX')
 
     // ── Verifica as 7 partes direto no Supabase ────────────────────
     const { data: os } = await client.from('ordens_servico').select('*').eq('lojaId', lojaId).eq('numero', numero).single()
     expect(os, `esperava encontrar a OS #${numero} recém-concluída no Supabase`).toBeTruthy()
 
     expect(os?.status, '1) esperava que a OS ficasse com status "concluido"').toBe('concluido')
-    expect(os?.statusPagamento, '1) esperava statusPagamento "pago" (marcado como "Recebido agora")').toBe('pago')
+    expect(os?.statusPagamento, '1) esperava statusPagamento "pago" (recebido no PIX)').toBe('pago')
     expect(os?.entregue, '1) esperava entregue=false logo após concluir (só vira true ao entregar o veículo)').toBe(false)
     expect(os?.materiaisUsados, '1) esperava 1 material salvo na OS').toHaveLength(1)
 
@@ -130,6 +128,7 @@ test.describe('Cenário 7 — Conclusão de OS é atômica (migration 009_conclu
       .select('*').eq('lojaId', lojaId).eq('osId', os!.id).eq('tipo', 'entrada')
     expect(lancEntrada, '2) esperava exatamente 1 lançamento de receita (entrada) pra essa OS').toHaveLength(1)
     expect(lancEntrada![0].valor, '2) esperava que o lançamento de receita tivesse o valorTotal da OS').toBe(VALOR_A)
+    expect(lancEntrada![0].formaPagamento, '2) esperava a forma escolhida na conclusão, nunca em branco').toBe('PIX')
 
     const { data: garantiasOS } = await client.from('garantias').select('*').eq('lojaId', lojaId).eq('osId', os!.id)
     expect(garantiasOS, '3) esperava exatamente 1 garantia criada pra essa OS').toHaveLength(1)
@@ -174,7 +173,7 @@ test.describe('Cenário 7 — Conclusão de OS é atômica (migration 009_conclu
 
     await abrirApp(page)
     await irPara(page, 'Ordens de Serviço')
-    const numero = await criarEAprovarOS(page, CLIENTE_B, VEICULO_B, SERVICO_B, VALOR_B)
+    const numero = await criarEComecarOS(page, CLIENTE_B, VEICULO_B, SERVICO_B, VALOR_B)
 
     const { data: os } = await client.from('ordens_servico').select('*').eq('lojaId', lojaId).eq('numero', numero).single()
     const { data: metaRow } = await client.from('metas').select('id').eq('lojaId', lojaId).single()

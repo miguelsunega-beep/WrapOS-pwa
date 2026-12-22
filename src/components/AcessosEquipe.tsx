@@ -17,7 +17,7 @@ function ChipAcesso({ nome }: { nome: string }) {
     <span
       className="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold"
       style={dono
-        ? { background: 'rgb(var(--wrap-accent-rgb) / 0.12)', color: 'var(--wrap-accent)' }
+        ? { background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.12)', color: 'var(--wrap-accent)' }
         : { background: 'var(--wrap-surface2)', color: 'var(--wrap-text)' }}
     >
       {nome}
@@ -31,7 +31,7 @@ function Avatar({ nome, apagado }: { nome: string; apagado?: boolean }) {
       className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-[13px] font-bold"
       style={apagado
         ? { background: 'var(--wrap-surface2)', color: 'var(--wrap-muted)' }
-        : { background: 'rgb(var(--wrap-accent-rgb) / 0.14)', color: 'var(--wrap-accent)' }}
+        : { background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.14)', color: 'var(--wrap-accent)' }}
     >
       {iniciais(nome)}
     </div>
@@ -135,9 +135,9 @@ export function AcessosEquipe() {
   return (
     <div className="space-y-5 max-w-3xl">
       {/* Como funciona + convidar */}
-      <div className="rounded-[14px] p-4 md:p-5 flex flex-col md:flex-row md:items-center gap-4" style={{ background: 'rgb(var(--wrap-accent-rgb) / 0.06)', border: '1px solid rgb(var(--wrap-accent-rgb) / 0.18)' }}>
+      <div className="rounded-[14px] p-4 md:p-5 flex flex-col md:flex-row md:items-center gap-4" style={{ background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.06)', border: '1px solid rgb(var(--wrap-accent-rgb) / 0.18)' }}>
         <div className="flex items-start gap-3 flex-1">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'rgb(var(--wrap-accent-rgb) / 0.14)', color: 'var(--wrap-accent)' }}>
+          <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.14)', color: 'var(--wrap-accent)' }}>
             <KeyRound size={19} />
           </div>
           <div>

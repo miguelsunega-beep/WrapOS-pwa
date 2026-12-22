@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { test, expect } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { abrirApp, irPara, modalAberto } from './helpers'
@@ -7,13 +8,15 @@ const CLIENTE  = 'Ricardo Fonseca'
 const VEICULO  = 'Tesla Model 3 Performance 2023 · WQP-6K33'
 const SERVICO  = 'Higienização'
 const VALOR_SERVICO = 180
+/** Loja da conta e2e (ver CLAUDE.md). */
+const LOJA_E2E = 'e2e00000-0000-4000-8000-000000000001'
 
 /** Cria uma OS mínima (sem instalador/comissão) pro cliente/veículo acima e espera o modal fechar. */
 async function criarOSSimples(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: 'Nova OS' }).click()
 
   const modal = modalAberto(page)
-  await modal.getByPlaceholder('Nome ou CPF...').fill(CLIENTE)
+  await modal.getByPlaceholder('Nome, placa ou CPF...').fill(CLIENTE)
   await modal.getByText(CLIENTE, { exact: true }).click()
 
   await modal.getByText('Veículo', { exact: true })
@@ -66,48 +69,54 @@ test.describe('Cenário 6 — Numeração de OS é sequencial por loja (migratio
 
   /**
    * Verifica o requisito central da migration 008: cada loja numera OS a
-   * partir de 1, independente de quantas OS outras lojas já têm. A conta e2e
-   * só tem RLS liberado pra própria loja (ver supabase/policies.sql), então
-   * criar e limpar uma loja temporária exige um client com a service role key
-   * (bypassa RLS) — sem ela, este teste é pulado (ver .env.e2e.local).
+   * partir de 1, independente de quantas OS as outras lojas já têm.
+   *
+   * Desde a migration 028 a função confere de que loja é quem chama
+   * (`app_exigir`), então a loja temporária precisa nascer com um dono de
+   * verdade: criado pela service role com `nome_loja`, igual ao cadastro
+   * (trigger `handle_novo_usuario`). Sem a chave, o teste é pulado (ver
+   * .env.e2e.local).
    */
   test('uma loja nova, sem nenhuma OS, também começa a numeração do 1 (isolamento entre lojas)', async () => {
     const url = process.env.VITE_SUPABASE_URL
+    const anonKey = process.env.VITE_SUPABASE_ANON_KEY
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
     test.skip(
-      !url || !serviceRoleKey,
+      !url || !anonKey || !serviceRoleKey,
       'SUPABASE_SERVICE_ROLE_KEY não configurado em .env.e2e.local — pulando verificação de isolamento entre lojas.',
     )
 
-    const admin = createClient(url as string, serviceRoleKey as string)
+    const admin = createClient(url as string, serviceRoleKey as string, { auth: { persistSession: false } })
+    const email = `numeracao.e2e.${Date.now()}@wrapos.local`
+    const senha = `numeracao-${randomUUID()}`
 
-    const { data: lojaTemp, error: erroCriarLoja } = await admin
-      .from('lojas')
-      .insert({ nome: 'Loja Temporária E2E — isolamento de numeração', plano: 'teste' })
-      .select('id')
-      .single()
+    const { data: criado, error: erroCriar } = await admin.auth.admin.createUser({
+      email, password: senha, email_confirm: true,
+      user_metadata: { nome_loja: 'Loja Temporária E2E — numeração', nome_usuario: 'Dono E2E' },
+    })
+    if (erroCriar || !criado.user) throw new Error(`falha ao criar o dono da loja temporária — ${erroCriar?.message ?? 'sem usuário'}`)
 
-    if (erroCriarLoja || !lojaTemp) {
-      throw new Error(`falha ao criar loja temporária de teste — ${erroCriarLoja?.message ?? 'sem linha retornada'}`)
-    }
+    const { data: vinculo } = await admin.from('usuarios').select('lojaId').eq('authUserId', criado.user.id).single()
+    const lojaTemp = vinculo!.lojaId as string
 
     try {
-      const { data: numero1, error: erroRpc1 } = await admin.rpc('proximo_numero_os', { loja_id_param: lojaTemp.id })
-      if (erroRpc1) throw new Error(`falha ao chamar proximo_numero_os pela primeira vez — ${erroRpc1.message}`)
-      expect(
-        numero1,
-        'esperava que a primeira chamada de proximo_numero_os para uma loja recém-criada (sem nenhuma OS) retornasse 1',
-      ).toBe(1)
+      const dono = createClient(url as string, anonKey as string, { auth: { persistSession: false } })
+      const { error: erroLogin } = await dono.auth.signInWithPassword({ email, password: senha })
+      expect(erroLogin, 'o dono da loja temporária entra com a própria conta').toBeNull()
 
-      const { data: numero2, error: erroRpc2 } = await admin.rpc('proximo_numero_os', { loja_id_param: lojaTemp.id })
-      if (erroRpc2) throw new Error(`falha ao chamar proximo_numero_os pela segunda vez — ${erroRpc2.message}`)
-      expect(
-        numero2,
-        'esperava que a segunda chamada retornasse 2, confirmando que a sequência avança independente da loja de teste principal',
-      ).toBe(2)
+      for (const esperado of [1, 2]) {
+        const { data: numero, error } = await dono.rpc('proximo_numero_os', { loja_id_param: lojaTemp })
+        expect(error).toBeNull()
+        expect(numero, `a chamada ${esperado} numa loja sem nenhuma OS devolve ${esperado}, sem olhar as outras lojas`).toBe(esperado)
+      }
+
+      const { error: erroOutraLoja } = await dono.rpc('proximo_numero_os', { loja_id_param: LOJA_E2E })
+      expect(erroOutraLoja, 'gastar número de OS de outra loja precisa ser recusado').not.toBeNull()
     } finally {
-      await admin.from('lojas').delete().eq('id', lojaTemp.id)
+      await admin.from('usuarios').delete().eq('lojaId', lojaTemp)
+      await admin.from('lojas').delete().eq('id', lojaTemp)
+      await admin.auth.admin.deleteUser(criado.user.id)
     }
   })
 })

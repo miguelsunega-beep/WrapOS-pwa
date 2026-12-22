@@ -7,8 +7,8 @@ interface ActionButtonProps {
   /** Devolver `false` = não salvou (faltou campo, deu erro): o botão volta ao normal sem dizer "Salvo!". */
   onClick: () => Promise<void | boolean> | void | boolean
   children: ReactNode
-  variant?: 'primary' | 'secondary' | 'danger'
-  size?: 'sm' | 'md' | 'lg'
+  variant?: 'primary' | 'secondary' | 'danger' | 'ok'
+  size?: 'sm' | 'md' | 'lg' | 'xl'
   className?: string
   disabled?: boolean
 }
@@ -17,12 +17,15 @@ const variants = {
   primary:   'bg-accent hover:opacity-90 text-white shadow-sm shadow-accent/20',
   secondary: 'bg-surface-600 hover:bg-surface-500 text-ui-text border border-ui-border',
   danger:    'bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20',
+  /** Verde de "terminou": concluir, receber, entregar. */
+  ok:        'bg-[var(--wrap-ok)] text-[var(--wrap-sobre-ok)] hover:opacity-90',
 }
 
 const sizes = {
   sm: 'px-3 py-1.5 text-xs',
   md: 'px-4 py-2 text-sm',
   lg: 'px-5 py-2.5 text-sm',
+  xl: 'px-5 min-h-[52px] text-[16px] !font-extrabold !rounded-[14px]',
 }
 
 export function ActionButton({

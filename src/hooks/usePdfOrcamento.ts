@@ -1,3 +1,4 @@
+import { imprimir } from '../utils/imprimir'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { baixarArquivo, compartilharArquivo, gerarPdfDoElemento, podeCompartilhar } from '../utils/pdfOrcamento'
@@ -50,23 +51,14 @@ export function usePdfOrcamento(chave: string | null, nomeArquivo: string, titul
     baixarArquivo(arquivo)
   }
 
-  /** Imprime só a folha do orçamento (o resto do app some na impressão — ver index.css). */
-  const imprimir = () => {
-    const limpar = () => {
-      document.body.classList.remove('imprimindo-orcamento')
-      window.removeEventListener('afterprint', limpar)
-    }
-    document.body.classList.add('imprimindo-orcamento')
-    window.addEventListener('afterprint', limpar)
-    window.print()
-  }
-
   return {
     folhaRef,
     pronto: !!arquivo,
     gerando,
     /** O aparelho abre a folha de compartilhar (celular); senão o botão vira "Baixar". */
     compartilhavel: arquivo ? podeCompartilhar(arquivo) : true,
-    compartilhar, baixar, imprimir,
+    compartilhar, baixar,
+    /** Imprime só a folha do orçamento (o resto do app some na impressão — ver index.css). */
+    imprimir: () => imprimir('imprimindo-orcamento'),
   }
 }

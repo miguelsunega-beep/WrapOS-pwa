@@ -41,9 +41,8 @@ test.describe('Cenário 8 — Histórico de movimentação de estoque', () => {
 
     const modalBaixa = modalAberto(page)
     await expect(modalBaixa.getByText('Baixa de Estoque', { exact: true })).toBeVisible()
-    await modalBaixa.getByText('Quantidade a Baixar', { exact: false })
-      .locator('xpath=following-sibling::input').fill('3')
-    await modalBaixa.getByPlaceholder('Ex: Uso em OS #1087, perda, vencimento...').fill(MOTIVO_BAIXA)
+    await modalBaixa.getByRole('spinbutton', { name: 'Quanto saiu?' }).fill('3')
+    await modalBaixa.getByLabel('Motivo da baixa').fill(MOTIVO_BAIXA)
     await modalBaixa.getByRole('button', { name: 'Registrar Baixa' }).click()
     await expect(modalBaixa).not.toBeVisible()
 
@@ -71,7 +70,7 @@ test.describe('Cenário 8 — Histórico de movimentação de estoque', () => {
       `esperava o motivo "${MOTIVO_BAIXA}" (digitado no modal de Baixa) gravado e exibido na linha de histórico — não descartado como antes (void motivo)`,
     ).toBeVisible()
 
-    await modalHistorico.getByRole('button', { name: 'Fechar' }).click()
+    await modalHistorico.getByRole('button', { name: 'Fechar', exact: true }).click()
     await expect(modalHistorico).not.toBeVisible()
   })
 })

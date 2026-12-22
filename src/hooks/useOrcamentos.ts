@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { casa } from '../lib/busca'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useApp } from '../context/AppContext'
@@ -63,16 +64,9 @@ export function useOrcamentos() {
   const decididos = contagem.aprovado + contagem.recusado + contagem.vencido
   const taxaAprovacao = decididos >= 3 ? Math.round((contagem.aprovado / decididos) * 100) : null
 
-  const lista = todos.filter(o => {
-    if (filtro !== 'todos' && o.efetivo !== filtro) return false
-    const q = busca.trim().toLowerCase()
-    if (!q) return true
-    return o.clienteNome.toLowerCase().includes(q)
-      || numeroOrcamento(o.numero).includes(q) || String(o.numero) === q
-      || descricaoVeiculo(o.veiculo).toLowerCase().includes(q)
-      || (o.veiculo?.placa ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').includes(q.replace(/[^a-z0-9]/g, '') || '§')
-      || o.itens.some(i => i.nome.toLowerCase().includes(q))
-  })
+  const lista = todos.filter(o =>
+    (filtro === 'todos' || o.efetivo === filtro)
+    && casa(busca, o.clienteNome, numeroOrcamento(o.numero), o.numero, descricaoVeiculo(o.veiculo), o.veiculo?.placa, ...o.itens.map(i => i.nome)))
 
   // ── Formulário ───────────────────────────────────────────────
   /** 'novo', o id do orçamento sendo editado, ou null (fechado). */
@@ -191,7 +185,7 @@ export function useOrcamentos() {
         veiculoId = mesmoCarro?.id ?? await adicionarVeiculoSequencial({
           clienteId,
           marca: o.veiculo.marca, modelo: o.veiculo.modelo,
-          ano: o.veiculo.ano ?? new Date().getFullYear(),
+          ano: o.veiculo.ano ?? 0, // 0 = não informado
           cor: o.veiculo.cor ?? '',
           placa: placa.length === 7 ? `${placa.slice(0, 3)}-${placa.slice(3)}` : (o.veiculo.placa ?? ''),
         })

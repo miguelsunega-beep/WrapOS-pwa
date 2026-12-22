@@ -87,7 +87,7 @@ export function AceitarConvite() {
                 A {c.convite.nomeLoja} te chamou pra equipe
               </h1>
 
-              <div className="mt-4 rounded-[12px] p-3.5" style={{ background: 'rgb(var(--wrap-accent-rgb) / 0.06)', border: '1px solid rgb(var(--wrap-accent-rgb) / 0.18)' }}>
+              <div className="mt-4 rounded-[12px] p-3.5" style={{ background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.06)', border: '1px solid rgb(var(--wrap-accent-rgb) / 0.18)' }}>
                 <p className="text-[13px] text-ui-text">
                   {c.convite.nomeAcesso === 'Personalizado' ? 'No sistema, você vai poder:' : <>Você vai entrar como <b>{c.convite.nomeAcesso}</b>. Vai poder:</>}
                 </p>

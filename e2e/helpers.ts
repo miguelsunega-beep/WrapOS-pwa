@@ -66,7 +66,7 @@ export function kpiValor(page: Page, label: string): Locator {
  * O componente <Modal> (e o OSDrawer) sempre renderizam seu overlay com
  * as classes "fixed inset-0 z-50" — usamos isso para escopar buscas de
  * texto ao modal aberto, evitando ambiguidade com texto igual na página
- * de fundo (ex.: o badge de status "Aguard. Aprovação" dentro do modal
+ * de fundo (ex.: o badge de status "Aguardando aprovação" dentro do modal
  * de detalhes da OS vs. o card de filtro de status da própria listagem).
  */
 export function modalAberto(page: Page): Locator {
@@ -81,23 +81,31 @@ export async function linhaDaTabela(page: Page, texto: string): Promise<Locator>
 }
 
 /**
- * Valor "faturado" de um técnico/instalador no ranking (usado tanto em
- * Relatórios > Técnicos quanto em Equipe > Metas — ambos seguem o mesmo
- * padrão: <p>{nome}</p> dentro de uma coluna, com uma coluna-irmã à
- * direita cujo primeiro <p> é o valor faturado).
+ * Quanto a pessoa rendeu no período, no bloco "Equipe" de Financeiro > Relatórios.
+ * Quem não concluiu nada no período não aparece na lista: vale 0.
  */
-export function rankingFaturamento(page: Page, nomeTecnico: string): Locator {
-  return page
-    .getByText(nomeTecnico, { exact: true })
-    .locator('xpath=../following-sibling::div[1]/p[1]')
+export async function faturamentoDaPessoa(page: Page, nome: string): Promise<number> {
+  await expect(page.getByRole('heading', { name: 'Mês a mês' })).toBeVisible()
+  const linha = page.locator('section', { has: page.getByRole('heading', { name: 'Equipe', exact: true }) })
+    .locator('li', { hasText: nome })
+  return (await linha.count()) === 0 ? 0 : parseBRL(await linha.locator('p').nth(1).textContent())
+}
+
+/** Valor atual de uma meta em Equipe > Metas (ex.: "Faturamento", "OS concluídas"). */
+export function metaCardAtual(page: Page, titulo: string): Locator {
+  return page.getByRole('region', { name: titulo, exact: true }).locator('[data-valor="atual"]')
 }
 
 /**
- * Valor "atual" de um card de meta em Equipe > Metas (ex.: "Faturamento",
- * "Número de OS"). Estrutura do Card: 1ª div = título+%, 2ª div = barra,
- * 3ª div = [atual, meta] — pegamos o primeiro <span> da 3ª div.
+ * Janela de concluir (rodada de uso, dez/2026): escolhe como recebeu e diz se o
+ * carro já foi embora. Por padrão deixa o carro na loja, pra dar pra testar a
+ * entrega separada.
  */
-export function metaCardAtual(page: Page, titulo: string): Locator {
-  const card = page.getByText(titulo, { exact: true }).locator('xpath=../..')
-  return card.locator('> div').nth(2).locator('span').first()
+export async function concluirOS(page: Page, como: 'PIX' | 'Ainda não pagou', carroJaFoi = false) {
+  const janela = modalAberto(page)
+  await expect(janela.getByText(/Concluir OS #/)).toBeVisible()
+  await janela.getByRole('radio', { name: como }).click()
+  await janela.getByRole('switch').setChecked(carroJaFoi, { force: true })
+  await janela.getByRole('button', { name: carroJaFoi ? 'Concluir e entregar' : 'Concluir OS', exact: true }).click()
+  await expect(page.getByText(/Concluir OS #/)).toHaveCount(0)
 }

@@ -1,15 +1,13 @@
 import { useState } from 'react'
+import { isoLocal } from '../lib/dateUtils'
 import { toast } from 'sonner'
-import { Package, AlertTriangle, DollarSign, Users } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
 import { useApp } from '../context/AppContext'
-import { usePersistedViewState } from './usePersistedViewState'
+import { usePersistedViewState, umDe } from './usePersistedViewState'
+import { casa } from '../lib/busca'
 import type { MovimentacaoEstoque, Produto } from '../types'
 import { formatarQtdUnidade, nivelEstoque, preenchimentoEstoque } from '../lib/estoqueFormato'
 import type { NivelEstoque } from '../lib/estoqueFormato'
-
-const fmt = (v: number) =>
-  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v)
+import { reaisCheio as fmt, reaisInteiro } from '../lib/dinheiro'
 
 export const CATEGORIAS     = ['PPF', 'Envelopamento', 'Cerâmica', 'Acessórios', 'Ferramentas', 'Outros']
 export const UNIDADES        = ['rolo', 'unidade', 'frasco', 'caixa', 'litro', 'metro']
@@ -40,13 +38,9 @@ const initForm = (p?: Produto): ProdutoForm => ({
   valorRolo:     '',
 })
 
-export interface KpiEstoque {
-  label: string
-  value: string
-  color: string
-  icon:  LucideIcon
-  bg:    string
-}
+export type FiltroEstoque = 'todos' | 'acabando'
+
+const PESO_NIVEL: Record<NivelEstoque, number> = { critico: 0, baixo: 1, ok: 2 }
 
 export interface ProdutoEnriquecido extends Produto {
   critico:          boolean
@@ -73,14 +67,12 @@ export function useEstoque() {
 
   // ── Search / filter ────────────────────────────────────────────
   const [search, setSearch] = usePersistedViewState('estoque', 'search', '', v => typeof v === 'string')
+  const [filtro, setFiltro] = usePersistedViewState<FiltroEstoque>('estoque', 'filtro', 'todos', umDe('todos', 'acabando'))
+  const criticosCount = produtos.filter(p => p.quantidade <= p.minimo).length
+  // Com filtro ligado e nada mais acabando, volta a mostrar tudo sozinho
+  const soAcabando = filtro === 'acabando' && criticosCount > 0
   const filtrados: ProdutoEnriquecido[] = produtos
-    .filter(p => {
-      const q = search.toLowerCase()
-      return !q
-        || p.nome.toLowerCase().includes(q)
-        || p.categoria.toLowerCase().includes(q)
-        || p.fornecedor.toLowerCase().includes(q)
-    })
+    .filter(p => casa(search, p.nome, p.categoria, p.fornecedor, p.sku) && (!soAcabando || p.quantidade <= p.minimo))
     .map(p => {
       const un = unidadeExibicao(p)
       return {
@@ -97,18 +89,11 @@ export function useEstoque() {
         nivelPct:         preenchimentoEstoque(p),
       }
     })
+    // O que está acabando vem primeiro
+    .sort((a, b) => PESO_NIVEL[a.nivel] - PESO_NIVEL[b.nivel] || a.nome.localeCompare(b.nome))
 
-  // ── KPIs ───────────────────────────────────────────────────────
-  const criticosCount      = produtos.filter(p => p.quantidade <= p.minimo).length
-  const valorTotal         = produtos.reduce((s, p) => s + p.quantidade * p.valorUnitario, 0)
-  const fornecedoresUnicos = new Set(produtos.map(p => p.fornecedor)).size
-
-  const kpisEstoque: KpiEstoque[] = [
-    { label: 'Total de Itens',   value: String(produtos.length),    color: 'text-ui-text',     icon: Package,       bg: 'bg-surface-600'    },
-    { label: 'Estoque Crítico',  value: String(criticosCount),      color: 'text-red-400',     icon: AlertTriangle, bg: 'bg-red-500/10'      },
-    { label: 'Valor em Estoque', value: fmt(valorTotal),            color: 'text-emerald-400', icon: DollarSign,    bg: 'bg-emerald-500/10' },
-    { label: 'Fornecedores',     value: String(fornecedoresUnicos), color: 'text-blue-400',    icon: Users,         bg: 'bg-blue-500/10'    },
-  ]
+  /** Quanto vale o que está na prateleira (pelo custo). */
+  const valorTotalStr = reaisInteiro(produtos.reduce((soma, p) => soma + p.quantidade * p.valorUnitario, 0))
 
   // ── Produto form ───────────────────────────────────────────────
   const [form,       setForm]       = useState<ProdutoForm>(initForm)
@@ -257,7 +242,7 @@ export function useEstoque() {
     setHistoricoCarregando(true)
     const desde = new Date()
     desde.setDate(desde.getDate() - dias)
-    const itens = await buscarMovimentacoesEstoque({ produtoId: produto.id, desde: desde.toLocaleDateString('sv-SE') })
+    const itens = await buscarMovimentacoesEstoque({ produtoId: produto.id, desde: isoLocal(desde) })
     setHistoricoItens(itens)
     setHistoricoCarregando(false)
   }
@@ -289,8 +274,9 @@ export function useEstoque() {
   return {
     search,
     setSearch,
-    filtrados,
-    kpisEstoque,
+    filtrados, totalProdutos: produtos.length,
+    filtro: soAcabando ? 'acabando' as const : 'todos' as const, setFiltro,
+    valorTotalStr,
     criticosCount,
     CATEGORIAS,
     UNIDADES,

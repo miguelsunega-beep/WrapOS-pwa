@@ -1,5 +1,3 @@
-import { CreditCard } from 'lucide-react'
-import { Card } from './Card'
 import { Button } from './Button'
 import { useMaquininhaForm } from '../hooks/useMaquininhaForm'
 import { PARCELAS, formatarPercentual } from '../lib/maquininha'
@@ -36,20 +34,7 @@ export function CartaoMaquininha({ inputCls, labelCls }: Props) {
   const { form, setCampo, setParcela, setRepassar, setParcelasMax, alterado, configurada, exemplo, salvar } = useMaquininhaForm()
 
   return (
-    <div id="maquininha" className="scroll-mt-20">
-      <Card>
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 bg-accent/10 rounded-lg flex items-center justify-center shrink-0">
-            <CreditCard size={15} className="text-accent" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-ui-text">Maquininha de cartão</h2>
-            <p className="text-[11px] text-gray-600">
-              Copie as taxas do app da sua maquininha (já com a antecipação, se você recebe na hora). Ao receber uma OS no cartão, o WrapOS lança a taxa sozinho no Financeiro.
-            </p>
-          </div>
-        </div>
-
+    <div>
         {/* Quem paga */}
         <div className="mb-5">
           <p className={labelCls}>Quem paga a taxa?</p>
@@ -62,13 +47,13 @@ export function CartaoMaquininha({ inputCls, labelCls }: Props) {
                 key={o.t}
                 type="button"
                 onClick={() => setRepassar(o.v)}
-                className={`h-9 rounded-[10px] text-[13px] font-bold transition-colors ${form.repassar === o.v ? 'bg-surface-800 text-ui-text shadow-sm' : 'text-gray-500'}`}
+                className={`h-10 rounded-[10px] text-[14px] font-bold transition-colors ${form.repassar === o.v ? 'bg-surface-800 text-ui-text shadow-sm' : 'text-gray-500'}`}
               >
                 {o.t}
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-[12px] text-gray-500">
+          <p className="mt-1.5 text-[13px] text-gray-500">
             {form.repassar
               ? 'O preço no cartão sobe pra você receber o valor cheio. O orçamento já mostra o valor no cartão.'
               : 'O cliente paga o mesmo preço em qualquer forma; a taxa sai do valor que você recebe.'}
@@ -93,7 +78,7 @@ export function CartaoMaquininha({ inputCls, labelCls }: Props) {
         <div className="mt-5 flex flex-col md:flex-row md:items-end gap-4">
           <div className="w-full md:w-48">
             <label className={labelCls}>Parcela em até</label>
-            <select value={form.parcelasMax} onChange={e => setParcelasMax(Number(e.target.value))} className={inputCls}>
+            <select aria-label="Parcelas até" value={form.parcelasMax} onChange={e => setParcelasMax(Number(e.target.value))} className={inputCls}>
               {Array.from({ length: 12 }, (_, i) => i + 1).map(n => (
                 <option key={n} value={n} className="bg-surface-700 text-ui-text">{n === 1 ? 'Só à vista' : `${n}x`}</option>
               ))}
@@ -101,7 +86,7 @@ export function CartaoMaquininha({ inputCls, labelCls }: Props) {
           </div>
 
           {exemplo && exemplo.percentual > 0 && (
-            <div className="flex-1 rounded-xl border border-ui-border bg-surface-600 px-3.5 py-2.5 text-[12.5px] text-gray-500">
+            <div className="flex-1 rounded-xl border border-ui-border bg-surface-600 px-3.5 py-2.5 text-[13px] text-gray-500">
               <b className="text-ui-text">Exemplo:</b> venda de R$ 1.000 no {exemplo.rotulo.toLowerCase()} ({formatarPercentual(exemplo.percentual)})
               {exemplo.repassado
                 ? <> → cliente paga <b className="text-ui-text">{reais(exemplo.valorCobrado)}</b>{exemplo.parcelas > 1 && <> ({exemplo.parcelas}x de {reais(exemplo.valorParcela)})</>}, cai na conta <b style={{ color: 'var(--wrap-ok)' }}>{reais(exemplo.liquido)}</b></>
@@ -111,10 +96,9 @@ export function CartaoMaquininha({ inputCls, labelCls }: Props) {
         </div>
 
         <div className="mt-4 flex items-center justify-end gap-3">
-          {!configurada && <span className="text-[12px] text-gray-500 mr-auto">Sem taxa preenchida, nada muda no recebimento.</span>}
-          <Button size="sm" onClick={salvar} disabled={!alterado} className="w-full md:w-auto">Salvar taxas</Button>
+          {!configurada && <span className="text-[13px] text-gray-500 mr-auto">Sem taxa preenchida, nada muda no recebimento.</span>}
+          <Button onClick={salvar} disabled={!alterado} className="h-11 w-full md:w-auto">Salvar taxas</Button>
         </div>
-      </Card>
     </div>
   )
 }

@@ -5,7 +5,10 @@ import { useApp } from '../context/AppContext'
 import { useDraftState } from './useDraftState'
 import { usePersistedViewState, umDe } from './usePersistedViewState'
 import { todayLocal } from '../lib/dateUtils'
-import { isOSAtrasada, isOSEmAberto } from '../lib/osStatus'
+import { isOSAtrasada, isOSEmAberto, STATUS_OS_LABEL } from '../lib/osStatus'
+import { casa, casaTelefone } from '../lib/busca'
+import { precosSugeridos } from '../lib/sugestoes'
+import { nomeCompletoCarro } from '../lib/carro'
 import { CORES_VEICULO } from '../lib/coresVeiculo'
 import type { OrcamentoParaOS } from '../lib/orcamento'
 import { vincularOSAoOrcamento } from './useOrcamentosSupabase'
@@ -13,10 +16,10 @@ import type { StatusOS, BadgeVariant, OrdemServico, Agendamento } from '../types
 
 // ── Constants ──────────────────────────────────────────────────────
 export const statusConfig: Record<StatusOS, { label: string; variant: BadgeVariant }> = {
-  checkin:              { label: 'Check-in',          variant: 'default' },
-  em_andamento:         { label: 'Em Andamento',      variant: 'warning' },
-  aguardando_material:  { label: 'Aguard. Material',  variant: 'info'    },
-  aguardando_aprovacao: { label: 'Aguard. Aprovação', variant: 'purple'  },
+  checkin:              { label: STATUS_OS_LABEL.checkin,              variant: 'default' },
+  em_andamento:         { label: STATUS_OS_LABEL.em_andamento,         variant: 'warning' },
+  aguardando_material:  { label: STATUS_OS_LABEL.aguardando_material,  variant: 'info'    },
+  aguardando_aprovacao: { label: STATUS_OS_LABEL.aguardando_aprovacao, variant: 'purple'  },
   concluido:            { label: 'Concluído',         variant: 'success' },
   cancelado:            { label: 'Cancelado',         variant: 'danger'  },
 }
@@ -32,23 +35,21 @@ export const FORMAS_PAGAMENTO = [
 /** Mesma lista da escolha de cor (src/lib/coresVeiculo.ts), mantida com este nome por compatibilidade. */
 export const CORES_VEICULO_OS = CORES_VEICULO
 
-export const fmt = (v: number) =>
-  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v)
+export { reaisInteiro as fmt } from '../lib/dinheiro'
 
 export const fmtDate = (d: string) =>
   new Date(d + 'T00:00:00').toLocaleDateString('pt-BR')
 
 // ── Types ──────────────────────────────────────────────────────────
-export type FiltroStatus = StatusOS | 'todos' | 'abertos' | 'atrasadas' | 'concluidas_hoje'
+export type FiltroStatus = StatusOS | 'todos' | 'abertos' | 'atrasadas' | 'concluidas_hoje' | 'a_receber'
 
 /** Filtros que não são um status da OS (chegam pelos cartões do Início). */
 export const FILTRO_ESPECIAL_LABEL: Partial<Record<FiltroStatus, string>> = {
   abertos:         'Em aberto',
   atrasadas:       'Atrasadas',
   concluidas_hoje: 'Concluídas hoje',
+  a_receber:       'A receber',
 }
-
-const soLetrasENumeros = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 export interface ServicoSelecionado { servicoId: string; valor: number }
 
@@ -79,7 +80,8 @@ const blankForm: FormState = {
   servicosSel: [],
   formaPagamento: 'PIX',
   instaladorId: '',
-  box: 1,
+  // 0 = sem box definido. O campo não existe na tela: com 1 fixo, toda OS nova avisava "Box 1 em uso".
+  box: 0,
   comissaoAtiva: false,
   comissaoTipo: 'percentual',
   comissaoPerc: 12,
@@ -128,7 +130,7 @@ export function useOrdemServico() {
   const [criandoCliente, setCriandoCliente] = useState(false)
   const [novoCli, setNovoCli]               = useState({
     nome: '', telefone: '',
-    marca: '', modelo: '', ano: new Date().getFullYear(), cor: '', placa: '',
+    marca: '', modelo: '', ano: 0, cor: '', placa: '',
   })
 
   // ── Agendamento sugerido (vinculação OS ↔ Agendamento) ───────────
@@ -165,22 +167,17 @@ export function useOrdemServico() {
   const getVeiculo   = (id: string) => veiculos.find(v => v.id === id)
   const veiculoLabel = (id: string) => {
     const v = getVeiculo(id)
-    return v ? `${v.marca} ${v.modelo} ${v.ano}` : '—'
+    return nomeCompletoCarro(v) || '—'
   }
 
   // ── Filtered list + counts ────────────────────────────────────
   const hoje = todayLocal()
   const filtered = ordens
     .filter(os => {
-      const q    = search.trim().toLowerCase()
       const v    = getVeiculo(os.veiculoId)
-      // Placa sem traço nem espaço: "abc1d23" acha "ABC-1D23"
-      const qPlaca = soLetrasENumeros(q)
-      const nome = clienteNome(os.clienteId).toLowerCase()
-      const matchQ = !q || nome.includes(q) || String(os.numero).includes(q) ||
-        os.servicos.some(s => s.nome.toLowerCase().includes(q)) ||
-        (!!v && `${v.marca} ${v.modelo}`.toLowerCase().includes(q)) ||
-        (!!v && qPlaca.length > 0 && soLetrasENumeros(v.placa).includes(qPlaca))
+      const cli  = getCliente(os.clienteId)
+      const matchQ = casa(search, cli?.nome, v?.placa, v?.marca, v?.modelo, os.numero, ...os.servicos.map(s => s.nome))
+        || (!!cli && casaTelefone(search, cli.telefone))
       const matchS = statusFilter === 'todos'
         ? true
         : statusFilter === 'abertos'
@@ -189,7 +186,9 @@ export function useOrdemServico() {
             ? isOSAtrasada(os)
             : statusFilter === 'concluidas_hoje'
               ? os.status === 'concluido' && os.dataFinalizacao === hoje
-              : os.status === statusFilter
+              : statusFilter === 'a_receber'
+                ? os.status === 'concluido' && os.statusPagamento === 'a_receber'
+                : os.status === statusFilter
       return matchQ && matchS
     })
     .sort((a, b) => {
@@ -203,15 +202,17 @@ export function useOrdemServico() {
     return acc
   }, {} as Record<StatusOS, number>)
 
-  const totalOS = ordens.length
   const emAberto = ordens.filter(isOSEmAberto).length
+  const aReceber = ordens.filter(o => o.status === 'concluido' && o.statusPagamento === 'a_receber').length
+  const atrasadas = ordens.filter(o => isOSAtrasada(o)).length
 
   // ── New OS form derived values ────────────────────────────────
   // clientes inativos não aparecem na busca (silenciosamente, sem aviso)
+  // acha também pela placa e pelo carro ("jetta marina")
   const clientesFiltrados = clientes.filter(c =>
     (c.status ?? 'ativo') === 'ativo' && (
-      c.nome.toLowerCase().includes(form.clienteSearch.toLowerCase()) ||
-      c.cpf.includes(form.clienteSearch)
+      casa(form.clienteSearch, c.nome, c.cpf, ...veiculos.filter(v => v.clienteId === c.id).flatMap(v => [v.placa, v.marca, v.modelo])) ||
+      casaTelefone(form.clienteSearch, c.telefone)
     ),
   )
   const veiculosDoCliente = veiculos.filter(v => v.clienteId === form.clienteId)
@@ -230,7 +231,7 @@ export function useOrdemServico() {
     setForm({ ...blankForm, servicosSel: [] })
     clearFormDraft()
     setCriandoCliente(false)
-    setNovoCli({ nome: '', telefone: '', marca: '', modelo: '', ano: new Date().getFullYear(), cor: '', placa: '' })
+    setNovoCli({ nome: '', telefone: '', marca: '', modelo: '', ano: 0, cor: '', placa: '' })
   }
 
   /** Nova OS já preenchida com o orçamento que o cliente aprovou (tela de Orçamentos → "Abrir OS"). */
@@ -247,7 +248,9 @@ export function useOrdemServico() {
   }
 
   const selecionarCliente = (id: string, nome: string) => {
-    setForm(f => ({ ...f, clienteId: id, clienteSearch: nome, veiculoId: '' }))
+    // Um carro só: já vem escolhido
+    const dele = veiculos.filter(v => v.clienteId === id)
+    setForm(f => ({ ...f, clienteId: id, clienteSearch: nome, veiculoId: dele.length === 1 ? dele[0].id : '' }))
   }
 
   // Cliente → veículo precisam ser criados em sequência estrita e awaited:
@@ -299,9 +302,16 @@ export function useOrdemServico() {
 
     setForm(f => ({ ...f, clienteId, clienteSearch: novoCli.nome.trim(), veiculoId }))
     setCriandoCliente(false)
-    setNovoCli({ nome: '', telefone: '', marca: '', modelo: '', ano: new Date().getFullYear(), cor: '', placa: '' })
+    setNovoCli({ nome: '', telefone: '', marca: '', modelo: '', ano: 0, cor: '', placa: '' })
     toast.success('Cliente cadastrado e selecionado!')
     return true
+  }
+
+  /** Preço da tabela ou o que esse carro pagou da última vez; sem nenhum dos dois, fica pra digitar. */
+  const precoInicial = (id: string, veiculoId: string): number => {
+    const s = servicos.find(x => x.id === id)
+    const p = s && precosSugeridos(ordens, s, veiculoId || undefined)[0]
+    return p && p.origem !== 'costume' ? p.valor : 0
   }
 
   const toggleServico = (id: string) =>
@@ -309,7 +319,7 @@ export function useOrdemServico() {
       ...f,
       servicosSel: f.servicosSel.some(s => s.servicoId === id)
         ? f.servicosSel.filter(s => s.servicoId !== id)
-        : [...f.servicosSel, { servicoId: id, valor: servicos.find(s => s.id === id)?.preco ?? 0 }],
+        : [...f.servicosSel, { servicoId: id, valor: precoInicial(id, f.veiculoId) }],
     }))
 
   const setValorServico = (id: string, valor: number) =>
@@ -360,6 +370,7 @@ export function useOrdemServico() {
 
   /** Verifica conflito de box: já existe outra OS ativa hoje no mesmo box? */
   const _checarConflitoBox = (): boolean => {
+    if (!form.box) return false
     const hoje = todayLocal()
     const conflito = ordens.some(o =>
       o.id !== undefined &&           // garante que não compara consigo mesma (nova OS não tem id ainda)
@@ -490,7 +501,7 @@ export function useOrdemServico() {
     statusFilter, setStatusFilter,
 
     // list
-    filtered, counts, totalOS, emAberto,
+    filtered, counts, emAberto, aReceber, atrasadas,
 
     // OS aberta no OSModal
     osAberta, setOsAberta,

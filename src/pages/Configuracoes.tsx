@@ -1,31 +1,83 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState, type ElementType, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Settings, Store, Palette, Tag, Plus, Pencil, Trash2, AlertTriangle, Target, ImagePlus, Printer } from 'lucide-react'
-import { Card } from '../components/Card'
+import {
+  AlertTriangle, Check, ChevronDown, CreditCard, ImagePlus, Moon, Palette, Pencil, Percent, Plus, Store, Tag, Target, Trash2, UserRound,
+} from 'lucide-react'
 import { Button } from '../components/Button'
 import { ActionButton } from '../components/ActionButton'
 import { Modal } from '../components/Modal'
+import { Chave } from '../components/CampoRecebimento'
 import { CartaoMaquininha } from '../components/CartaoMaquininha'
 import { CartaoSeuNome } from '../components/CartaoSeuNome'
-import { useConfiguracoes } from '../hooks/useConfiguracoes'
-import { fmt } from '../hooks/useOrdemServico'
+import { useConfiguracoes, type ServicoPreco } from '../hooks/useConfiguracoes'
+import { lerValor, reaisCurto as reais } from '../lib/dinheiro'
+import { useIsMobile } from '../hooks/useBreakpoint'
+import { usePerfil } from '../context/PerfilContext'
+import { maquininhaConfigurada, formatarPercentual } from '../lib/maquininha'
 import type { Servico } from '../types'
 
-interface ConfiguracoesProps {
-  usuarioRole: string
+const paraCampo = (v?: number) => (v === undefined || v === null ? '' : String(v).replace('.', ','))
+
+const inputCls = 'mt-1 w-full h-11 bg-surface-700 border border-ui-border rounded-[11px] px-3 text-[15px] text-ui-text placeholder-gray-600 focus:border-accent focus:outline-none transition-colors'
+const labelCls = 'text-[13px] text-gray-500 font-semibold'
+
+/** Preço direto na lista: digita e sai do campo (ou Enter), já está salvo. */
+function LinhaPreco({ item, onPreco, onEditar, onExcluir }: {
+  item: ServicoPreco; onPreco: (v: number | null) => void; onEditar: () => void; onExcluir: () => void
+}) {
+  const { servico: s, costume } = item
+  const [texto, setTexto] = useState(paraCampo(s.preco))
+  const [salvo, setSalvo] = useState(false)
+  useEffect(() => { setTexto(paraCampo(s.preco)) }, [s.preco])
+  useEffect(() => { if (salvo) { const t = setTimeout(() => setSalvo(false), 1600); return () => clearTimeout(t) } }, [salvo])
+
+  const gravar = (t: string) => {
+    const v = lerValor(t)
+    if ((v ?? undefined) === (s.preco ?? undefined)) { setTexto(paraCampo(s.preco)); return }
+    onPreco(v)
+    setSalvo(true)
+  }
+
+  return (
+    <div className="flex items-center gap-2 py-2 min-h-[60px]">
+      <div className="flex-1 min-w-0">
+        <button onClick={onEditar} className="block max-w-full py-1.5 -my-1 text-left text-[15px] font-bold text-ui-text truncate md:hover:text-accent" title="Editar serviço">{s.nome}</button>
+        {costume
+          ? <button onClick={() => { setTexto(paraCampo(costume)); gravar(paraCampo(costume)) }} aria-label={`Usar ${reais(costume)}, o preço de sempre, em ${s.nome}`} className="mt-0.5 min-h-[36px] px-2.5 rounded-[9px] bg-accent/10 text-[13px] font-bold text-accent">De sempre: {reais(costume)}</button>
+          : <span className="block text-[13px] text-gray-500">{s.preco ? '' : 'sem preço'}{s.tempEstimado ? `${s.preco ? '' : ' · '}${paraCampo(s.tempEstimado)} h` : ''}</span>}
+      </div>
+      <label className="relative w-[112px] shrink-0">
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[14px] font-bold text-gray-500 pointer-events-none">
+          {salvo ? <Check size={16} strokeWidth={3} className="text-emerald-400" aria-label="Salvo" /> : 'R$'}
+        </span>
+        <input
+          type="text" inputMode="decimal" autoComplete="off" placeholder="0" aria-label={`Preço de ${s.nome}`}
+          value={texto}
+          onChange={e => setTexto(e.target.value.replace(/[^\d.,]/g, ''))}
+          onFocus={e => e.target.select()}
+          onBlur={() => gravar(texto)}
+          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+          className="w-full h-11 rounded-[11px] border border-ui-border bg-surface-700 pl-9 pr-2.5 text-right text-[15px] font-bold text-ui-text placeholder-gray-600 focus:border-accent outline-none"
+        />
+      </label>
+      <button onClick={onEditar} aria-label={`Editar ${s.nome}`} className="max-md:hidden w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:text-ui-text hover:bg-surface-600"><Pencil size={15} /></button>
+      <button onClick={onExcluir} aria-label={`Excluir ${s.nome}`} className="w-9 h-11 -mr-2 rounded-lg flex items-center justify-center text-gray-500 md:hover:text-red-400"><Trash2 size={16} /></button>
+    </div>
+  )
 }
 
-export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
+interface Secao { id: string; titulo: string; resumo: string; icone: ElementType; conteudo: ReactNode; atencao?: boolean; perigo?: boolean }
+
+export function Configuracoes({ usuarioRole }: { usuarioRole: string }) {
   const {
     metaForm,    setMetaForm,   handleSalvarMeta,
     loja,        setLoja,       handleSalvarLoja,
     setCnpj, logo, enviandoLogo, enviarLogo, removerLogo,
     op,          setOp,         handleSalvarOp,
-    toggles,
-    servicos,
+    temaEscuro, alternarTema,
+    configuracoes, meta, servicos, tabela, setPreco, usarCostumeEmTodos,
     servForm,    setServForm,
     servEditId,
-    categorias,
     prepararEditarServico,
     resetServico,
     salvarServico,
@@ -35,17 +87,31 @@ export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
     resetConfirmText,   setResetConfirmText,
     confirmarReset,
   } = useConfiguracoes(usuarioRole)
+  const { usuario } = usePerfil()
+  const isMobile = useIsMobile()
 
   const [servModalOpen, setServModalOpen] = useState(false)
-
-  // Início → "Configurar agora" abre direto na meta (/configuracoes#meta)
-  const location = useLocation()
-  const metaRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (location.hash === '#meta') metaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    if (location.hash === '#maquininha') document.getElementById('maquininha')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [location.hash])
   const [servDeletarId, setServDeletarId] = useState<string | null>(null)
+
+  // Atalhos de outras telas: /configuracoes#meta, #maquininha, #servicos abrem direto na parte certa
+  const location = useLocation()
+  const [aberta, setAberta] = useState<string | null>(() => window.location.hash.slice(1) || null)
+  useEffect(() => {
+    const id = location.hash.slice(1)
+    if (!id) return
+    setAberta(id)
+    const t = setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 80)
+    return () => clearTimeout(t)
+  }, [location.hash])
+
+  // Celular: fechar uma parte comprida lá de cima não pode deixar a que abriu fora da tela
+  const abrirSecao = (id: string | null) => {
+    setAberta(id)
+    if (id) requestAnimationFrame(() => {
+      const el = document.getElementById(id)
+      if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' })
+    })
+  }
 
   const abrirEditarServico = (s: Servico) => {
     prepararEditarServico(s)
@@ -63,324 +129,219 @@ export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
     setServDeletarId(null)
   }
 
-  const inputCls = 'mt-1 w-full bg-surface-600 border border-ui-border rounded-lg px-3 py-2 text-sm text-ui-text focus:border-accent/50 focus:outline-none transition-colors'
-  const labelCls = 'text-[11px] text-gray-600 font-medium uppercase tracking-wider'
+  const semPreco   = servicos.filter(s => !s.preco).length
+  const comCostume = tabela.filter(t => t.costume).length
+  const taxas      = configuracoes.maquininha
 
-  return (
-    <div className="p-4 md:p-6 space-y-5">
-
-      {/* Header */}
-      <div className="flex items-center gap-2">
-        <Settings size={20} className="text-accent" />
+  const secoes: Secao[] = [
+    {
+      id: 'nome', titulo: 'Seu nome', icone: UserRound, resumo: usuario.nome,
+      conteudo: <CartaoSeuNome inputCls={inputCls} labelCls={labelCls} />,
+    },
+    {
+      id: 'servicos', titulo: 'Serviços e preços', icone: Tag, atencao: semPreco > 0,
+      resumo: servicos.length === 0 ? 'Nenhum serviço cadastrado' : semPreco > 0 ? `${servicos.length} serviços, ${semPreco} sem preço` : `${servicos.length} serviços`,
+      conteudo: (
         <div>
-          <h1 className="text-xl font-bold text-ui-text">Configurações</h1>
-          <p className="text-gray-500 text-xs mt-0.5">Preferências e configurações do sistema</p>
+          <p className="text-[13px] text-gray-500 mb-1">O preço daqui já aparece preenchido na entrada e no orçamento. Dá pra mudar na hora.</p>
+          {comCostume > 1 && (
+            <button onClick={usarCostumeEmTodos} className="my-2 min-h-[44px] px-4 rounded-[12px] bg-accent/10 text-accent text-[14px] font-bold">Preencher os {comCostume} com o preço de sempre</button>
+          )}
+          <div className="divide-y divide-ui-border">
+            {tabela.map(t => (
+              <LinhaPreco key={t.servico.id} item={t} onPreco={v => setPreco(t.servico.id, v)} onEditar={() => abrirEditarServico(t.servico)} onExcluir={() => setServDeletarId(t.servico.id)} />
+            ))}
+          </div>
+          <button onClick={() => { resetServico(); setServModalOpen(true) }} className="mt-2 min-h-[44px] inline-flex items-center gap-1.5 text-[14px] font-bold text-accent"><Plus size={17} strokeWidth={2.4} /> Adicionar serviço</button>
         </div>
-      </div>
-
-      {/* Seu nome (de quem está logado) */}
-      <CartaoSeuNome inputCls={inputCls} labelCls={labelCls} />
-
-      {/* Dados da Loja */}
-      <Card>
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 bg-accent/10 rounded-lg flex items-center justify-center shrink-0">
-            <Store size={15} className="text-accent" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-ui-text">Dados da Loja</h2>
-            <p className="text-[11px] text-gray-600">Nome, contato, CNPJ e endereço. CNPJ, endereço e logo saem na OS impressa.</p>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className={labelCls}>Nome da Loja</label>
-            <input
-              type="text"
-              value={loja.nomeLoja}
-              onChange={e => setLoja(p => ({ ...p, nomeLoja: e.target.value }))}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Cidade</label>
-            <input
-              type="text"
-              value={loja.cidade}
-              onChange={e => setLoja(p => ({ ...p, cidade: e.target.value }))}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Telefone</label>
-            <input
-              type="text"
-              value={loja.telefone}
-              onChange={e => setLoja(p => ({ ...p, telefone: e.target.value }))}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>E-mail</label>
-            <input
-              type="email"
-              value={loja.email}
-              onChange={e => setLoja(p => ({ ...p, email: e.target.value }))}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>CNPJ</label>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={loja.cnpj}
-              onChange={e => setCnpj(e.target.value)}
-              placeholder="00.000.000/0000-00"
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Endereço</label>
-            <input
-              type="text"
-              value={loja.endereco}
-              onChange={e => setLoja(p => ({ ...p, endereco: e.target.value }))}
-              placeholder="Rua, número e bairro"
-              className={inputCls}
-            />
-          </div>
-        </div>
-
-        {/* Logo: grava na hora que escolhe a imagem */}
-        <div className="mt-4 pt-4 border-t border-ui-border flex items-center gap-4 flex-wrap">
-          <div
-            className="w-[150px] h-[64px] rounded-lg border border-dashed border-ui-border bg-surface-700 flex items-center justify-center overflow-hidden shrink-0"
-          >
-            {logo
-              ? <img src={logo} alt="Logo da loja" className="max-w-full max-h-full object-contain p-1.5" />
-              : <span className="text-[11px] text-gray-500 flex items-center gap-1.5"><ImagePlus size={14} /> Sem logo</span>}
-          </div>
-          <div className="flex-1 min-w-[180px]">
-            <p className="text-sm font-medium text-ui-text flex items-center gap-1.5"><Printer size={13} className="text-gray-500" /> Logo da OS impressa</p>
-            <p className="text-[11px] text-gray-500 mt-0.5">PNG ou JPG. A gente reduz o tamanho sozinho.</p>
-            <div className="flex items-center gap-2 mt-2">
-              <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-semibold bg-surface-600 hover:bg-surface-500 text-ui-text border border-ui-border cursor-pointer ${enviandoLogo ? 'opacity-50 pointer-events-none' : ''}`}>
-                <ImagePlus size={13} /> {enviandoLogo ? 'Enviando...' : logo ? 'Trocar logo' : 'Escolher logo'}
+      ),
+    },
+    {
+      id: 'maquininha', titulo: 'Maquininha de cartão', icone: CreditCard,
+      resumo: taxas && maquininhaConfigurada(taxas) ? `Crédito ${formatarPercentual(taxas.creditoVista)}, ${taxas.repassar ? 'o cliente paga a taxa' : 'a loja paga a taxa'}` : 'Taxas não preenchidas',
+      conteudo: (
+        <>
+          <p className="text-[13px] text-gray-500 mb-4">Copie as taxas do app da maquininha (já com a antecipação, se você recebe na hora). Ao receber no cartão, a taxa entra sozinha no Financeiro.</p>
+          <CartaoMaquininha inputCls={inputCls} labelCls={labelCls} />
+        </>
+      ),
+    },
+    {
+      id: 'meta', titulo: 'Meta do mês', icone: Target,
+      resumo: meta.faturamento > 0 ? `${reais(meta.faturamento)} por mês` : 'Sem meta',
+      conteudo: (
+        <>
+          <p className="text-[13px] text-gray-500 mb-3">Aparece no Início e em Equipe. Deixe em branco o que não quiser acompanhar.</p>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {([
+              { label: 'Faturamento (R$)',  key: 'faturamento',   step: 100, placeholder: 'Ex: 60000' },
+              { label: 'OS concluídas',      key: 'numeroOS',      step: 1,   placeholder: 'Ex: 25'    },
+              { label: 'Ticket médio (R$)', key: 'ticketMedio',   step: 50,  placeholder: 'Ex: 2400'  },
+              { label: 'Clientes novos',    key: 'novosClientes', step: 1,   placeholder: 'Ex: 10'    },
+            ] as const).map(f => (
+              <label key={f.key} className="block">
+                <span className={labelCls}>{f.label}</span>
                 <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="sr-only"
+                  type="number" min={0} step={f.step} inputMode="decimal"
+                  value={metaForm[f.key]}
+                  onChange={e => setMetaForm(p => ({ ...p, [f.key]: e.target.value }))}
+                  placeholder={f.placeholder}
+                  className={inputCls}
+                />
+              </label>
+            ))}
+          </div>
+          <Button onClick={handleSalvarMeta} className="mt-4 h-11 w-full md:w-auto">Salvar meta</Button>
+        </>
+      ),
+    },
+    {
+      id: 'loja', titulo: 'Dados da loja', icone: Store,
+      resumo: [configuracoes.nomeLoja, logo ? '' : 'sem logo'].filter(Boolean).join(', '),
+      conteudo: (
+        <>
+          <p className="text-[13px] text-gray-500 mb-3">Logo, CNPJ e endereço saem no orçamento e na OS impressa.</p>
+          {/* Logo: grava na hora que escolhe a imagem */}
+          <div className="flex items-center gap-4 flex-wrap mb-4">
+            <div className="w-[150px] h-[64px] rounded-lg border border-dashed border-ui-border bg-surface-700 flex items-center justify-center overflow-hidden shrink-0">
+              {logo
+                ? <img src={logo} alt="Logo da loja" className="max-w-full max-h-full object-contain p-1.5" />
+                : <span className="text-[13px] text-gray-500 flex items-center gap-1.5"><ImagePlus size={15} /> Sem logo</span>}
+            </div>
+            <div className="flex items-center gap-2">
+              <label className={`inline-flex items-center gap-1.5 px-4 h-11 rounded-[11px] text-[14px] font-semibold bg-surface-600 text-ui-text border border-ui-border cursor-pointer focus-within:ring-2 focus-within:ring-accent ${enviandoLogo ? 'opacity-50 pointer-events-none' : ''}`}>
+                <ImagePlus size={15} /> {enviandoLogo ? 'Enviando...' : logo ? 'Trocar' : 'Escolher logo'}
+                <input
+                  type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
                   onChange={e => { enviarLogo(e.target.files?.[0]); e.target.value = '' }}
                 />
               </label>
-              {logo && (
-                <button onClick={removerLogo} className="px-3 py-1.5 rounded-[10px] text-xs font-semibold text-red-400 hover:bg-red-500/10 transition-colors">
-                  Remover
-                </button>
-              )}
+              {logo && <button onClick={removerLogo} className="px-3 h-11 rounded-[11px] text-[14px] font-semibold text-red-400">Remover</button>}
             </div>
           </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {([
+              { label: 'Nome da loja', key: 'nomeLoja', tipo: 'text',  ph: '' },
+              { label: 'Telefone',     key: 'telefone', tipo: 'tel',   ph: '(11) 99999-0000' },
+              { label: 'CNPJ',         key: 'cnpj',     tipo: 'text',  ph: '00.000.000/0000-00' },
+              { label: 'Endereço',     key: 'endereco', tipo: 'text',  ph: 'Rua, número e bairro' },
+              { label: 'Cidade',       key: 'cidade',   tipo: 'text',  ph: '' },
+              { label: 'E-mail',       key: 'email',    tipo: 'email', ph: '' },
+            ] as const).map(f => (
+              <label key={f.key} className="block">
+                <span className={labelCls}>{f.label}</span>
+                <input
+                  type={f.tipo} inputMode={f.key === 'cnpj' ? 'numeric' : undefined} placeholder={f.ph}
+                  value={loja[f.key]}
+                  onChange={e => (f.key === 'cnpj' ? setCnpj(e.target.value) : setLoja(p => ({ ...p, [f.key]: e.target.value })))}
+                  className={inputCls}
+                />
+              </label>
+            ))}
+          </div>
+          <Button onClick={handleSalvarLoja} className="mt-4 h-11 w-full md:w-auto">Salvar dados</Button>
+        </>
+      ),
+    },
+    {
+      id: 'comissao', titulo: 'Comissão', icone: Percent,
+      resumo: configuracoes.comissaoPadrao > 0 ? `${paraCampo(configuracoes.comissaoPadrao)}% por serviço` : 'Sem comissão',
+      conteudo: (
+        <div className="flex flex-col md:flex-row md:items-end gap-3">
+          <label className="block md:w-52">
+            <span className={labelCls}>Comissão padrão (%)</span>
+            <input type="number" min={0} max={100} step={0.5} inputMode="decimal" value={op.comissaoPadrao} onChange={e => setOp(p => ({ ...p, comissaoPadrao: e.target.value }))} className={inputCls} />
+          </label>
+          <Button onClick={handleSalvarOp} className="h-11">Salvar comissão</Button>
         </div>
-        <div className="mt-4 flex justify-end">
-          <Button size="sm" onClick={handleSalvarLoja} className="w-full md:w-auto">Salvar Alterações</Button>
+      ),
+    },
+    {
+      id: 'aparencia', titulo: 'Aparência', icone: Palette, resumo: temaEscuro ? 'Tema escuro' : 'Tema claro',
+      conteudo: (
+        <div className="space-y-4">
+          <label className="flex items-center justify-between gap-4 min-h-[44px] max-w-md cursor-pointer">
+            <span className="flex items-center gap-2.5 text-[15px] font-semibold text-ui-text"><Moon size={17} className="text-gray-500" /> Tema escuro</span>
+            <Chave ligada={temaEscuro} onChange={alternarTema} />
+          </label>
+          <div className="flex items-end gap-3">
+            <label className="block">
+              <span className={labelCls}>Cor do sistema</span>
+              <input type="color" value={op.corPrimaria} onChange={e => setOp(p => ({ ...p, corPrimaria: e.target.value }))} className="mt-1 block w-16 h-11 rounded-[11px] border border-ui-border cursor-pointer bg-transparent p-1" />
+            </label>
+            <Button onClick={handleSalvarOp} className="h-11">Salvar cor</Button>
+          </div>
         </div>
-      </Card>
+      ),
+    },
+    ...(isOwner ? [{
+      id: 'apagar', titulo: 'Apagar dados', icone: AlertTriangle, perigo: true, resumo: 'Zerar a loja pra começar do zero',
+      conteudo: (
+        <>
+          <p className="text-[14px] text-gray-500 mb-4 max-w-xl">
+            Apaga clientes, carros, OS, produtos, lançamentos, agendamentos, instaladores, garantias, serviços e meta desta loja.
+            Seu login e os dados da loja continuam. Não dá pra desfazer.
+          </p>
+          <Button variant="danger" onClick={abrirResetModal} className="h-11"><Trash2 size={15} /> Resetar dados de teste</Button>
+        </>
+      ),
+    }] : []),
+  ]
 
-      {/* Meta do mês */}
-      <div ref={metaRef} id="meta" className="scroll-mt-20">
-      <Card>
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 bg-accent/10 rounded-lg flex items-center justify-center shrink-0">
-            <Target size={15} className="text-accent" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-ui-text">Meta do mês</h2>
-            <p className="text-[11px] text-gray-600">Aparece no Início e em Equipe. Deixe em branco o que não quiser acompanhar.</p>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {([
-            { label: 'Faturamento (R$)', key: 'faturamento',   step: 100, placeholder: 'Ex: 60000' },
-            { label: 'Número de OS',     key: 'numeroOS',      step: 1,   placeholder: 'Ex: 25'    },
-            { label: 'Ticket médio (R$)', key: 'ticketMedio',  step: 50,  placeholder: 'Ex: 2400'  },
-            { label: 'Clientes novos',   key: 'novosClientes', step: 1,   placeholder: 'Ex: 10'    },
-          ] as const).map(f => (
-            <div key={f.key}>
-              <label className={labelCls}>{f.label}</label>
-              <input
-                type="number"
-                min={0}
-                step={f.step}
-                inputMode="decimal"
-                value={metaForm[f.key]}
-                onChange={e => setMetaForm(p => ({ ...p, [f.key]: e.target.value }))}
-                placeholder={f.placeholder}
-                className={inputCls}
-              />
-            </div>
-          ))}
-        </div>
-        <div className="mt-4 flex justify-end">
-          <Button size="sm" onClick={handleSalvarMeta} className="w-full md:w-auto">Salvar meta</Button>
-        </div>
-      </Card>
-      </div>
+  // Computador: sempre uma aberta. Celular: começa fechado, só a lista.
+  const ativa = secoes.find(s => s.id === aberta) ?? (isMobile ? undefined : secoes.find(s => s.id === 'servicos'))
 
-      {/* Maquininha de cartão (taxas) */}
-      <CartaoMaquininha inputCls={inputCls} labelCls={labelCls} />
+  const icone = (s: Secao, size = 19) => {
+    const Icone = s.icone
+    return <Icone size={size} className={`shrink-0 ${s.perigo ? 'text-red-400' : 'text-gray-500'}`} />
+  }
 
-      {/* Operacional */}
-      <Card>
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 bg-blue-500/10 rounded-lg flex items-center justify-center shrink-0">
-            <Settings size={15} className="text-blue-400" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-ui-text">Operacional</h2>
-            <p className="text-[11px] text-gray-600">Capacidade da loja e configurações de comissão</p>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className={labelCls}>Comissão Padrão (%)</label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step={0.5}
-              value={op.comissaoPadrao}
-              onChange={e => setOp(p => ({ ...p, comissaoPadrao: e.target.value }))}
-              className={inputCls}
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Cor Primária</label>
-            <div className="flex items-center gap-3 mt-1">
-              <input
-                type="color"
-                value={op.corPrimaria}
-                onChange={e => setOp(p => ({ ...p, corPrimaria: e.target.value }))}
-                className="w-10 h-9 rounded-lg border border-ui-border cursor-pointer bg-transparent p-0.5"
-              />
-              <span className="text-sm text-gray-400 font-mono">{op.corPrimaria}</span>
-            </div>
-          </div>
-        </div>
-        <div className="mt-4 flex justify-end">
-          <Button size="sm" onClick={handleSalvarOp} className="w-full sm:w-auto">Salvar</Button>
-        </div>
-      </Card>
+  return (
+    <div className="p-4 md:p-6 space-y-4 md:space-y-5">
+      <h1 className="text-[22px] md:text-xl font-extrabold text-ui-text">Configurações</h1>
 
-      {/* Preferências */}
-      <Card>
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 bg-accent/10 rounded-lg flex items-center justify-center shrink-0">
-            <Palette size={15} className="text-accent" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-ui-text">Preferências</h2>
-            <p className="text-[11px] text-gray-600">Aparência do sistema</p>
-          </div>
-        </div>
-        <div className="space-y-3">
-          {toggles.map(item => {
-            const Icon = item.icon
+      {isMobile ? (
+        <div className="rounded-[14px] border border-ui-border bg-surface-800 divide-y divide-ui-border overflow-hidden">
+          {secoes.map(s => {
+            const on = ativa?.id === s.id
             return (
-              <div key={item.titulo} className="flex items-center justify-between py-2.5 border-b border-ui-border last:border-0">
-                <div className="flex items-center gap-2.5">
-                  <Icon size={14} className="text-gray-500" />
-                  <p className={`text-sm transition-colors ${item.ativo ? 'text-ui-text font-medium' : 'text-gray-400'}`}>{item.titulo}</p>
-                </div>
-                <button
-                  onClick={item.toggle}
-                  className={`relative w-10 h-5 rounded-full transition-colors ${item.ativo ? 'bg-accent' : 'bg-surface-600 border border-ui-border'}`}
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${item.ativo ? 'translate-x-5' : 'translate-x-0'}`}
-                  />
+              <section key={s.id} id={s.id} className="scroll-mt-4">
+                <button onClick={() => abrirSecao(on ? null : s.id)} aria-expanded={on} className="w-full min-h-[64px] px-3.5 py-2.5 flex items-center gap-3 text-left active:bg-surface-600">
+                  {icone(s)}
+                  <span className="flex-1 min-w-0">
+                    <span className={`block text-[15px] font-bold ${s.perigo ? 'text-red-400' : 'text-ui-text'}`}>{s.titulo}</span>
+                    <span className={`block text-[13px] truncate ${s.atencao ? 'font-semibold text-amber-400' : 'text-gray-500'}`}>{s.resumo}</span>
+                  </span>
+                  <ChevronDown size={18} className={`text-gray-500 shrink-0 transition-transform ${on ? 'rotate-180' : ''}`} />
                 </button>
-              </div>
+                {on && <div className="px-3.5 pb-5 pt-1">{s.conteudo}</div>}
+              </section>
             )
           })}
         </div>
-      </Card>
-
-      {/* Serviços e Precificação */}
-      <Card padding={false}>
-        <div className="px-5 py-4 border-b border-ui-border flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 bg-emerald-500/10 rounded-lg flex items-center justify-center shrink-0">
-              <Tag size={15} className="text-emerald-400" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-ui-text">Serviços e Precificação</h2>
-              <p className="text-[11px] text-gray-600">Catálogo de serviços com preços e tempos estimados</p>
-            </div>
-          </div>
-          <Button size="sm" onClick={() => { resetServico(); setServModalOpen(true) }}>
-            <Plus size={13} /> Adicionar
-          </Button>
+      ) : (
+        <div className="grid grid-cols-[270px_minmax(0,1fr)] gap-5 items-start">
+          <nav aria-label="Partes das configurações" className="rounded-[14px] border border-ui-border bg-surface-800 p-1.5 space-y-0.5">
+            {secoes.map(s => {
+              const on = ativa?.id === s.id
+              return (
+                <button key={s.id} onClick={() => setAberta(s.id)} aria-current={on ? 'true' : undefined} className={`w-full px-3 py-2.5 rounded-[10px] flex items-center gap-3 text-left transition-colors ${on ? 'bg-accent/10' : 'hover:bg-surface-600'}`}>
+                  {icone(s, 17)}
+                  <span className="flex-1 min-w-0">
+                    <span className={`block text-[14px] font-bold ${s.perigo ? 'text-red-400' : on ? 'text-accent' : 'text-ui-text'}`}>{s.titulo}</span>
+                    <span className={`block text-[12px] truncate ${s.atencao ? 'font-semibold text-amber-400' : 'text-gray-500'}`}>{s.resumo}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </nav>
+          {ativa && (
+            <section id={ativa.id} className="rounded-[14px] border border-ui-border bg-surface-800 p-6 max-w-[760px]">
+              <h2 className={`text-[17px] font-extrabold mb-3 ${ativa.perigo ? 'text-red-400' : 'text-ui-text'}`}>{ativa.titulo}</h2>
+              {ativa.conteudo}
+            </section>
+          )}
         </div>
-        {servicos.length === 0 ? (
-          <div className="px-5 py-8 text-center text-gray-600 text-sm">Nenhum serviço cadastrado.</div>
-        ) : (
-          <div>
-            {Object.entries(categorias).map(([cat, list]) => (
-              <div key={cat}>
-                <div className="px-5 py-2 bg-surface-700/40 border-b border-ui-border">
-                  <span className="text-[10px] font-bold text-gray-600 uppercase tracking-wider">{cat}</span>
-                </div>
-                {list.map(s => (
-                  <div key={s.id} className="group px-5 py-3 flex items-center gap-3 hover:bg-surface-600/30 border-b border-ui-border last:border-0 transition-colors">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-ui-text truncate">{s.nome}</p>
-                      <p className="text-[11px] text-gray-600 mt-0.5">
-                        {s.preco !== undefined ? fmt(s.preco) : 'Sem preço definido'}
-                        {s.tempEstimado !== undefined ? ` · ${s.tempEstimado}h estimadas` : ''}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0">
-                      <button onClick={() => abrirEditarServico(s)} className="p-1.5 rounded-lg hover:bg-surface-500 text-gray-500 hover:text-ui-text transition-colors">
-                        <Pencil size={13} />
-                      </button>
-                      <button onClick={() => setServDeletarId(s.id)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition-colors">
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      {/* Zona de Perigo — só visível ao OWNER da loja */}
-      {isOwner && (
-        <Card className="border-red-500/30">
-          <div className="flex items-center gap-2.5 mb-4">
-            <div className="w-8 h-8 bg-red-500/10 rounded-lg flex items-center justify-center shrink-0">
-              <AlertTriangle size={15} className="text-red-400" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-red-400">Zona de Perigo</h2>
-              <p className="text-[11px] text-gray-600">Ações destrutivas — não afetam login, loja ou dados de conta</p>
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-4 flex-wrap">
-            <div>
-              <p className="text-sm text-ui-text">Resetar dados de teste</p>
-              <p className="text-[11px] text-gray-600 mt-0.5 max-w-md">
-                Apaga clientes, veículos, ordens de serviço, produtos, lançamentos, agendamentos, instaladores,
-                garantias, serviços e meta desta loja. Não afeta seu login nem os dados da loja em "Dados da Loja".
-              </p>
-            </div>
-            <Button size="sm" variant="danger" onClick={abrirResetModal}>
-              <Trash2 size={13} /> Resetar dados de teste
-            </Button>
-          </div>
-        </Card>
       )}
 
       {/* Modal Serviço */}
@@ -418,7 +379,7 @@ export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
               <input
                 type="number"
                 min={0}
-                step={0.5}
+                step={1}
                 value={servForm.tempEstimado}
                 onChange={e => setServForm(p => ({ ...p, tempEstimado: e.target.value }))}
                 placeholder="0"

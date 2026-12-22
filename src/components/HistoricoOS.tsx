@@ -17,7 +17,7 @@ export function HistoricoOS({ os }: { os: OrdemServico }) {
   return (
     <section>
       <div className="flex items-center justify-between mb-3">
-        <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500 flex items-center gap-1.5">
+        <p className="text-[13px] font-semibold text-gray-500 flex items-center gap-1.5">
           <History size={12} /> Histórico desta OS
         </p>
         <span className="text-[11px] text-gray-500">Ninguém edita nem apaga</span>

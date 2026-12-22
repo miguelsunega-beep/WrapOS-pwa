@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { Garantia } from '../types'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -43,23 +44,7 @@ function paraLinha(id: string, lojaId: string, g: Omit<Garantia, 'id'>) {
 export function useGarantiasSupabase(lojaId: string) {
   const [garantias, setGarantias] = useState<Garantia[]>([])
 
-  useEffect(() => {
-    let cancelado = false
-
-    async function carregar() {
-      const { data, error } = await supabase.from('garantias').select('*').eq('lojaId', lojaId)
-      if (cancelado) return
-
-      if (error) {
-        toast.error('Não foi possível carregar as garantias. Verifique sua conexão.')
-        return
-      }
-      setGarantias((data ?? []).map(normalizarGarantia))
-    }
-
-    carregar()
-    return () => { cancelado = true }
-  }, [lojaId])
+  useListaDaLoja({ tabela: 'garantias', lojaId, lista: garantias, setLista: setGarantias, normalizar: normalizarGarantia })
 
   const adicionarGarantia = (g: Omit<Garantia, 'id'>): void => {
     const id = uid()

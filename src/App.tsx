@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { ThemeProvider } from './context/ThemeContext'
@@ -7,28 +7,88 @@ import { MainLayout }      from './layouts/MainLayout'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { PortaoPrimeirosPassos } from './components/PortaoPrimeirosPassos'
 import { RedefinirSenha } from './components/RedefinirSenha'
-import { Cadastro } from './components/Cadastro'
-import { AceitarConvite } from './components/AceitarConvite'
 import { PerfilProvider, usePerfil } from './context/PerfilContext'
 import type { Usuario } from './hooks/useAuth'
 import { useIsMobile } from './hooks/useBreakpoint'
+import { EsqueletoTela } from './components/Esqueleto'
+import { useCarregado } from './lib/dadosDaLoja'
 
-// Lazy Loading das páginas pesadas (Code Splitting)
-const OrdemServico  = lazy(() => import('./pages/OrdemServico').then(m => ({ default: m.OrdemServico })))
-const Orcamentos    = lazy(() => import('./pages/Orcamentos').then(m => ({ default: m.Orcamentos })))
-const Agendamento   = lazy(() => import('./pages/Agendamento').then(m => ({ default: m.Agendamento })))
-const Clientes      = lazy(() => import('./pages/Clientes').then(m => ({ default: m.Clientes })))
-const Financeiro    = lazy(() => import('./pages/Financeiro').then(m => ({ default: m.Financeiro })))
-const Estoque       = lazy(() => import('./pages/Estoque').then(m => ({ default: m.Estoque })))
-const Equipe        = lazy(() => import('./pages/Equipe').then(m => ({ default: m.Equipe })))
-const Configuracoes = lazy(() => import('./pages/Configuracoes').then(m => ({ default: m.Configuracoes })))
-const Patio         = lazy(() => import('./pages/Patio').then(m => ({ default: m.Patio })))
-const Home          = lazy(() => import('./pages/Home').then(m => ({ default: m.Home })))
+/** Cada página é baixada quando alguém abre; as outras vêm depois, com o app parado (ver baixarOResto). */
+const PAGINAS = {
+  '/':              () => import('./pages/Home').then(m => ({ default: m.Home })),
+  '/patio':         () => import('./pages/Patio').then(m => ({ default: m.Patio })),
+  '/ordens':        () => import('./pages/OrdemServico').then(m => ({ default: m.OrdemServico })),
+  '/agendamento':   () => import('./pages/Agendamento').then(m => ({ default: m.Agendamento })),
+  '/clientes':      () => import('./pages/Clientes').then(m => ({ default: m.Clientes })),
+  '/orcamentos':    () => import('./pages/Orcamentos').then(m => ({ default: m.Orcamentos })),
+  '/estoque':       () => import('./pages/Estoque').then(m => ({ default: m.Estoque })),
+  '/financeiro':    () => import('./pages/Financeiro').then(m => ({ default: m.Financeiro })),
+  '/equipe':        () => import('./pages/Equipe').then(m => ({ default: m.Equipe })),
+  '/configuracoes': () => import('./pages/Configuracoes').then(m => ({ default: m.Configuracoes })),
+}
+// Só pra quem está criando conta. (RedefinirSenha não pode ser assim: ela lê o # do endereço no primeiro instante.)
+const Cadastro       = lazy(() => import('./components/Cadastro').then(m => ({ default: m.Cadastro })))
+const AceitarConvite = lazy(() => import('./components/AceitarConvite').then(m => ({ default: m.AceitarConvite })))
 
-/** Tela fora do perfil de quem está logado (ex.: técnico abrindo /financeiro) volta pra tela inicial dele. */
-function Permitida({ rota, children }: { rota: string; children: ReactNode }) {
+const Home          = lazy(PAGINAS['/'])
+const Patio         = lazy(PAGINAS['/patio'])
+const OrdemServico  = lazy(PAGINAS['/ordens'])
+const Agendamento   = lazy(PAGINAS['/agendamento'])
+const Clientes      = lazy(PAGINAS['/clientes'])
+const Orcamentos    = lazy(PAGINAS['/orcamentos'])
+const Estoque       = lazy(PAGINAS['/estoque'])
+const Financeiro    = lazy(PAGINAS['/financeiro'])
+const Equipe        = lazy(PAGINAS['/equipe'])
+const Configuracoes = lazy(PAGINAS['/configuracoes'])
+
+/** Baixa as outras páginas uma a uma, depois que a primeira já está na tela: trocar de aba fica instantâneo. */
+let baixou = false
+async function baixarOResto() {
+  if (baixou) return
+  baixou = true
+  for (const baixar of Object.values(PAGINAS)) {
+    await new Promise(r => setTimeout(r, 150))
+    try { await baixar() } catch { return /* sem internet: baixa quando a pessoa abrir */ }
+  }
+}
+
+/** Listas que cada tela precisa ter em mãos antes de aparecer. */
+const PRECISA: Record<string, string[]> = {
+  '/':            ['ordens_servico', 'veiculos', 'clientes', 'lancamentos_financeiro', 'agendamentos', 'metas'],
+  '/patio':       ['ordens_servico', 'veiculos', 'clientes'],
+  '/ordens':      ['ordens_servico', 'veiculos', 'clientes'],
+  '/agendamento': ['agendamentos', 'ordens_servico', 'veiculos', 'clientes', 'servicos'],
+  '/clientes':    ['clientes', 'veiculos', 'ordens_servico'],
+  '/financeiro':  ['lancamentos_financeiro', 'ordens_servico'],
+  '/estoque':     ['produtos'],
+  '/equipe':      ['instaladores', 'ordens_servico'],
+}
+
+/**
+ * Tela fora do perfil de quem está logado (ex.: técnico abrindo /financeiro)
+ * volta pra tela inicial dele. A que pode abrir espera os dados dela chegarem.
+ */
+function Permitida({ rota, children }: { rota: keyof typeof PAGINAS; children: ReactNode }) {
   const { podeAbrir, rotaInicial } = usePerfil()
-  return podeAbrir(rota) ? <>{children}</> : <Navigate to={rotaInicial} replace />
+  const pode = podeAbrir(rota)
+  const pronta = useCarregado(...(PRECISA[rota] ?? []))
+
+  // A página vem junto com os dados, não depois deles
+  useEffect(() => { if (pode) void PAGINAS[rota]().catch(() => {}) }, [pode, rota])
+  useEffect(() => {
+    if (!pronta) return
+    const t = setTimeout(() => { void baixarOResto() }, 1200)
+    return () => clearTimeout(t)
+  }, [pronta])
+
+  if (!pode) return <Navigate to={rotaInicial} replace />
+  // A página já monta por baixo enquanto os dados vêm: quando chegam, é só mostrar
+  return (
+    <>
+      {!pronta && <EsqueletoTela />}
+      <div style={{ display: pronta ? 'contents' : 'none' }}>{children}</div>
+    </>
+  )
 }
 
 /**
@@ -107,15 +167,16 @@ export default function App() {
             background: 'var(--surface-700)',
             border: '1px solid var(--ui-border)',
             color: 'var(--ui-text)',
-            fontSize: '13px',
+            fontFamily: 'Manrope, system-ui, sans-serif',
+            fontSize: '14px',
           },
         }}
       />
       <BrowserRouter>
         <Routes>
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
-          <Route path="/cadastro" element={<Cadastro />} />
-          <Route path="/convite/:token" element={<AceitarConvite />} />
+          <Route path="/cadastro" element={<Suspense fallback={null}><Cadastro /></Suspense>} />
+          <Route path="/convite/:token" element={<Suspense fallback={null}><AceitarConvite /></Suspense>} />
           <Route
             path="/*"
             element={

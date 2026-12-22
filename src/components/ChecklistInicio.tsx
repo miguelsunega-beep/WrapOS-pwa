@@ -27,7 +27,7 @@ export function ChecklistInicio({ passos, feitos, total, proximo, tudoPronto, on
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold" style={{ color: 'var(--wrap-text)' }}>Sua loja está pronta!</p>
           <p className="text-xs mt-0.5" style={{ color: 'var(--wrap-muted)' }}>
-            Serviços, cliente e OS no lugar. Daqui pra frente é só usar.
+            Serviços e primeira OS no lugar. Daqui pra frente é só usar.
           </p>
         </div>
         <button
@@ -53,7 +53,7 @@ export function ChecklistInicio({ passos, feitos, total, proximo, tudoPronto, on
       <div className="px-4 md:px-5 pt-4 pb-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'var(--wrap-accent)' }}>
+            <p className="text-[13px] font-bold" style={{ color: 'var(--wrap-accent)' }}>
               Comece por aqui
             </p>
             <h2 className="text-[15px] font-bold mt-0.5" style={{ color: 'var(--wrap-text)' }}>
@@ -93,7 +93,7 @@ export function ChecklistInicio({ passos, feitos, total, proximo, tudoPronto, on
                   p.feito
                     ? { background: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }
                     : ehProximo
-                      ? { background: 'var(--wrap-accent)', color: '#fff' }
+                      ? { background: 'var(--wrap-accent-fundo)', color: '#fff' }
                       : { border: '1.5px solid var(--wrap-border2)', color: 'var(--wrap-muted)' }
                 }
               >
@@ -114,7 +114,7 @@ export function ChecklistInicio({ passos, feitos, total, proximo, tudoPronto, on
                 ehProximo ? (
                   <span
                     className="flex items-center gap-0.5 px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 text-white"
-                    style={{ background: 'var(--wrap-accent)' }}
+                    style={{ background: 'var(--wrap-accent-fundo)' }}
                   >
                     {p.cta} <ChevronRight size={13} />
                   </span>
@@ -134,7 +134,7 @@ export function ChecklistInicio({ passos, feitos, total, proximo, tudoPronto, on
                 <button
                   onClick={p.acao}
                   className={`${base} transition-colors hover:bg-[var(--wrap-surface2)]`}
-                  style={ehProximo ? { background: 'rgb(var(--wrap-accent-rgb) / 0.05)' } : undefined}
+                  style={ehProximo ? { background: 'rgb(var(--wrap-accent-fundo-rgb) / 0.05)' } : undefined}
                 >
                   {conteudo}
                 </button>

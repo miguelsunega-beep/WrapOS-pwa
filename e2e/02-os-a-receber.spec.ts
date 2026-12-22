@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { abrirApp, irPara, parseBRL, kpiValor, modalAberto } from './helpers'
+import { abrirApp, irPara, parseBRL, kpiValor, modalAberto, concluirOS } from './helpers'
 
 // Cliente sem OS ativa nos dados de exemplo (evita ambiguidade de seletor no Pátio).
 const CLIENTE = 'Isabela Martins'
@@ -13,17 +13,17 @@ test.describe('Cenário 2 — OS concluída como "a receber"', () => {
 
     await irPara(page, 'Financeiro')
     await expect(
-      page.getByText('A Receber', { exact: true }),
-      'esperava que o banner "A Receber" NÃO existisse antes de qualquer OS pendente de pagamento (dados de exemplo não têm OS "a receber")',
+      page.getByRole('heading', { name: /^A receber/ }),
+      'esperava que o banner "A receber" NÃO existisse antes de qualquer OS pendente de pagamento (dados de exemplo não têm OS "a receber")',
     ).toHaveCount(0)
-    const receitaBrutaInicial = parseBRL(await kpiValor(page, 'Receita Bruta').textContent())
+    const receitaBrutaInicial = parseBRL(await kpiValor(page, 'Entrou').textContent())
 
     // ── Criar e concluir uma OS marcando como "a receber" ───────────
     await irPara(page, 'Ordens de Serviço')
     await page.getByRole('button', { name: 'Nova OS' }).click()
 
     const modalNovaOS = modalAberto(page)
-    await modalNovaOS.getByPlaceholder('Nome ou CPF...').fill(CLIENTE)
+    await modalNovaOS.getByPlaceholder('Nome, placa ou CPF...').fill(CLIENTE)
     await modalNovaOS.getByText(CLIENTE, { exact: true }).click()
 
     await modalNovaOS.getByText('Veículo', { exact: true })
@@ -42,34 +42,29 @@ test.describe('Cenário 2 — OS concluída como "a receber"', () => {
     await page.locator('table tbody tr').first().click()
     const modalDetalhes = modalAberto(page)
     await expect(modalDetalhes).toContainText(CLIENTE)
-    await modalDetalhes.getByRole('button', { name: 'Aprovar' }).click()
+    // Dá pra concluir direto, sem passar por "Começar". A OS aberta fecha sozinha e abre a janela de concluir.
     await modalDetalhes.getByRole('button', { name: 'Concluir', exact: true }).click()
-    // o OSModal fecha sozinho ao clicar em "Concluir", antes de abrir o ConcluirOSModal.
+    await concluirOS(page, 'Ainda não pagou')
 
-    const modalConcluir = modalAberto(page)
-    await expect(modalConcluir.getByText(/Concluir OS #/)).toBeVisible()
-    await modalConcluir.getByRole('button', { name: '⏳ A receber' }).click()
-    await modalConcluir.getByRole('button', { name: 'Concluir OS' }).click()
-    await expect(page.getByText(/Concluir OS #/)).toHaveCount(0)
-
-    // ── Aparece no banner "A Receber" do Financeiro ─────────────────
+    // ── Aparece no banner "A receber" do Financeiro ─────────────────
     await irPara(page, 'Financeiro')
-    const bannerAReceber = page.getByText('A Receber', { exact: true }).locator('xpath=../../..')
+    const bannerAReceber = page.locator('section', { has: page.getByRole('heading', { name: /^A receber/ }) })
     await expect(
       bannerAReceber,
-      'esperava que o banner "A Receber" aparecesse no Financeiro após concluir a OS como "a receber"',
+      'esperava que o banner "A receber" aparecesse no Financeiro após concluir a OS como "a receber"',
     ).toBeVisible()
-    const valorAReceber = parseBRL(await bannerAReceber.locator('> p').last().textContent())
+    const valorAReceber = parseBRL(await bannerAReceber.locator('p').first().textContent())
+    await expect(bannerAReceber, 'mostra quem deve').toContainText(CLIENTE)
     expect(
       valorAReceber,
-      `esperava que o banner "A Receber" mostrasse R$ ${VALOR_SERVICO}, mas mostrou R$ ${valorAReceber}`,
+      `esperava que o banner "A receber" mostrasse R$ ${VALOR_SERVICO}, mas mostrou R$ ${valorAReceber}`,
     ).toBe(VALOR_SERVICO)
 
     // ── NÃO foi contabilizada como receita ainda ────────────────────
-    const receitaBrutaAntesPagamento = parseBRL(await kpiValor(page, 'Receita Bruta').textContent())
+    const receitaBrutaAntesPagamento = parseBRL(await kpiValor(page, 'Entrou').textContent())
     expect(
       receitaBrutaAntesPagamento,
-      `esperava que "Receita Bruta" permanecesse em R$ ${receitaBrutaInicial} (sem contar a OS "a receber"), mas o valor ficou em R$ ${receitaBrutaAntesPagamento}`,
+      `esperava que "Entrou" permanecesse em R$ ${receitaBrutaInicial} (sem contar a OS "a receber"), mas o valor ficou em R$ ${receitaBrutaAntesPagamento}`,
     ).toBe(receitaBrutaInicial)
 
     // ── Registrar o pagamento depois ────────────────────────────────
@@ -82,7 +77,8 @@ test.describe('Cenário 2 — OS concluída como "a receber"', () => {
       'esperava ver o selo "A RECEBER" na OS concluída e ainda não paga',
     ).toBeVisible()
     await modalDetalhes2.getByRole('button', { name: 'Registrar pagamento' }).click()
-    await modalDetalhes2.getByRole('button', { name: 'Confirmar', exact: true }).click()
+    await modalDetalhes2.getByRole('radio', { name: 'PIX' }).click()
+    await modalDetalhes2.getByRole('button', { name: 'Registrar', exact: true }).click()
     await expect(
       modalDetalhes2.getByText('A RECEBER', { exact: true }),
       'esperava que o selo "A RECEBER" desaparecesse da OS depois de registrar o pagamento',
@@ -91,15 +87,15 @@ test.describe('Cenário 2 — OS concluída como "a receber"', () => {
 
     // ── Passou a contar como receita e o banner foi atualizado ─────
     await irPara(page, 'Financeiro')
-    const receitaBrutaFinal = parseBRL(await kpiValor(page, 'Receita Bruta').textContent())
+    const receitaBrutaFinal = parseBRL(await kpiValor(page, 'Entrou').textContent())
     expect(
       receitaBrutaFinal,
-      `esperava que "Receita Bruta" aumentasse em R$ ${VALOR_SERVICO} (de R$ ${receitaBrutaAntesPagamento} para R$ ${receitaBrutaAntesPagamento + VALOR_SERVICO}) após registrar o pagamento, mas o valor ficou em R$ ${receitaBrutaFinal}`,
+      `esperava que "Entrou" aumentasse em R$ ${VALOR_SERVICO} (de R$ ${receitaBrutaAntesPagamento} para R$ ${receitaBrutaAntesPagamento + VALOR_SERVICO}) após registrar o pagamento, mas o valor ficou em R$ ${receitaBrutaFinal}`,
     ).toBe(receitaBrutaAntesPagamento + VALOR_SERVICO)
 
     await expect(
-      page.getByText('A Receber', { exact: true }),
-      'esperava que o banner "A Receber" desaparecesse do Financeiro depois do pagamento ser registrado (não há mais nada pendente)',
+      page.getByRole('heading', { name: /^A receber/ }),
+      'esperava que o banner "A receber" desaparecesse do Financeiro depois do pagamento ser registrado (não há mais nada pendente)',
     ).toHaveCount(0)
   })
 })

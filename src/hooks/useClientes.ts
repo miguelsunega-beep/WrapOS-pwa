@@ -1,17 +1,21 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo } from 'react'
+import { STATUS_OS_LABEL } from '../lib/osStatus'
 import { toast } from 'sonner'
 import { useApp } from '../context/AppContext'
-import { usePlacaLookup } from './usePlacaLookup'
+import { useHoje } from './useHoje'
 import { useCepLookup } from './useCepLookup'
 import { usePersistedViewState, umDe } from './usePersistedViewState'
-import { todayLocal } from '../lib/dateUtils'
+import { haQuantoTempo, todayLocal } from '../lib/dateUtils'
+import { ultimaVisita, valeChamar } from '../lib/visitas'
 import { buildCsv, slugifyForFilename, downloadCsv } from '../lib/csvExport'
-import { blankVeiculoForm, type VeiculoFormData } from '../components/VeiculoInlineForm'
+import { casa, casaTelefone, limparPlaca } from '../lib/busca'
+import { lerCarroDigitado, modeloDoCarro, nomeCarro } from '../lib/carro'
+import { clienteParecido } from '../lib/sugestoes'
+import { linkConversa, msgChamarDeVolta } from '../lib/whatsapp'
 import type { Cliente, BadgeVariant, StatusOS, Garantia as GarantiaType, Veiculo } from '../types'
 
 // ── Formatters / helpers ──────────────────────────────────────────
-export const fmt = (v: number) =>
-  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v)
+export { reaisInteiro as fmt } from '../lib/dinheiro'
 
 export const fmtDate = (d: string) =>
   new Date(d + 'T00:00:00').toLocaleDateString('pt-BR')
@@ -37,12 +41,17 @@ const getDisplayStatusGar = (g: GarantiaType): { label: string; variant: BadgeVa
 
 // ── Constants ─────────────────────────────────────────────────────
 export const COMO_CONHECEU = ['Instagram', 'Google', 'Indicação', 'Facebook', 'TikTok', 'Outros']
+/** O sistema grava "Agendamento", "Cadastro via OS"... quando ninguém perguntou: na tela isso é "não informado". */
+export const comoConheceuTexto = (v: string) => (COMO_CONHECEU.includes(v) ? v : 'Não informado')
+
+/** Aba de garantias desligada (dez/2026): o Miguel vai repensar. Os dados continuam no banco. */
+export const MOSTRAR_GARANTIAS = false
 
 export const statusConfig: Record<StatusOS, { label: string; variant: BadgeVariant }> = {
-  checkin:              { label: 'Check-in',          variant: 'default' },
-  em_andamento:         { label: 'Em Andamento',      variant: 'warning' },
-  aguardando_material:  { label: 'Aguard. Material',  variant: 'info'    },
-  aguardando_aprovacao: { label: 'Aguard. Aprovação', variant: 'purple'  },
+  checkin:              { label: STATUS_OS_LABEL.checkin,              variant: 'default' },
+  em_andamento:         { label: STATUS_OS_LABEL.em_andamento,         variant: 'warning' },
+  aguardando_material:  { label: STATUS_OS_LABEL.aguardando_material,  variant: 'info'    },
+  aguardando_aprovacao: { label: STATUS_OS_LABEL.aguardando_aprovacao, variant: 'purple'  },
   concluido:            { label: 'Concluído',         variant: 'success' },
   cancelado:            { label: 'Cancelado',         variant: 'danger'  },
 }
@@ -54,14 +63,32 @@ export interface ClienteForm {
 }
 
 const blankForm: ClienteForm = {
-  nome: '', telefone: '', email: '', cpf: '', comoConheceu: 'Instagram', cidade: '',
+  nome: '', telefone: '', email: '', cpf: '', comoConheceu: '', cidade: '',
 }
 
 export interface VeiculoForm {
-  marca: string; modelo: string; ano: string; cor: string; placa: string
+  /** Sugestão tocada; null = vale o texto digitado. */
+  carro: { marca: string; modelo: string } | null
+  carroTexto: string
+  ano: string; cor: string; placa: string
 }
 
-const blankVeiculo: VeiculoForm = { marca: '', modelo: '', ano: '', cor: '', placa: '' }
+const blankVeiculo: VeiculoForm = { carro: null, carroTexto: '', ano: '', cor: '', placa: '' }
+
+/** O que o formulário de carro vale agora. Null = ninguém disse qual é o carro. */
+const carroDoForm = (f: VeiculoForm) => f.carro ?? (f.carroTexto.trim() ? lerCarroDigitado(f.carroTexto) : null)
+
+export type FiltroClientes = 'ativos' | 'chamar' | 'novos' | 'vip' | 'inativos'
+
+/** Uma linha da lista de clientes. */
+export interface LinhaCliente {
+  c:       Cliente
+  carros:  string
+  /** Última vez que um carro dele passou pela loja ('' = nunca). */
+  ultima:  string
+  quando:  string
+  visitas: number
+}
 
 // ── Enriched guarantee type (inferred by page via hook return) ────
 interface GarantiaEnriquecida extends GarantiaType {
@@ -73,18 +100,20 @@ interface GarantiaEnriquecida extends GarantiaType {
 // ── Hook ──────────────────────────────────────────────────────────
 export function useClientes() {
   const {
-    clientes, veiculos, ordens, garantias, configuracoes,
+    clientes, veiculos, ordens, agendamentos, garantias, configuracoes,
     adicionarClienteSequencial, adicionarVeiculoSequencial, editarCliente, deletarCliente, reativarCliente,
     adicionarVeiculo, editarVeiculo, deletarVeiculo,
     editarGarantia, deletarGarantia, registrarAcionamento,
   } = useApp()
 
+  const hoje = useHoje()
+
   // ── Search ────────────────────────────────────────────────────
   const [search, setSearch] = usePersistedViewState('clientes', 'search', '', v => typeof v === 'string')
 
   // ── Filtro de status (ativos por padrão) ───────────────────────
-  const [statusFiltro, setStatusFiltro] = usePersistedViewState<'ativo' | 'inativo'>(
-    'clientes', 'statusFiltro', 'ativo', umDe('ativo', 'inativo'),
+  const [filtro, setFiltro] = usePersistedViewState<FiltroClientes>(
+    'clientes', 'filtro', 'ativos', umDe('ativos', 'chamar', 'novos', 'vip', 'inativos'),
   )
 
   // ── Selected client ───────────────────────────────────────────
@@ -115,7 +144,6 @@ export function useClientes() {
   const [veiculoForm, setVeiculoForm]         = useState<VeiculoForm>(blankVeiculo)
   const [editVeiculoId, setEditVeiculoId]     = useState<string | null>(null)
   const [deletarVeiculoId, setDeletarVeiculoId] = useState<string | null>(null)
-  const placaResult                           = usePlacaLookup(veiculoForm.placa)
 
   // ── Guarantee form ────────────────────────────────────────────
   const [garEditId,    setGarEditId]    = useState<string | null>(null)
@@ -130,69 +158,54 @@ export function useClientes() {
     }
   }, [cepResult.data])
 
-  // ── Placa auto-fill ───────────────────────────────────────────
-  const prevPlacaApiOk = useRef(false)
-  useEffect(() => {
-    if (placaResult.apiOk && !prevPlacaApiOk.current && placaResult.data) {
-      const d = placaResult.data
-      setVeiculoForm(f => ({
-        ...f,
-        marca:  d.marca  || f.marca,
-        modelo: d.modelo || f.modelo,
-        ano:    d.ano    ? String(d.ano) : f.ano,
-        cor:    d.cor    || f.cor,
-      }))
+  // ── Lista ─────────────────────────────────────────────────────
+  const linhas = useMemo((): LinhaCliente[] => clientes.map(c => {
+    const ultima = ultimaVisita(ordens, c.id)
+    return {
+      c, ultima,
+      quando:  haQuantoTempo(ultima, hoje),
+      visitas: ordens.filter(o => o.clienteId === c.id && o.status !== 'cancelado').length,
+      carros:  veiculos.filter(v => v.clienteId === c.id).map(nomeCarro).join(', '),
     }
-    prevPlacaApiOk.current = placaResult.apiOk
-  }, [placaResult.apiOk, placaResult.data])
+  }), [clientes, ordens, veiculos, hoje])
 
-  // ── KPIs ──────────────────────────────────────────────────────
-  const now       = new Date()
-  const mesAtual  = now.getMonth()
-  const anoAtual  = now.getFullYear()
+  const mesAtual = hoje.slice(0, 7)
+  const praChamar = (l: LinhaCliente) => valeChamar(l.c, l.ultima, ordens, agendamentos, hoje)
 
-  const totalClientes = clientes.length
+  const CRITERIO: Record<FiltroClientes, (l: LinhaCliente) => boolean> = {
+    ativos:   l => (l.c.status ?? 'ativo') === 'ativo',
+    chamar:   praChamar,
+    novos:    l => (l.c.status ?? 'ativo') === 'ativo' && l.c.dataCadastro.startsWith(mesAtual),
+    vip:      l => (l.c.status ?? 'ativo') === 'ativo' && isVip(l.c),
+    inativos: l => l.c.status === 'inativo',
+  }
+  const totais = Object.fromEntries(
+    Object.entries(CRITERIO).map(([k, f]) => [k, linhas.filter(f).length]),
+  ) as Record<FiltroClientes, number>
 
-  const vipCount = clientes.filter(isVip).length
+  const achou = (l: LinhaCliente) => {
+    const placas = veiculos.filter(v => v.clienteId === l.c.id).flatMap(v => [v.placa, v.marca, v.modelo])
+    return casa(search, l.c.nome, l.c.email, l.c.cpf, ...placas) || casaTelefone(search, l.c.telefone)
+  }
+  // Quem veio por último primeiro; em "VIP", quem gastou mais
+  const lista = linhas
+    .filter(l => CRITERIO[filtro](l) && achou(l))
+    .sort((a, b) => (filtro === 'vip' ? b.c.totalGasto - a.c.totalGasto : 0)
+      || (b.ultima || b.c.dataCadastro).localeCompare(a.ultima || a.c.dataCadastro)
+      || a.c.nome.localeCompare(b.c.nome))
+  /** Procurou alguém que existe, mas está em outro filtro. */
+  const foraDoFiltro = search.trim() && lista.length === 0 && filtro !== 'ativos' ? linhas.filter(l => CRITERIO.ativos(l) && achou(l)).length : 0
 
-  const novosCount = clientes.filter(c => {
-    const d = new Date(c.dataCadastro + 'T00:00:00')
-    return d.getMonth() === mesAtual && d.getFullYear() === anoAtual
-  }).length
-
-  const posVendaCount = clientes.filter(c => {
-    const osCliente  = ordens.filter(o => o.clienteId === c.id)
-    const concluidas = osCliente
-      .filter(o => o.status === 'concluido' && o.dataFinalizacao)
-      .map(o => new Date(o.dataFinalizacao! + 'T00:00:00').getTime())
-    if (concluidas.length === 0) return false
-    const ultima         = Math.max(...concluidas)
-    const diasSemContato = (now.getTime() - ultima) / 86_400_000
-    const temNovaDepois  = osCliente.some(o => new Date(o.dataCriacao + 'T00:00:00').getTime() > ultima)
-    return diasSemContato > 30 && !temNovaDepois
-  }).length
-
-  // ── Filtered list ─────────────────────────────────────────────
-  const filtered = clientes
-    .filter(c => (c.status ?? 'ativo') === statusFiltro)
-    .filter(c =>
-      c.nome.toLowerCase().includes(search.toLowerCase()) ||
-      c.telefone.includes(search) ||
-      c.email.toLowerCase().includes(search.toLowerCase()) ||
-      c.cpf.includes(search),
-    )
-    .sort((a, b) => b.totalGasto - a.totalGasto)
-
-  // ── Veículo principal (exibido em destaque na lista) ────────────
-  const veiculoLabel = (clienteId: string) => {
-    const v = veiculos.find(v => v.clienteId === clienteId)
-    return v ? `${v.marca} ${v.modelo}` : null
+  /** Conversa com "faz um tempinho que o Jetta não passa por aqui" já escrito. */
+  const linkChamar = (c: Cliente) => {
+    const v = veiculos.find(x => x.clienteId === c.id)
+    return linkConversa(c.telefone, msgChamarDeVolta(c.nome, v ? modeloDoCarro(v) : '', configuracoes.nomeLoja))
   }
 
   // ── Export CSV ────────────────────────────────────────────────
   const exportarCsv = () => {
     const headers = ['Nome', 'Telefone', 'Veículo(s)', 'CPF', 'Data de Cadastro']
-    const rows = filtered.map(c => {
+    const rows = lista.map(({ c }) => {
       const veiculosCliente = veiculos
         .filter(v => v.clienteId === c.id)
         .map(v => `${v.marca} ${v.modelo} (${v.placa})`)
@@ -205,22 +218,14 @@ export function useClientes() {
     toast.success('CSV exportado com sucesso!')
   }
 
-  // ── Derived data for selected client ──────────────────────────
+  // ── Cliente aberto ────────────────────────────────────────────
   const detVeics = detalhes ? veiculos.filter(v => v.clienteId === detalhes.id) : []
-
   const detOsCliente = detalhes
     ? ordens.filter(o => o.clienteId === detalhes.id).sort((a, b) => b.numero - a.numero)
     : []
-
-  const detUltimaVisita: string = detalhes
-    ? (() => {
-        const datas = ordens
-          .filter(o => o.clienteId === detalhes.id && o.status === 'concluido' && o.dataFinalizacao)
-          .map(o => o.dataFinalizacao!)
-        if (datas.length === 0) return '—'
-        return fmtDate(datas.sort().reverse()[0])
-      })()
-    : '—'
+  const detLinha = detalhes ? linhas.find(l => l.c.id === detalhes.id) : undefined
+  /** Conversa em branco (o botão da ficha); quem não volta há mais de 30 dias já leva a mensagem. */
+  const detConversa = detalhes ? (detLinha && praChamar(detLinha) ? linkChamar(detalhes) : linkConversa(detalhes.telefone)) : null
 
   const detGarantias: GarantiaEnriquecida[] = detalhes
     ? garantias
@@ -236,16 +241,14 @@ export function useClientes() {
         })
     : []
 
-  // ── Novo veículo inline (ao criar cliente novo) ───────────────
-  const [cadastrarVeiculoNovo, setCadastrarVeiculoNovo] = useState(false)
-  const [novoVeiculoForm, setNovoVeiculoForm] = useState<VeiculoFormData>(blankVeiculoForm)
+  // ── Carro do cadastro novo ────────────────────────────────────
+  const [novoVeiculoForm, setNovoVeiculoForm] = useState<VeiculoForm>(blankVeiculo)
 
   // ── Client form actions ───────────────────────────────────────
   const resetForm = () => {
     setForm(blankForm)
     setCepInput('')
-    setCadastrarVeiculoNovo(false)
-    setNovoVeiculoForm(blankVeiculoForm)
+    setNovoVeiculoForm(blankVeiculo)
   }
 
   const prepararNovo = () => { resetForm(); setEditando(false); setEditandoId(null) }
@@ -253,73 +256,57 @@ export function useClientes() {
   const prepararEditar = (c: Cliente) => {
     setForm({
       nome: c.nome, telefone: c.telefone, email: c.email,
-      cpf: c.cpf, comoConheceu: c.comoConheceu, cidade: c.cidade ?? '',
+      cpf: c.cpf, comoConheceu: COMO_CONHECEU.includes(c.comoConheceu) ? c.comoConheceu : '', cidade: c.cidade ?? '',
     })
     setCepInput('')
     setEditando(true)
     setEditandoId(c.id)
   }
 
-  // No fluxo de cadastro (cliente novo + veículo inline), cliente → veículo
-  // precisam ser criados em sequência estrita e awaited: mesmo motivo do fix
-  // em CheckinRapido.tsx (bug de FK order corrigido em 2026-07-07).
-  const handleSalvarCliente = async (): Promise<boolean> => {
-    const temVeiculoNovo = cadastrarVeiculoNovo &&
-      [novoVeiculoForm.placa, novoVeiculoForm.marca, novoVeiculoForm.modelo, novoVeiculoForm.cor].some(x => x.trim())
-    if (!form.nome.trim()) { toast.error('Nome é obrigatório.'); return false }
-    if (editando && editandoId) {
-      editarCliente(editandoId, {
-        nome: form.nome, telefone: form.telefone, email: form.email,
-        cpf: form.cpf, comoConheceu: form.comoConheceu, cidade: form.cidade,
-      })
-      setDetalhes(c => c && c.id === editandoId ? { ...c, ...form } : c)
-      toast.success('Cliente atualizado!')
-    } else {
-      // Se o usuário preencheu veículo inline, valida antes de criar o cliente.
-      // Sem a placa o carro era ignorado em silêncio e só o cliente ficava salvo.
-      if (temVeiculoNovo) {
-        if (!novoVeiculoForm.placa.trim()) {
-          toast.error('Falta a placa do veículo.')
-          return false
-        }
-        if (!novoVeiculoForm.marca.trim() || !novoVeiculoForm.modelo.trim()) {
-          toast.error('Marca e Modelo do veículo são obrigatórios.')
-          return false
-        }
-      }
+  /** Já tem alguém com esse nome ou telefone (só no cadastro novo). */
+  const jaCadastrado = editando ? null : clienteParecido(form.nome, form.telefone, clientes)
 
-      let clienteId: string
+  // Cliente → carro em sequência estrita e awaited: o carro referencia o cliente
+  // por FK, e em paralelo chegava antes dele (bug corrigido em 2026-07-07).
+  const handleSalvarCliente = async (): Promise<boolean> => {
+    if (!form.nome.trim()) { toast.error('Falta o nome do cliente.'); return false }
+    const dados = {
+      nome: form.nome.trim(), telefone: form.telefone.trim(), email: form.email.trim(),
+      cpf: form.cpf.trim(), comoConheceu: form.comoConheceu || 'Não informado', cidade: form.cidade.trim(),
+    }
+    if (editando && editandoId) {
+      const antes = clientes.find(c => c.id === editandoId)
+      // Sem mexer em "como conheceu", o que o sistema tinha gravado continua lá
+      const origem = form.comoConheceu || antes?.comoConheceu || 'Não informado'
+      editarCliente(editandoId, { ...dados, comoConheceu: origem })
+      setDetalhes(c => c && c.id === editandoId ? { ...c, ...dados, comoConheceu: origem } : c)
+      toast.success('Cliente atualizado', { duration: 2500 })
+      resetForm()
+      return true
+    }
+
+    const carro = carroDoForm(novoVeiculoForm)
+    if (!carro && novoVeiculoForm.placa.trim()) { toast.error('Falta dizer qual é o carro dessa placa.'); return false }
+
+    let clienteId: string
+    try {
+      clienteId = await adicionarClienteSequencial({ ...dados, dataCadastro: todayLocal(), totalGasto: 0 })
+    } catch {
+      toast.error('O cliente não foi salvo. Confira a internet e toque de novo.')
+      return false
+    }
+    if (carro) {
       try {
-        clienteId = await adicionarClienteSequencial({
-          nome: form.nome, telefone: form.telefone, email: form.email,
-          cpf: form.cpf, comoConheceu: form.comoConheceu, cidade: form.cidade,
-          dataCadastro: todayLocal(),
-          totalGasto: 0,
+        await adicionarVeiculoSequencial({
+          clienteId, marca: carro.marca, modelo: carro.modelo,
+          placa: limparPlaca(novoVeiculoForm.placa), ano: Number(novoVeiculoForm.ano) || 0, cor: novoVeiculoForm.cor,
         })
       } catch {
-        toast.error('Não foi possível criar o cliente. Tente novamente.')
-        return false
-      }
-
-      if (temVeiculoNovo) {
-        try {
-          await adicionarVeiculoSequencial({
-            clienteId,
-            placa:  novoVeiculoForm.placa.toUpperCase(),
-            marca:  novoVeiculoForm.marca,
-            modelo: novoVeiculoForm.modelo,
-            ano:    Number(novoVeiculoForm.ano) || new Date().getFullYear(),
-            cor:    novoVeiculoForm.cor,
-          })
-        } catch {
-          toast.error('Não foi possível criar o veículo. Tente novamente.')
-          return false
-        }
-        toast.success('Cliente e veículo cadastrados com sucesso!')
-      } else {
-        toast.success('Cliente cadastrado com sucesso!')
+        // O cliente já está salvo: fecha o formulário pra não cadastrar de novo na segunda tentativa
+        toast.error('O cliente foi salvo, mas o carro não. Abra o cliente e adicione o carro.')
       }
     }
+    toast.success(`${dados.nome} cadastrado`, { duration: 2500 })
     resetForm()
     return true
   }
@@ -347,29 +334,27 @@ export function useClientes() {
   const resetVeiculo = () => { setVeiculoForm(blankVeiculo); setEditVeiculoId(null) }
 
   const prepararEditarVeiculo = (v: Veiculo) => {
-    setVeiculoForm({ marca: v.marca, modelo: v.modelo, ano: String(v.ano), cor: v.cor, placa: v.placa })
+    setVeiculoForm({ carro: { marca: v.marca, modelo: v.modelo }, carroTexto: '', ano: v.ano ? String(v.ano) : '', cor: v.cor, placa: v.placa })
     setEditVeiculoId(v.id)
   }
 
   const handleSalvarVeiculo = (): boolean => {
     if (!detalhes) return false
-    if (!veiculoForm.marca || !veiculoForm.modelo || !veiculoForm.placa) {
-      toast.error('Marca, Modelo e Placa são obrigatórios.')
-      return false
-    }
+    const carro = carroDoForm(veiculoForm)
+    if (!carro) { toast.error('Falta dizer qual é o carro.'); return false }
     const dados = {
-      marca:  veiculoForm.marca,
-      modelo: veiculoForm.modelo,
-      ano:    Number(veiculoForm.ano) || new Date().getFullYear(),
-      cor:    veiculoForm.cor,
-      placa:  veiculoForm.placa.toUpperCase(),
+      marca: carro.marca, modelo: carro.modelo,
+      // 0 = ano não informado (antes entrava o ano atual, que quase nunca era o do carro)
+      ano:   Number(veiculoForm.ano) || 0,
+      cor:   veiculoForm.cor,
+      placa: limparPlaca(veiculoForm.placa),
     }
     if (editVeiculoId) {
       editarVeiculo(editVeiculoId, dados)
-      toast.success('Veículo atualizado!')
+      toast.success('Carro atualizado', { duration: 2500 })
     } else {
       adicionarVeiculo({ clienteId: detalhes.id, ...dados })
-      toast.success('Veículo adicionado!')
+      toast.success('Carro adicionado', { duration: 2500 })
     }
     resetVeiculo()
     return true
@@ -379,7 +364,7 @@ export function useClientes() {
     if (!deletarVeiculoId) return
     deletarVeiculo(deletarVeiculoId)
     setDeletarVeiculoId(null)
-    toast.success('Veículo removido.')
+    toast.success('Carro removido', { duration: 2500 })
   }
 
   // ── Guarantee actions ─────────────────────────────────────────
@@ -412,18 +397,11 @@ export function useClientes() {
   }
 
   return {
-    // search + list
-    search, setSearch, filtered, veiculoLabel, exportarCsv,
+    // lista
+    search, setSearch, filtro, setFiltro, totais, lista, foraDoFiltro, linkChamar, exportarCsv, abrirPorId,
 
-    // filtro de status (ativos/inativos)
-    statusFiltro, setStatusFiltro,
-
-    // KPIs
-    totalClientes, vipCount, novosCount, posVendaCount, abrirPorId,
-
-    // selected client + pre-computed derived data
-    detalhes, setDetalhes,
-    detVeics, detOsCliente, detUltimaVisita, detGarantias,
+    // cliente aberto
+    detalhes, setDetalhes, detVeics, detOsCliente, detGarantias, detConversa, detLinha,
 
     // edit mode
     editando,
@@ -432,15 +410,14 @@ export function useClientes() {
     form, setForm, cepInput, setCepInput, cepResult,
     prepararNovo, prepararEditar, handleSalvarCliente, resetForm,
 
-    // novo veículo inline (ao criar cliente)
-    cadastrarVeiculoNovo, setCadastrarVeiculoNovo,
+    jaCadastrado, veiculos,
     novoVeiculoForm, setNovoVeiculoForm,
 
     // delete / reativar client
     confirmarDelete, setConfirmarDelete, handleDelete, handleReativar,
 
     // vehicle form
-    veiculoForm, setVeiculoForm, placaResult,
+    veiculoForm, setVeiculoForm,
     editVeiculoId, resetVeiculo, prepararEditarVeiculo, handleSalvarVeiculo,
     deletarVeiculoId, setDeletarVeiculoId, handleDeletarVeiculo,
 

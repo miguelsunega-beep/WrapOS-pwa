@@ -1,46 +1,36 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, X, User, Car, ClipboardList } from 'lucide-react'
+import { ChevronRight, Search, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
+import { usePerfil } from '../context/PerfilContext'
+import { casa, casaTelefone } from '../lib/busca'
+import { nomeCarro } from '../lib/carro'
+import { STATUS_OS_LABEL } from '../lib/osStatus'
+import { buscarCarros, ultimosCarros } from '../lib/sugestoes'
+import { Placa } from './Placa'
+import type { ReactNode } from 'react'
 
-interface SearchResult {
-  id:    string
-  label: string
-  sub:   string
-  group: 'Clientes' | 'Veículos' | 'Ordens'
-  to:    string
+interface Resultado {
+  chave:  string
+  grupo:  'Carros' | 'Clientes' | 'Ordens de serviço'
+  icone:  ReactNode
+  titulo: string
+  sub:    string
   /** Atalho lido pela tela de destino: abre direto a OS ou o cliente. */
-  state: Record<string, string>
+  ir:     { to: string; state: Record<string, string> }
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  checkin:              'Check-in',
-  em_andamento:         'Em andamento',
-  aguardando_material:  'Aguard. material',
-  aguardando_aprovacao: 'Aguard. aprovação',
-  concluido:            'Concluído',
-  cancelado:            'Cancelado',
-}
+const iniciais = (nome: string) => nome.split(' ').map(w => w[0] ?? '').join('').slice(0, 2).toUpperCase()
 
-const GROUP_ICON = {
-  Clientes: User,
-  Veículos: Car,
-  Ordens:   ClipboardList,
-} as const
-
+/** Busca do sistema inteiro: placa, carro, cliente, telefone ou número da OS (Ctrl+K no computador, lupa no celular). */
 export function SearchSpotlight({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { clientes, veiculos, ordens } = useApp()
+  const { podeAbrir } = usePerfil()
   const navigate  = useNavigate()
   const [query, setQuery] = useState('')
-  const inputRef  = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    if (open) {
-      setQuery('')
-      setTimeout(() => inputRef.current?.focus(), 60)
-    }
-  }, [open])
+  useEffect(() => { if (open) setQuery('') }, [open])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -48,198 +38,129 @@ export function SearchSpotlight({ open, onClose }: { open: boolean; onClose: () 
     return () => document.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
-  const results = useMemo((): SearchResult[] => {
-    const q = query.trim().toLowerCase()
-    if (!q) return []
-    const out: SearchResult[] = []
+  const veClientes = podeAbrir('/clientes'), veOrdens = podeAbrir('/ordens')
+  const buscando = query.trim().length > 0
 
-    clientes.forEach(c => {
-      if (
-        c.nome.toLowerCase().includes(q) ||
-        c.telefone.includes(q) ||
-        c.email.toLowerCase().includes(q)
-      ) {
-        out.push({ id: c.id, label: c.nome, sub: c.telefone || c.email, group: 'Clientes', to: '/clientes', state: { openClienteId: c.id } })
-      }
-    })
+  const resultados = useMemo((): Resultado[] => {
+    if (!open) return []
+    const saida: Resultado[] = []
 
-    veiculos.forEach(v => {
-      if (
-        v.placa.toLowerCase().includes(q) ||
-        v.modelo.toLowerCase().includes(q) ||
-        v.marca.toLowerCase().includes(q)
-      ) {
-        const cliente = clientes.find(c => c.id === v.clienteId)
-        out.push({
-          id:    v.id,
-          label: `${v.marca} ${v.modelo}`,
-          sub:   `${v.placa} · ${cliente?.nome ?? '—'}`,
-          group: 'Veículos',
-          to:    '/clientes',
-          state: { openClienteId: v.clienteId, aba: 'veiculos' },
+    // Carros: o que mais se procura (placa na mão, carro na frente)
+    const carros = buscando ? buscarCarros(query, ordens, veiculos, clientes, 6) : ultimosCarros(ordens, veiculos, clientes, 5)
+    for (const c of carros) {
+      if (!c.veiculo) continue
+      const os = c.naLoja ?? c.ultima
+      const ir: Resultado['ir'] | null = veOrdens && c.naLoja
+        ? { to: '/ordens', state: { openOSId: c.naLoja.id } }
+        : veClientes
+          ? { to: '/clientes', state: { openClienteId: c.veiculo.clienteId, aba: 'veiculos' } }
+          : os ? { to: '/ordens', state: { openOSId: os.id } } : null
+      if (!ir) continue
+      saida.push({
+        chave: `v-${c.veiculo.id}`, grupo: 'Carros', icone: <Placa placa={c.veiculo.placa} />,
+        titulo: nomeCarro(c.veiculo), sub: [c.cliente?.nome, c.naLoja ? 'está na loja' : ''].filter(Boolean).join(' · '), ir,
+      })
+    }
+    if (!buscando) return saida
+
+    if (veClientes) {
+      clientes
+        .filter(c => casa(query, c.nome, c.email, c.cpf) || casaTelefone(query, c.telefone))
+        .slice(0, 5)
+        .forEach(c => saida.push({
+          chave: `c-${c.id}`, grupo: 'Clientes',
+          icone: <span className="w-10 h-10 mx-auto rounded-full bg-surface-600 text-gray-400 text-[13px] font-bold flex items-center justify-center">{iniciais(c.nome)}</span>,
+          titulo: c.nome, sub: c.telefone || c.email || 'sem telefone', ir: { to: '/clientes', state: { openClienteId: c.id } },
+        }))
+    }
+
+    if (veOrdens) {
+      const nq = query.replace(/\D/g, '')
+      ;[...ordens]
+        .sort((a, b) => b.numero - a.numero)
+        .filter(o => {
+          const v = veiculos.find(x => x.id === o.veiculoId)
+          const c = clientes.find(x => x.id === o.clienteId)
+          return (nq.length > 0 && String(o.numero) === nq) || casa(query, c?.nome, v?.placa, v?.marca, v?.modelo, ...o.servicos.map(s => s.nome))
         })
-      }
-    })
+        .slice(0, 5)
+        .forEach(o => saida.push({
+          chave: `o-${o.id}`, grupo: 'Ordens de serviço',
+          icone: <span className="text-[14px] font-extrabold text-ui-text">{o.numero}</span>,
+          titulo: [nomeCarro(veiculos.find(x => x.id === o.veiculoId)), o.servicos[0]?.nome].filter(Boolean).join(' · '),
+          sub: [clientes.find(x => x.id === o.clienteId)?.nome, STATUS_OS_LABEL[o.status].toLowerCase(), new Date(o.dataCriacao + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })].filter(Boolean).join(' · '),
+          ir: { to: '/ordens', state: { openOSId: o.id } },
+        }))
+    }
+    return saida
+  }, [open, buscando, query, clientes, veiculos, ordens, veClientes, veOrdens])
 
-    ordens.forEach(o => {
-      if (String(o.numero).includes(q) || o.status.includes(q)) {
-        const cliente = clientes.find(c => c.id === o.clienteId)
-        out.push({
-          id:    o.id,
-          label: `OS #${o.numero}`,
-          sub:   `${cliente?.nome ?? '—'} · ${STATUS_LABEL[o.status] ?? o.status}`,
-          group: 'Ordens',
-          to:    '/ordens',
-          state: { openOSId: o.id },
-        })
-      }
-    })
+  const grupos = (['Carros', 'Clientes', 'Ordens de serviço'] as const)
+    .map(g => ({ g, itens: resultados.filter(r => r.grupo === g) }))
+    .filter(x => x.itens.length > 0)
 
-    return out.slice(0, 12)
-  }, [query, clientes, veiculos, ordens])
-
-  const groups = useMemo(() => {
-    const map: Partial<Record<SearchResult['group'], SearchResult[]>> = {}
-    results.forEach(r => (map[r.group] ??= []).push(r))
-    return Object.entries(map) as [SearchResult['group'], SearchResult[]][]
-  }, [results])
-
-  const handleSelect = (r: SearchResult) => {
-    navigate(r.to, { state: r.state })
-    onClose()
-  }
+  const abrir = (r: Resultado) => { navigate(r.ir.to, { state: r.ir.state }); onClose() }
 
   return (
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[100] flex items-start justify-center px-4"
-          style={{ paddingTop: '15vh' }}
+          className="fixed inset-0 tela-cheia-mobile z-[100] flex items-stretch md:items-start justify-center md:px-4 md:pt-[12vh]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.12 }}
         >
-          {/* Backdrop */}
-          <div
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-            onClick={onClose}
-          />
+          <div className="absolute inset-0 bg-black/60" onClick={onClose} />
 
-          {/* Panel */}
-          <motion.div
-            className="relative z-10 w-full max-w-xl"
-            initial={{ scale: 0.97, opacity: 0, y: -8 }}
-            animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.97, opacity: 0, y: -8 }}
-            transition={{ duration: 0.15, ease: 'easeOut' }}
-            style={{
-              background:    'var(--wrap-surface2)',
-              border:        '1px solid var(--wrap-border2)',
-              borderRadius:  16,
-              boxShadow:     '0 24px 64px rgba(0,0,0,0.6)',
-            }}
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Buscar"
+            className="relative z-10 w-full md:max-w-xl max-md:h-full bg-surface-800 md:rounded-2xl md:border md:border-ui-border md:shadow-2xl flex flex-col overflow-hidden"
           >
-            {/* Search input row */}
             <div
-              className="flex items-center gap-3 px-4 py-3.5"
-              style={{ borderBottom: results.length > 0 || query ? '1px solid var(--wrap-border)' : 'none' }}
+              className="bg-surface-statusbar flex items-center gap-1 pl-3 pr-1.5 shrink-0 border-b border-ui-border"
+              style={{ height: 'calc(60px + var(--safe-top))', paddingTop: 'var(--safe-top)' }}
             >
-              <Search size={16} style={{ color: 'var(--wrap-muted)', flexShrink: 0 }} />
+              <Search size={19} className="text-gray-500 shrink-0 ml-1" />
               <input
-                ref={inputRef}
+                autoFocus
+                autoComplete="off"
+                autoCorrect="off"
                 value={query}
                 onChange={e => setQuery(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && results[0]) handleSelect(results[0]) }}
-                placeholder="Buscar cliente, placa, OS…"
-                className="flex-1 bg-transparent outline-none text-[14px]"
-                style={{ color: 'var(--wrap-text)' }}
+                onKeyDown={e => { if (e.key === 'Enter' && resultados[0]) abrir(resultados[0]) }}
+                placeholder="Placa, cliente, carro ou nº da OS"
+                aria-label="Buscar placa, cliente, carro ou OS"
+                className="flex-1 min-w-0 h-full bg-transparent outline-none text-[16px] font-semibold text-ui-text placeholder-gray-600 placeholder:font-medium px-2"
               />
-              {query ? (
-                <button onClick={() => setQuery('')} style={{ color: 'var(--wrap-muted)' }}>
-                  <X size={14} />
-                </button>
-              ) : (
-                <kbd
-                  className="text-[10px] px-1.5 py-0.5 rounded"
-                  style={{ background: 'var(--wrap-border2)', color: 'var(--wrap-muted)' }}
-                >
-                  ESC
-                </kbd>
+              <button onClick={() => (query ? setQuery('') : onClose())} aria-label={query ? 'Limpar busca' : 'Fechar busca'} className="w-11 h-11 rounded-xl flex items-center justify-center text-gray-500 shrink-0">
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-0 md:max-h-[60vh] overflow-y-auto overscroll-contain pb-3" style={{ paddingBottom: 'calc(0.75rem + var(--safe-bottom))' }}>
+              {grupos.map(({ g, itens }) => (
+                <div key={g}>
+                  <p className="px-4 pt-4 pb-1 text-[13px] font-semibold text-gray-500">{buscando ? g : 'Vieram por último'}</p>
+                  {itens.map(r => (
+                    <button key={r.chave} onClick={() => abrir(r)} className="w-full min-h-[58px] grid grid-cols-[78px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left active:bg-surface-600 md:hover:bg-surface-600">
+                      <span className="flex justify-center">{r.icone}</span>
+                      <span className="min-w-0">
+                        <span className="block text-[15px] font-bold text-ui-text truncate">{r.titulo}</span>
+                        <span className="block text-[13px] text-gray-500 truncate">{r.sub}</span>
+                      </span>
+                      <ChevronRight size={17} className="text-gray-500" />
+                    </button>
+                  ))}
+                </div>
+              ))}
+              {buscando && resultados.length === 0 && (
+                <p className="px-4 py-12 text-center text-[14px] text-gray-500">Nada encontrado pra “{query.trim()}”.</p>
               )}
             </div>
-
-            {/* Results */}
-            {results.length > 0 && (
-              <div className="max-h-[420px] overflow-y-auto py-2">
-                {groups.map(([group, items]) => {
-                  const Icon = GROUP_ICON[group]
-                  return (
-                    <div key={group}>
-                      <p
-                        className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-wider"
-                        style={{ color: 'var(--wrap-muted)' }}
-                      >
-                        {group}
-                      </p>
-                      {items.map(r => (
-                        <button
-                          key={r.id}
-                          onClick={() => handleSelect(r)}
-                          className="w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors"
-                          style={{ borderRadius: 0 }}
-                          onMouseEnter={e => (e.currentTarget.style.background = 'var(--wrap-surface)')}
-                          onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-                        >
-                          <div
-                            className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                            style={{ background: 'rgb(var(--wrap-accent-rgb) / 0.12)' }}
-                          >
-                            <Icon size={13} style={{ color: 'var(--wrap-accent)' }} />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-[13px] font-medium truncate" style={{ color: 'var(--wrap-text)' }}>
-                              {r.label}
-                            </p>
-                            <p className="text-[11px] truncate" style={{ color: 'var(--wrap-muted)' }}>
-                              {r.sub}
-                            </p>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-
-            {/* Empty state */}
-            {query && results.length === 0 && (
-              <div className="px-4 py-8 text-center">
-                <p className="text-[13px]" style={{ color: 'var(--wrap-muted)' }}>
-                  Nenhum resultado para "{query}"
-                </p>
-              </div>
-            )}
-
-            {!query && (
-              <div className="px-4 py-5 text-center">
-                <p className="text-[12px]" style={{ color: 'var(--wrap-muted)' }}>
-                  Digite para buscar clientes, placas ou ordens de serviço
-                </p>
-              </div>
-            )}
-
-            {/* Footer hint */}
-            <div
-              className="flex items-center justify-end gap-3 px-4 py-2 rounded-b-2xl"
-              style={{ borderTop: '1px solid var(--wrap-border)' }}
-            >
-              <span className="text-[10px]" style={{ color: 'var(--wrap-muted)' }}>
-                ↵ abrir o primeiro · ESC fechar
-              </span>
-            </div>
-          </motion.div>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>

@@ -22,6 +22,28 @@ interface AuthResult {
   error: string | null
 }
 
+/**
+ * O cadastro de quem abriu por último, guardado no aparelho: o app abre direto
+ * com ele e confere com o banco em seguida (uma ida e volta a menos na abertura;
+ * sem internet, a tela não vira mais "conta não vinculada"). Não dá acesso a
+ * nada: quem decide o que cada pessoa lê e grava são as regras do banco.
+ */
+const CHAVE_CADASTRO = 'wrapos_cadastro'
+function lerCadastro(authUserId: string): Usuario | null {
+  try {
+    const u = JSON.parse(localStorage.getItem(CHAVE_CADASTRO) ?? 'null') as Usuario | null
+    return u?.authUserId === authUserId && u.lojaId ? u : null
+  } catch { return null }
+}
+function guardarCadastro(u: Usuario | null) {
+  try {
+    if (u) localStorage.setItem(CHAVE_CADASTRO, JSON.stringify(u))
+    else localStorage.removeItem(CHAVE_CADASTRO)
+  } catch { /* navegação privada: abre como antes, esperando o banco */ }
+}
+const chaveCadastro = (u: Usuario | null) =>
+  JSON.stringify([u?.role, u?.ativo, u?.permissoes, u?.lojaId, u?.instaladorId, u?.nome])
+
 /** Disparado quando o próprio cadastro muda (ex.: nome): todo useAuth relê. */
 export const EVENTO_USUARIO_MUDOU = 'wrapos:usuario-mudou'
 
@@ -42,13 +64,16 @@ export function useAuth() {
     let mounted = true
 
     async function fetchUsuario(authUser: User) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('usuarios')
         .select('*')
         .eq('authUserId', authUser.id)
         .maybeSingle()
 
-      if (mounted) setUsuario(data ?? null)
+      // Falhou a internet: segue com o cadastro guardado (se houver)
+      if (!mounted || error) return
+      guardarCadastro((data as Usuario | null) ?? null)
+      setUsuario(atual => (data && chaveCadastro(atual) === chaveCadastro(data as Usuario) ? atual : (data ?? null)))
     }
 
     function aplicarSessao(session: Session | null) {
@@ -58,7 +83,9 @@ export function useAuth() {
       authUserIdAtual.current = novoId
 
       if (session?.user) {
-        setLoading(true)
+        const guardado = lerCadastro(session.user.id)
+        if (guardado) setUsuario(guardado)
+        setLoading(!guardado)
         fetchUsuario(session.user).finally(() => {
           if (mounted && authUserIdAtual.current === novoId) setLoading(false)
         })
@@ -89,10 +116,8 @@ export function useAuth() {
       const { data } = await supabase
         .from('usuarios').select('*').eq('authUserId', authUserIdAtual.current).maybeSingle()
       if (!mounted || !data) return
-      setUsuario(atual => {
-        const chave = (u: Usuario | null) => JSON.stringify([u?.role, u?.ativo, u?.permissoes, u?.lojaId, u?.instaladorId, u?.nome])
-        return chave(atual) === chave(data as Usuario) ? atual : (data as Usuario)
-      })
+      guardarCadastro(data as Usuario)
+      setUsuario(atual => (chaveCadastro(atual) === chaveCadastro(data as Usuario) ? atual : (data as Usuario)))
     }
     document.addEventListener('visibilitychange', revalidarAcesso)
     window.addEventListener(EVENTO_USUARIO_MUDOU, relerCadastro)
@@ -135,6 +160,7 @@ export function useAuth() {
 
   async function signOut() {
     await supabase.auth.signOut()
+    guardarCadastro(null)
     sessionStorage.removeItem('wrapos_perfil_ativo')
     for (const k of Object.keys(sessionStorage)) {
       if (k.startsWith(VIEW_STATE_PREFIX)) sessionStorage.removeItem(k)

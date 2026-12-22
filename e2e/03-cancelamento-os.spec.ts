@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import {
   abrirApp, irPara, parseBRL, parseInt0,
-  kpiValor, modalAberto, rankingFaturamento, metaCardAtual,
+  kpiValor, modalAberto, faturamentoDaPessoa, metaCardAtual,
 } from './helpers'
 
 const CLIENTE    = 'Gabriela Alves'
@@ -11,28 +11,27 @@ const VALOR_SERVICO = 450
 const INSTALADOR = 'Felipe Torres'
 
 test.describe('Cenário 3 — Cancelamento de OS', () => {
-  test('OS cancelada some do Pátio e não conta em receita, ranking de técnicos nem meta do mês', async ({ page }) => {
+  test('OS cancelada some do Pátio e não conta em receita, relatório da equipe nem meta do mês', async ({ page }) => {
     await abrirApp(page)
 
     // ── Linhas de base ───────────────────────────────────────────────
     await irPara(page, 'Financeiro')
-    const receitaBrutaInicial = parseBRL(await kpiValor(page, 'Receita Bruta').textContent())
+    const receitaBrutaInicial = parseBRL(await kpiValor(page, 'Entrou').textContent())
 
     await page.getByRole('button', { name: 'Relatórios' }).click()
-    await page.getByRole('button', { name: 'Técnicos' }).click()
-    const faturamentoInstaladorInicial = parseBRL(await rankingFaturamento(page, INSTALADOR).textContent())
+    const faturamentoInstaladorInicial = await faturamentoDaPessoa(page, INSTALADOR)
 
     await irPara(page, 'Equipe')
     await page.getByRole('button', { name: 'Metas', exact: true }).click()
     const metaFaturamentoInicial = parseBRL(await metaCardAtual(page, 'Faturamento').textContent())
-    const metaNumeroOSInicial    = parseInt0(await metaCardAtual(page, 'Número de OS').textContent())
+    const metaNumeroOSInicial    = parseInt0(await metaCardAtual(page, 'OS concluídas').textContent())
 
     // ── Criar a OS ────────────────────────────────────────────────────
     await irPara(page, 'Ordens de Serviço')
     await page.getByRole('button', { name: 'Nova OS' }).click()
 
     const modalNovaOS = modalAberto(page)
-    await modalNovaOS.getByPlaceholder('Nome ou CPF...').fill(CLIENTE)
+    await modalNovaOS.getByPlaceholder('Nome, placa ou CPF...').fill(CLIENTE)
     await modalNovaOS.getByText(CLIENTE, { exact: true }).click()
 
     await modalNovaOS.getByText('Veículo', { exact: true })
@@ -64,8 +63,11 @@ test.describe('Cenário 3 — Cancelamento de OS', () => {
     await page.locator('table tbody tr').first().click()
     const modalDetalhes = modalAberto(page)
     await expect(modalDetalhes).toContainText(CLIENTE)
-    await modalDetalhes.getByRole('button', { name: 'Cancelar OS' }).click()
-    await modalDetalhes.getByRole('button', { name: 'Confirmar', exact: true }).click()
+    // Cancelar mora em "Mais opções" (⋯) e pede confirmação
+    await modalDetalhes.getByRole('button', { name: 'Mais opções' }).click()
+    await modalDetalhes.getByRole('button', { name: 'Cancelar OS', exact: true }).click()
+    await expect(modalDetalhes.getByText('Cancelar esta OS?')).toBeVisible()
+    await modalDetalhes.getByRole('button', { name: 'Cancelar OS', exact: true }).click()
     await expect(
       modalDetalhes.getByText('Cancelado', { exact: true }),
       'esperava que o status mudasse para "Cancelado" no modal de detalhes após clicar em "Cancelar OS"',
@@ -83,19 +85,18 @@ test.describe('Cenário 3 — Cancelamento de OS', () => {
     await irPara(page, 'Financeiro')
     // A aba interna do Financeiro persiste na sessão — a última visita parou em "Relatórios".
     await page.getByRole('button', { name: 'Lançamentos', exact: true }).click()
-    const receitaBrutaFinal = parseBRL(await kpiValor(page, 'Receita Bruta').textContent())
+    const receitaBrutaFinal = parseBRL(await kpiValor(page, 'Entrou').textContent())
     expect(
       receitaBrutaFinal,
-      `esperava que "Receita Bruta" permanecesse em R$ ${receitaBrutaInicial} (OS cancelada não gera receita), mas o valor ficou em R$ ${receitaBrutaFinal}`,
+      `esperava que "Entrou" permanecesse em R$ ${receitaBrutaInicial} (OS cancelada não gera receita), mas o valor ficou em R$ ${receitaBrutaFinal}`,
     ).toBe(receitaBrutaInicial)
 
-    // ── Não conta no ranking de Técnicos ──────────────────────────────
+    // ── Não conta em Relatórios > Equipe ──────────────────────────────
     await page.getByRole('button', { name: 'Relatórios' }).click()
-    await page.getByRole('button', { name: 'Técnicos' }).click()
-    const faturamentoInstaladorFinal = parseBRL(await rankingFaturamento(page, INSTALADOR).textContent())
+    const faturamentoInstaladorFinal = await faturamentoDaPessoa(page, INSTALADOR)
     expect(
       faturamentoInstaladorFinal,
-      `esperava que o faturamento de "${INSTALADOR}" no ranking de Técnicos permanecesse em R$ ${faturamentoInstaladorInicial} (OS cancelada não conta), mas o valor ficou em R$ ${faturamentoInstaladorFinal}`,
+      `esperava que o faturamento de "${INSTALADOR}" em Relatórios > Equipe permanecesse em R$ ${faturamentoInstaladorInicial} (OS cancelada não conta), mas o valor ficou em R$ ${faturamentoInstaladorFinal}`,
     ).toBe(faturamentoInstaladorInicial)
 
     // ── Não conta na meta do mês ───────────────────────────────────────
@@ -107,10 +108,10 @@ test.describe('Cenário 3 — Cancelamento de OS', () => {
       `esperava que o "Faturamento" atual da meta do mês permanecesse em R$ ${metaFaturamentoInicial} (OS cancelada não conta), mas o valor ficou em R$ ${metaFaturamentoFinal}`,
     ).toBe(metaFaturamentoInicial)
 
-    const metaNumeroOSFinal = parseInt0(await metaCardAtual(page, 'Número de OS').textContent())
+    const metaNumeroOSFinal = parseInt0(await metaCardAtual(page, 'OS concluídas').textContent())
     expect(
       metaNumeroOSFinal,
-      `esperava que o "Número de OS" atual da meta do mês permanecesse em ${metaNumeroOSInicial} (OS cancelada não conta), mas o valor ficou em ${metaNumeroOSFinal}`,
+      `esperava que o "OS concluídas" atual da meta do mês permanecesse em ${metaNumeroOSInicial} (OS cancelada não conta), mas o valor ficou em ${metaNumeroOSFinal}`,
     ).toBe(metaNumeroOSInicial)
   })
 })

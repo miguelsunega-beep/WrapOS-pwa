@@ -2,6 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Fontes (guardadas no app: sem ir no Google a cada abertura, e funcionam sem internet) ── */
+@font-face {
+  font-family: 'Manrope';
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('./assets/fonts/manrope-latin.woff2') format('woff2');
+}
+/* Só letras maiúsculas, números e traço: é a fonte da placa */
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-weight: 600;
+  font-display: swap;
+  src: url('./assets/fonts/barlow-semi-condensed-600-placa.woff2') format('woff2');
+}
+
 /* ── Color tokens ─────────────────────────────────────────────── */
 /* Visual "Acetinado" (dez/2026). Os dois sistemas de cor (este e o
    styles/tokens.css) usam agora a MESMA paleta: mudou uma cor aqui, mude lá. */
@@ -27,6 +42,10 @@
   --tom-laranja:   168 70 11;
   --tom-azul:      29 78 216;
   --tom-roxo:      106 43 217;
+
+  /* Entrou / saiu nos gráficos: par testado pra daltonismo (verde + vermelho não passa) */
+  --graf-entrou: #05785a;
+  --graf-saiu:   #dd8a35;
 
   --card-shadow: 0 1px 2px rgba(22, 26, 34, 0.04), 0 4px 14px -6px rgba(22, 26, 34, 0.09);
   /* Altura da barra de baixo do celular, sem a área segura */
@@ -54,6 +73,9 @@ html.dark {
   --tom-laranja:   255 176 122;
   --tom-azul:      142 179 255;
   --tom-roxo:      195 166 255;
+
+  --graf-entrou: #0f9d74;
+  --graf-saiu:   #d97e2b;
 
   --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
@@ -127,7 +149,7 @@ html.dark { --statusbar-bg: var(--wrap-surface); }
 }
 
 /* Tamanho do modal de detalhe da OS (OSModal) */
-.os-modal-size { width: min(75vw, 960px); height: min(80vh, 800px); }
+.os-modal-size { width: min(75vw, 720px); height: min(88vh, 840px); }
 
 /* ── Scrollbar ────────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -158,13 +180,14 @@ textarea {
     max-height: calc(100dvh - 2rem - var(--safe-top) - var(--safe-bottom));
   }
 
-  /* Detalhe da OS: largura toda e altura da área visível (no desktop continua
-     75vw × 80vh) */
-  .os-modal-size {
-    width: 100%;
-    height: calc(100vh - 2rem);
-    height: calc(100dvh - 2rem - var(--safe-top) - var(--safe-bottom));
-  }
+  /* Janela que ocupa a tela inteira no celular ("Dar entrada" e a OS aberta):
+     mais espaço pro conteúdo e nada da página aparecendo em volta. Mesma conta
+     de altura do .h-app; no computador a janela continua no meio da tela. */
+  .tela-cheia-mobile { bottom: auto !important; height: 100vh; height: 100dvh; }
+  .os-modal-size { width: 100%; height: 100%; }
+}
+@media (max-width: 767.98px) and (display-mode: standalone), (max-width: 767.98px) and (display-mode: fullscreen) {
+  .tela-cheia-mobile { height: 100lvh; }
 }
 
 /* ── Skeleton shimmer ─────────────────────────────────────────── */
@@ -201,11 +224,12 @@ textarea {
 }
 .wrapos-daypicker .rdp-weekday {
   color: var(--wrap-muted);
+  opacity: 1;
   font-size: 11px;
   text-transform: uppercase;
 }
 .wrapos-daypicker .rdp-selected .rdp-day_button {
-  background-color: var(--wrap-accent);
+  background-color: var(--wrap-accent-fundo);
   color: #fff;
   border-color: var(--wrap-accent);
 }
@@ -253,7 +277,22 @@ html.dark { --agenda-linha-hora: rgba(255, 255, 255, 0.05); }
   }
   /* Uma folha A4 tem 1122,5px: a folha encolhe um tico pra não sobrar uma 2ª página em branco */
   body.imprimindo-orcamento .orc-folha-fora > div { min-height: 1110px !important; }
-  body.imprimindo-orcamento * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body.imprimindo-orcamento *, body.imprimindo-relatorio * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+  /* Relatórios: sem menu nem barra, e a página inteira (a área que rola na tela cortava na 1ª folha) */
+  @page relatorio { size: A4; margin: 12mm; }
+  body.imprimindo-relatorio { page: relatorio; }
+  body.imprimindo-relatorio .app-raiz > aside,
+  body.imprimindo-relatorio .app-raiz header,
+  body.imprimindo-relatorio .app-raiz nav { display: none !important; }
+  body.imprimindo-relatorio .app-raiz,
+  body.imprimindo-relatorio .app-raiz > div,
+  body.imprimindo-relatorio main {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
 }
 
 /* Faixa que rola de lado sem mostrar barra (filtros no celular) */

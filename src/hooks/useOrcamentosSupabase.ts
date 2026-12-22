@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { buscarDaLoja } from '../lib/dadosDaLoja'
 import type { Orcamento } from '../types'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -55,16 +56,15 @@ export function useOrcamentosSupabase(lojaId: string) {
   useEffect(() => {
     let cancelado = false
     setCarregando(true)
-    supabase.from('orcamentos').select('*').eq('lojaId', lojaId).order('numero', { ascending: false })
-      .then(({ data, error }) => {
-        if (cancelado) return
-        setCarregando(false)
-        if (error) {
-          toast.error('Não foi possível carregar os orçamentos. Verifique sua conexão.')
-          return
-        }
-        setOrcamentos((data ?? []).map(normalizar))
-      })
+    void buscarDaLoja('orcamentos', lojaId).then(r => {
+      if (cancelado) return
+      setCarregando(false)
+      if ('erro' in r) {
+        toast.error('Não foi possível carregar os orçamentos. Verifique sua conexão.')
+        return
+      }
+      setOrcamentos(r.linhas.map(normalizar).sort((a, b) => b.numero - a.numero))
+    })
     return () => { cancelado = true }
   }, [lojaId])
 

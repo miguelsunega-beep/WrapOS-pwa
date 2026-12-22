@@ -6,6 +6,8 @@ import { Placa } from './Placa'
 import { MaterialSelector } from './MaterialSelector'
 import { useApp } from '../context/AppContext'
 import { isOSAtrasada } from '../lib/osStatus'
+import { nomeCarro } from '../lib/carro'
+import { reaisCheio as reais } from '../lib/dinheiro'
 import { usePerfil } from '../context/PerfilContext'
 import type { Cliente, MaterialUsado, OrdemServico, Veiculo } from '../types'
 
@@ -18,7 +20,6 @@ interface Props {
   onConcluir?: (osId: string) => void
 }
 
-const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 const dataHora = (iso?: string) => {
   if (!iso) return null
@@ -67,7 +68,7 @@ export function FichaOSTecnico({ os: osAberta, cliente, veiculo, onClose, onConc
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-[17px] font-extrabold text-ui-text leading-tight truncate">
-              {veiculo ? `${veiculo.marca} ${veiculo.modelo}`.trim() : 'Veículo'}
+              {nomeCarro(veiculo)}
             </p>
             <p className="text-[13px] text-gray-500 truncate">
               {[veiculo?.cor, cliente?.nome].filter(Boolean).join(' · ')}
@@ -114,7 +115,7 @@ export function FichaOSTecnico({ os: osAberta, cliente, veiculo, onClose, onConc
               <button
                 onClick={() => { if (!emExecucao) mudarStatusOS(os.id, 'em_andamento') }}
                 className={etapaBtn(emExecucao)}
-                style={emExecucao ? { background: 'var(--wrap-accent)' } : undefined}
+                style={emExecucao ? { background: 'var(--wrap-accent-fundo)' } : undefined}
               >
                 <Play size={17} /> Em execução
               </button>
