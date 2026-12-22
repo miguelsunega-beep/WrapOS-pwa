@@ -53,7 +53,8 @@ export function Configuracoes({ usuarioRole }: ConfiguracoesProps) {
   }
 
   const handleSalvarServico = () => {
-    if (salvarServico()) setServModalOpen(false)
+    if (!salvarServico()) return false
+    setServModalOpen(false)
   }
 
   const handleDeletarServico = () => {

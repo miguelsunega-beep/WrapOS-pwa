@@ -90,7 +90,8 @@ export function Estoque() {
   }
 
   const handleSalvarProduto = () => {
-    if (salvarProduto()) setProdutoModal(null)
+    if (!salvarProduto()) return false
+    setProdutoModal(null)
   }
 
   const handleRegistrarEntrada = () => {

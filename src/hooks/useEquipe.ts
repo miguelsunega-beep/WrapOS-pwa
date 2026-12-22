@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { usePersistedViewState, umDe } from './usePersistedViewState'
 import { toast } from 'sonner'
 import { Users, CheckCircle, ClipboardList, TrendingUp } from 'lucide-react'
@@ -114,6 +115,16 @@ export function useEquipe() {
   const [abaSalva, setAba] = usePersistedViewState<'equipe' | 'metas' | 'acessos' | 'atividade'>(
     'equipe', 'aba', 'equipe', umDe('equipe', 'metas', 'acessos', 'atividade'),
   )
+  // Atalho dos cartões do Início ("Meta do mês" → metas, "Carga da equipe" → equipe)
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const state = location.state as { aba?: 'equipe' | 'metas' } | null
+    if (!state?.aba) return
+    setAba(state.aba)
+    navigate(location.pathname, { replace: true })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key])
   // Atividade da loja (histórico): só o dono e só no computador
   const { dono } = usePerfil()
   const isMobile = useIsMobile()

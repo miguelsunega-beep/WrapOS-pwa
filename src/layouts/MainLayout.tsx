@@ -504,7 +504,7 @@ export function MainLayout() {
                   ))}
                   {allAlerts.length > 5 && (
                     <button
-                      onClick={() => { navigate('/'); setBellOpen(false) }}
+                      onClick={() => { navigate('/estoque'); setBellOpen(false) }}
                       className="w-full px-4 py-2 text-center text-[11px] hover:bg-[var(--wrap-surface2)] transition-colors"
                       style={accentText}
                     >

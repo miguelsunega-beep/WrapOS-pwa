@@ -211,6 +211,14 @@ O que a equipe faz no sistema, com dia, hora e quem fez. **Só no computador.** 
 - **Começou a contar em 16/12/2026**: OS mais antiga mostra "OS aberta em dd/mm" no fim da linha do tempo.
 - **Arquivos**: `src/lib/historico.ts`, `src/hooks/useHistorico.ts` (`useHistoricoOS` relê ~1,2 s depois que a OS muda na tela; `useAtividadeLoja` com filtros pessoa/tipo/período/busca, 50 por página), `src/components/HistoricoOS.tsx`, `AtividadeLoja.tsx`, `HistoricoPecas.tsx`. Aba em `useEquipe` (`abas`, `mostrarAtividade`).
 
+## Ajustes de uso (dez/2026)
+- **Cartão leva pro lugar certo**: atalhos entre telas sempre por `location.state`, lidos por efeito em `[location.key]` e consumidos com `navigate(..., { replace: true })`. `/ordens` aceita `openOSId` e `statusFilter` (inclui `atrasadas` e `concluidas_hoje`, ver `FILTRO_ESPECIAL_LABEL`); `/agendamento` aceita `openAgendamentoId`; `/clientes` aceita `openClienteId` + `aba`; `/equipe` aceita `aba`. Quem pede um item antes da lista carregar espera ela chegar.
+- **`ActionButton`**: `onClick` que devolve `false` = não salvou, e o botão não diz "Salvo!". Toda janela nova com `ActionButton` precisa devolver `false` quando a validação barra.
+- **Início**: sem "Pulso do pátio" (decisão do Miguel). "Carros no pátio" conta também o pronto que ainda não foi retirado, igual à tela do Pátio. `KpiCard` só mostra ▲/▼ com comparação de verdade (`variacaoPct` definido).
+- **`useHoje()`**: usar no lugar de `todayLocal()` fixo em tela que pode ficar aberta de um dia pro outro (atalho do iPhone).
+- **Agenda**: no celular, tocar num dia abre o modo Dia. Novo agendamento confere horário antes de criar o cliente.
+- **OS aberta**: "Entrega prevista" editável em qualquer etapa até concluir.
+
 ## Regras
 - **AppContext.tsx e types/index.ts**: não alterar sem antes parar e confirmar comigo o motivo e o escopo da mudança. Não é proibição absoluta — é "avise antes", porque afetam o sistema inteiro.
 - NUNCA quebrar lógica existente das páginas.

@@ -19,6 +19,7 @@ import { FinanceiroMobile } from '../components/FinanceiroMobile'
 import { ReceberPagamentoModal } from '../components/ReceberPagamentoModal'
 import { useFinanceiro } from '../hooks/useFinanceiro'
 import { useIsMobile } from '../hooks/useBreakpoint'
+import { usePerfil } from '../context/PerfilContext'
 
 export function Financeiro() {
   const fin = useFinanceiro()
@@ -43,13 +44,15 @@ export function Financeiro() {
     confirmarRecebimentoOS,
   } = fin
   const isMobile = useIsMobile()
+  const { podeAbrir } = usePerfil()
 
   const [aReceberExpandido, setAReceberExpandido] = useState(false)
   const [modalOpen,   setModalOpen]  = useState(false)
   const [confirmar,   setConfirmar]  = useState<string | null>(null)
 
   const handleSalvar = () => {
-    if (salvarLancamento()) setModalOpen(false)
+    if (!salvarLancamento()) return false
+    setModalOpen(false)
   }
 
   const closeModal = () => { setModalOpen(false); resetForm() }
@@ -72,6 +75,8 @@ export function Financeiro() {
     navigate(location.pathname, { replace: true })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key])
+
+  const abrirOS = podeAbrir('/ordens') ? (osId: string) => navigate('/ordens', { state: { openOSId: osId } }) : undefined
 
   const handleDelete = () => {
     if (!confirmar) return
@@ -229,7 +234,7 @@ export function Financeiro() {
   if (isMobile) {
     return (
       <>
-        <FinanceiroMobile fin={fin} grafico={grafico} onNovo={abrirNovo} onExcluir={setConfirmar} />
+        <FinanceiroMobile fin={fin} grafico={grafico} onNovo={abrirNovo} onExcluir={setConfirmar} onAbrirOS={abrirOS} />
         {modais}
       </>
     )
@@ -361,10 +366,10 @@ export function Financeiro() {
               <div className="border-t border-amber-500/15 divide-y divide-amber-500/10 px-4 pb-2 max-h-60 overflow-y-auto">
                 {ordensPendentes.map(os => (
                   <div key={os.id} className="py-2.5 flex items-center justify-between text-xs text-gray-300">
-                    <div>
+                    <button onClick={() => abrirOS?.(os.id)} disabled={!abrirOS} className="text-left enabled:hover:underline">
                       <p className="font-semibold text-amber-400/90">OS #{os.numero}</p>
                       <p className="text-gray-500 text-[11px] mt-0.5">{os.clienteNome}</p>
-                    </div>
+                    </button>
                     <div className="flex items-center gap-4">
                       <span className={`font-bold ${kpisOcultos ? 'blur-sm select-none pointer-events-none' : ''}`}>
                         {os.valorFormatado}

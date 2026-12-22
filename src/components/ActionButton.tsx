@@ -4,7 +4,8 @@ import { Check, Loader2 } from 'lucide-react'
 type ActionState = 'idle' | 'loading' | 'success' | 'error'
 
 interface ActionButtonProps {
-  onClick: () => Promise<void> | void
+  /** Devolver `false` = não salvou (faltou campo, deu erro): o botão volta ao normal sem dizer "Salvo!". */
+  onClick: () => Promise<void | boolean> | void | boolean
   children: ReactNode
   variant?: 'primary' | 'secondary' | 'danger'
   size?: 'sm' | 'md' | 'lg'
@@ -38,7 +39,8 @@ export function ActionButton({
     if (state !== 'idle' || disabled) return
     setState('loading')
     try {
-      await onClick()
+      const resultado = await onClick()
+      if (resultado === false) { setState('idle'); return }
       setState('success')
       setTimeout(() => setState('idle'), 1500)
     } catch {

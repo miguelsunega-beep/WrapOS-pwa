@@ -5,7 +5,7 @@ import { usePerfil } from '../context/PerfilContext'
 import { getStatusEfetivo } from '../lib/agendamentoStatus'
 import { getEtapaPatio } from '../lib/patioEtapa'
 import { isOSAtrasada } from '../lib/osStatus'
-import { todayLocal } from '../lib/dateUtils'
+import { useHoje } from './useHoje'
 
 const fmt = (n: number) =>
   n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
@@ -66,9 +66,12 @@ export interface AcaoEspecifica {
 export interface KpiData {
   label: string
   value: string
-  variacaoPct: number
-  variacaoLabel: string
-  sparkline: number[]
+  /** Linha pequena embaixo do número. */
+  detalhe: string
+  /** Só quando existe comparação de verdade (ex.: receita de ontem > 0): mostra ▲/▼ e o %. */
+  variacaoPct?: number
+  /** Últimos 7 dias; ausente = o cartão não tem história pra desenhar. */
+  sparkline?: number[]
   onClick: () => void
 }
 
@@ -100,7 +103,7 @@ export interface ProximoAgendamentoData {
 
 export function useHome() {
   const navigate = useNavigate()
-  const { dono, usuario, pode } = usePerfil()
+  const { dono, usuario, pode, podeAbrir } = usePerfil()
   const verFinanceiro = pode('financeiro')
   const {
     ordens, agendamentos, produtos, lancamentos, meta,
@@ -108,13 +111,13 @@ export function useHome() {
   } = useApp()
 
   const agora      = new Date()
-  const hoje       = todayLocal()
+  const hoje       = useHoje()
   const diasDoMes  = new Date(agora.getFullYear(), agora.getMonth() + 1, 0).getDate()
   const diasRestantes = diasDoMes - agora.getDate()
 
   // ── Meta ────────────────────────────────────────────────────────
   const metaMes      = meta.faturamento
-  const metaDiariaOS = meta.numeroOS > 0 ? (meta.numeroOS / diasDoMes) : 1
+  const metaDiariaOS = Math.max(1, Math.round(meta.numeroOS / diasDoMes))
   const metaVazia    = meta.faturamento === 0 && meta.numeroOS === 0
 
   // ── Sparklines (últimos 7 dias) ─────────────────────────────────
@@ -145,7 +148,9 @@ export function useHome() {
     )
 
     return { receita, concluidas, ticket, faturMes }
-  }, [lancamentos, ordens])
+  // `hoje` entra pra refazer os 7 dias quando o dia vira com o app aberto
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lancamentos, ordens, hoje])
 
   // ── KPI scalars ─────────────────────────────────────────────────
   const receitaHoje    = sparklines.receita[6]    ?? 0
@@ -162,7 +167,7 @@ export function useHome() {
   const progresso = metaMes > 0 ? Math.min(100, Math.round((faturamentoMes / metaMes) * 100)) : 0
   const faltam    = Math.max(0, metaMes - faturamentoMes)
 
-  // ── Pulso do pátio ──────────────────────────────────────────────
+  // ── Carros no pátio, por etapa ──────────────────────────────────
   // entregue === false → ainda no pátio (coluna Concluído do kanban)
   // entregue !== false → saiu; getEtapaPatio retorna null → não conta
   const pulso = useMemo((): PulsoData => {
@@ -176,8 +181,14 @@ export function useHome() {
     return { aguardando, execucao, concluido }
   }, [ordens])
 
-  // KPI "Carros no pátio" = apenas ativos (aguardando + execução)
-  const noPatioCount = pulso.aguardando + pulso.execucao
+  // KPI "Carros no pátio" = todo carro que está fisicamente na loja, inclusive
+  // o que terminou e ainda não foi retirado — a mesma conta da tela do Pátio.
+  const noPatioCount = pulso.aguardando + pulso.execucao + pulso.concluido
+  const patioDetalhe =
+    pulso.concluido > 0 ? `${pulso.concluido} ${pulso.concluido === 1 ? 'pronto' : 'prontos'} pra retirar`
+    : pulso.execucao > 0 ? `${pulso.execucao} em execução`
+    : pulso.aguardando > 0 ? 'aguardando começar'
+    : 'vazio agora'
 
   // ── KPIs ────────────────────────────────────────────────────────
   // Receita e faturamento só pro dono (gerente vê a operação, não o caixa)
@@ -185,32 +196,31 @@ export function useHome() {
     {
       label:         'Receita do dia',
       value:         fmt(receitaHoje),
-      variacaoPct:   receitaOntem > 0 ? Math.round(((receitaHoje - receitaOntem) / receitaOntem) * 100) : 0,
-      variacaoLabel: 'vs ontem',
+      // Sem receita ontem não existe "% vs ontem" (dava sempre ▲ 0%): mostra o valor
+      variacaoPct:   receitaOntem > 0 ? Math.round(((receitaHoje - receitaOntem) / receitaOntem) * 100) : undefined,
+      detalhe:       receitaOntem > 0 ? 'vs ontem' : `ontem ${fmt(0)}`,
       sparkline:     sparklines.receita,
       onClick:       () => navigate('/financeiro'),
     },
     {
       label:         'Carros no pátio',
       value:         `${noPatioCount}`,
-      variacaoPct:   0,
-      variacaoLabel: 'no momento',
-      sparkline:     Array(7).fill(noPatioCount),
+      detalhe:       patioDetalhe,
       onClick:       () => navigate('/patio'),
     },
     {
       label:         'Concluídas hoje',
       value:         `${concluidasHoje}`,
-      variacaoPct:   Math.round(((concluidasHoje - metaDiariaOS) / metaDiariaOS) * 100),
-      variacaoLabel: `meta: ${Math.round(metaDiariaOS)}/dia`,
+      detalhe:       meta.numeroOS > 0 ? `meta de ${metaDiariaOS} por dia` : '',
       sparkline:     sparklines.concluidas,
-      onClick:       () => navigate('/ordens'),
+      onClick:       () => podeAbrir('/ordens')
+        ? navigate('/ordens', { state: { statusFilter: 'concluidas_hoje' } })
+        : navigate('/patio'),
     },
     {
       label:         'Faturamento do mês',
       value:         fmt(faturamentoMes),
-      variacaoPct:   progresso,
-      variacaoLabel: `meta ${fmt(metaMes)}`,
+      detalhe:       metaMes > 0 ? `${Math.round((faturamentoMes / metaMes) * 100)}% da meta` : 'sem meta definida',
       sparkline:     sparklines.faturMes,
       onClick:       () => navigate('/financeiro'),
     },
@@ -255,7 +265,10 @@ export function useHome() {
         titulo:  `${atrasadas.length} OS atrasada${atrasadas.length > 1 ? 's' : ''}`,
         descricao: desc,
         cta:     'Resolver agora',
-        onClick: () => navigate('/ordens'),
+        // Uma só: abre ela. Mais de uma: lista já filtrada nas atrasadas.
+        onClick: () => !podeAbrir('/ordens')
+          ? navigate('/patio')
+          : navigate('/ordens', { state: atrasadas.length === 1 ? { openOSId: os.id } : { statusFilter: 'atrasadas' } }),
       })
     }
 
@@ -299,13 +312,13 @@ export function useHome() {
         titulo:    'Próximo check-in',
         descricao: partes.join(' · '),
         cta:       'Preparar',
-        onClick:   () => navigate('/agendamento'),
+        onClick:   () => navigate('/agendamento', { state: { openAgendamentoId: proximo.id } }),
         agendamentoId: proximo.id,
       })
     }
 
     return result
-  }, [ordens, produtos, agendamentos, veiculos, servicos, instaladores, hoje, navigate])
+  }, [ordens, produtos, agendamentos, veiculos, servicos, instaladores, hoje, navigate, podeAbrir])
 
   // ── Próximo agendamento (qualquer data futura, não só hoje) ──────
   // Mesma lógica de seleção do card de destaque em useAgendamento.ts
@@ -325,7 +338,7 @@ export function useHome() {
     const veic    = veiculos.find(v => v.id === candidato.veiculoId)
     const servico = servicos.find(s => s.id === candidato.servicoId)
 
-    const clienteVeiculo = [cliente?.nome, veic ? `${veic.modelo} ${veic.ano}` : null]
+    const clienteVeiculo = [cliente?.nome, veic?.modelo ? `${veic.modelo} ${veic.ano}` : null]
       .filter(Boolean).join(' · ') || '—'
 
     return {
@@ -351,7 +364,6 @@ export function useHome() {
     acoes,
     kpis,
     mostrarMeta:       verFinanceiro,
-    pulso,
     metaMes,
     metaVazia,
     metaMesStr:        fmt(metaMes),
@@ -361,8 +373,13 @@ export function useHome() {
     diasRestantes,
     equipe,
     proximoAgendamento,
-    irParaAgendamento: () => navigate('/agendamento'),
-    irParaPatio:       () => navigate('/patio'),
+    // Undefined = a pessoa não tem essa tela: o cartão fica só de leitura
+    irParaAgendamento: podeAbrir('/agendamento') ? () => navigate('/agendamento') : undefined,
+    abrirAgendamento:  podeAbrir('/agendamento')
+      ? (id: string) => navigate('/agendamento', { state: { openAgendamentoId: id } })
+      : undefined,
+    irParaEquipe:      podeAbrir('/equipe') ? (aba: 'equipe' | 'metas') => navigate('/equipe', { state: { aba } }) : undefined,
+    irParaFinanceiro:  () => navigate('/financeiro'),
     irParaNovaOS:      () => navigate('/ordens', { state: { novaOS: true } }),
     irParaMetas:       () => navigate('/configuracoes#meta'),
   }

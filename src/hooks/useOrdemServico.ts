@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useApp } from '../context/AppContext'
 import { useDraftState } from './useDraftState'
 import { usePersistedViewState, umDe } from './usePersistedViewState'
 import { todayLocal } from '../lib/dateUtils'
-import { isOSEmAberto } from '../lib/osStatus'
+import { isOSAtrasada, isOSEmAberto } from '../lib/osStatus'
 import { CORES_VEICULO } from '../lib/coresVeiculo'
 import type { OrcamentoParaOS } from '../lib/orcamento'
 import { vincularOSAoOrcamento } from './useOrcamentosSupabase'
@@ -39,7 +39,16 @@ export const fmtDate = (d: string) =>
   new Date(d + 'T00:00:00').toLocaleDateString('pt-BR')
 
 // ── Types ──────────────────────────────────────────────────────────
-export type FiltroStatus = StatusOS | 'todos' | 'abertos'
+export type FiltroStatus = StatusOS | 'todos' | 'abertos' | 'atrasadas' | 'concluidas_hoje'
+
+/** Filtros que não são um status da OS (chegam pelos cartões do Início). */
+export const FILTRO_ESPECIAL_LABEL: Partial<Record<FiltroStatus, string>> = {
+  abertos:         'Em aberto',
+  atrasadas:       'Atrasadas',
+  concluidas_hoje: 'Concluídas hoje',
+}
+
+const soLetrasENumeros = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 export interface ServicoSelecionado { servicoId: string; valor: number }
 
@@ -87,11 +96,12 @@ export function useOrdemServico() {
     adicionarClienteSequencial, adicionarVeiculoSequencial, registrarPagamentoOS,
   } = useApp()
   const location = useLocation()
+  const navigate = useNavigate()
 
   // ── Filters ───────────────────────────────────────────────────
   const [search, setSearch] = usePersistedViewState('ordens', 'search', '', v => typeof v === 'string')
   const [statusFilter, setStatusFilter] = usePersistedViewState<FiltroStatus>(
-    'ordens', 'statusFilter', 'todos', umDe('todos', 'abertos', ...STATUS_ORDER),
+    'ordens', 'statusFilter', 'todos', umDe('todos', ...Object.keys(FILTRO_ESPECIAL_LABEL), ...STATUS_ORDER),
   )
 
   // ── OS aberta no OSModal ────────────────────────────────────────
@@ -129,18 +139,24 @@ export function useOrdemServico() {
    */
   const [agendamentoSugerido, setAgendamentoSugerido] = useState<Agendamento | null>(null)
 
-  // ── Auto-open from navigation state (Dashboard → OS click) ────
+  // ── Atalho vindo de outra tela: abre uma OS ou já chega filtrado ──
+  // location.key muda a cada navegação: funciona também com a tela de OS já
+  // aberta (ex.: Ctrl+K). A OS pedida espera a lista carregar pra abrir.
+  const [osPedidaId, setOsPedidaId] = useState<string | null>(null)
   useEffect(() => {
-    const state = location.state as { openOSId?: string; statusFilter?: string } | null
-    if (state?.openOSId) {
-      const os = ordens.find(o => o.id === state.openOSId)
-      if (os) setOsAberta(os)
-    }
-    if (state?.statusFilter === 'abertos') {
-      setStatusFilter('abertos')
-    }
+    const state = location.state as { openOSId?: string; statusFilter?: FiltroStatus } | null
+    if (!state?.openOSId && !state?.statusFilter) return
+    if (state.openOSId) setOsPedidaId(state.openOSId)
+    if (state.statusFilter) { setStatusFilter(state.statusFilter); setSearch('') }
+    // Consome o atalho: sem isso, recarregar a página abriria a OS de novo.
+    navigate(location.pathname, { replace: true })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [location.key])
+  useEffect(() => {
+    if (!osPedidaId) return
+    const os = ordens.find(o => o.id === osPedidaId)
+    if (os) { setOsAberta(os); setOsPedidaId(null) }
+  }, [osPedidaId, ordens])
 
   // ── Lookup helpers ────────────────────────────────────────────
   const clienteNome  = (id: string) => clientes.find(c => c.id === id)?.nome ?? '—'
@@ -153,17 +169,27 @@ export function useOrdemServico() {
   }
 
   // ── Filtered list + counts ────────────────────────────────────
+  const hoje = todayLocal()
   const filtered = ordens
     .filter(os => {
-      const q    = search.toLowerCase()
+      const q    = search.trim().toLowerCase()
+      const v    = getVeiculo(os.veiculoId)
+      // Placa sem traço nem espaço: "abc1d23" acha "ABC-1D23"
+      const qPlaca = soLetrasENumeros(q)
       const nome = clienteNome(os.clienteId).toLowerCase()
       const matchQ = !q || nome.includes(q) || String(os.numero).includes(q) ||
-        os.servicos.some(s => s.nome.toLowerCase().includes(q))
+        os.servicos.some(s => s.nome.toLowerCase().includes(q)) ||
+        (!!v && `${v.marca} ${v.modelo}`.toLowerCase().includes(q)) ||
+        (!!v && qPlaca.length > 0 && soLetrasENumeros(v.placa).includes(qPlaca))
       const matchS = statusFilter === 'todos'
         ? true
         : statusFilter === 'abertos'
           ? isOSEmAberto(os)
-          : os.status === statusFilter
+          : statusFilter === 'atrasadas'
+            ? isOSAtrasada(os)
+            : statusFilter === 'concluidas_hoje'
+              ? os.status === 'concluido' && os.dataFinalizacao === hoje
+              : os.status === statusFilter
       return matchQ && matchS
     })
     .sort((a, b) => {

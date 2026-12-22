@@ -11,6 +11,8 @@ interface FinanceiroMobileProps {
   grafico:   ReactNode
   onNovo:    (tipo: 'entrada' | 'saida') => void
   onExcluir: (id: string) => void
+  /** Ausente = a pessoa não abre OS. */
+  onAbrirOS?: (osId: string) => void
 }
 
 const ABAS = [
@@ -19,7 +21,7 @@ const ABAS = [
 ] as const
 
 /** Financeiro no celular. Toda a conta vem pronta do useFinanceiro; aqui é só desenho. */
-export function FinanceiroMobile({ fin, grafico, onNovo, onExcluir }: FinanceiroMobileProps) {
+export function FinanceiroMobile({ fin, grafico, onNovo, onExcluir, onAbrirOS }: FinanceiroMobileProps) {
   const [aReceberAberto, setAReceberAberto] = useState(false)
   const [linhaAberta, setLinhaAberta]       = useState<string | null>(null)
 
@@ -129,10 +131,17 @@ export function FinanceiroMobile({ fin, grafico, onNovo, onExcluir }: Financeiro
                   <div className="px-3.5 pb-3 space-y-3">
                     {fin.ordensPendentes.map(os => (
                       <div key={os.id} className="flex items-center gap-3 pt-3 border-t border-amber-500/20">
-                        <div className="flex-1 min-w-0 text-ui-text">
-                          <p className="text-[14px] font-bold truncate">{os.clienteNome}</p>
-                          <p className={`text-[13px] font-medium ${oculto}`}>OS {os.numero}, {os.valorFormatado}</p>
-                        </div>
+                        <button
+                          onClick={() => onAbrirOS?.(os.id)}
+                          disabled={!onAbrirOS}
+                          className="flex-1 min-w-0 min-h-[44px] text-left text-ui-text"
+                        >
+                          <span className="flex items-center gap-1 text-[14px] font-bold">
+                            <span className="truncate">{os.clienteNome}</span>
+                            {onAbrirOS && <ChevronRight size={15} className="shrink-0 text-gray-500" />}
+                          </span>
+                          <span className={`block text-[13px] font-medium ${oculto}`}>OS {os.numero}, {os.valorFormatado}</span>
+                        </button>
                         <button
                           onClick={() => fin.confirmarRecebimentoOS(os.id)}
                           className="h-11 px-3.5 rounded-xl text-[14px] font-bold text-white shrink-0"

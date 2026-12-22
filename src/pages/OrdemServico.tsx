@@ -21,7 +21,7 @@ import { Placa } from '../components/Placa'
 import { isOSAtrasada } from '../lib/osStatus'
 import {
   useOrdemServico,
-  statusConfig, fmt, FORMAS_PAGAMENTO,
+  statusConfig, fmt, FORMAS_PAGAMENTO, FILTRO_ESPECIAL_LABEL,
 } from '../hooks/useOrdemServico'
 import type { StatusOS, OrdemServico, Veiculo } from '../types'
 import type { FiltroStatus } from '../hooks/useOrdemServico'
@@ -254,12 +254,13 @@ export function OrdemServico() {
     navigate(location.pathname, { replace: true })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key])
-  const onSalvar = async () => {
-    if (!(await handleSalvar())) return
+  const onSalvar = async (): Promise<boolean> => {
+    if (!(await handleSalvar())) return false
     setNovaOSOpen(false)
     if (voltarAoInicio.current) { voltarAoInicio.current = false; navigate('/') }
+    return true
   }
-  const onCriarClienteInline = async () => { await handleCriarClienteInline() }
+  const onCriarClienteInline = () => handleCriarClienteInline()
 
   // ── Render ────────────────────────────────────────────────────
   return (
@@ -297,11 +298,11 @@ export function OrdemServico() {
       />
 
       {/* Busca */}
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex items-center gap-3 max-md:flex-wrap">
+        <div className="relative flex-1 max-md:basis-full md:max-w-sm">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600" />
           <input
-            placeholder="Buscar por cliente, #OS ou serviço..."
+            placeholder="Cliente, placa, carro, nº ou serviço"
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="w-full bg-surface-700 border border-ui-border rounded-lg pl-8 pr-4 py-2 text-sm text-ui-text placeholder-gray-500 focus:border-accent/50 outline-none"
@@ -310,7 +311,7 @@ export function OrdemServico() {
         {statusFilter !== 'todos' && (
           <span className="flex items-center gap-2 px-3 py-1.5 bg-surface-700 border border-ui-border rounded-lg text-xs text-gray-400">
             Filtro: <b className="text-ui-text">
-              {statusFilter === 'abertos' ? 'Em Aberto' : statusConfig[statusFilter as StatusOS].label}
+              {FILTRO_ESPECIAL_LABEL[statusFilter] ?? statusConfig[statusFilter as StatusOS].label}
             </b>
             <button onClick={() => setStatusFilter('todos')} className="hover:text-ui-text">
               <X size={13} />

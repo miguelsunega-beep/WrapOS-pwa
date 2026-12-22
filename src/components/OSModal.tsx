@@ -630,6 +630,13 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                           {FORMAS_PAGAMENTO.map(f => <option className="bg-surface-700 text-ui-text" key={f}>{f}</option>)}
                         </select>
                       </div>
+                      {/* Prazo muda no meio do serviço: dá pra remarcar até concluir */}
+                      {podeCancelar && (
+                        <div>
+                          <label className="block text-[11px] mb-1.5 text-gray-500">Entrega prevista</label>
+                          <DateField value={dataSaidaPrevista} onChange={setDataSaidaPrevista} />
+                        </div>
+                      )}
                     </div>
                   )}
                   <div className="mt-3">
@@ -705,9 +712,9 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                 </section>
 
                 {/* d) Informações adicionais */}
-                {(os.dataSaidaPrevista || os.comissao > 0) && (
+                {((os.dataSaidaPrevista && !podeCancelar) || os.comissao > 0) && (
                   <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {os.dataSaidaPrevista && (
+                    {os.dataSaidaPrevista && !podeCancelar && (
                       <div className="p-3 bg-surface-700 rounded-xl border border-ui-border">
                         <p className="text-[11px] text-gray-600 mb-1">Entrega prevista</p>
                         <p className="text-sm font-semibold text-ui-text">{fmtDate(os.dataSaidaPrevista)}</p>

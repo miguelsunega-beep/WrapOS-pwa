@@ -90,6 +90,15 @@ export function useClientes() {
   // ── Selected client ───────────────────────────────────────────
   const [detalhes, setDetalhes] = useState<Cliente | null>(null)
 
+  /** Pedido de outra tela: espera a lista carregar pra abrir. */
+  const [pedidoId, setPedidoId] = useState<string | null>(null)
+  const abrirPorId = (id: string) => setPedidoId(id)
+  useEffect(() => {
+    if (!pedidoId) return
+    const c = clientes.find(x => x.id === pedidoId)
+    if (c) { setDetalhes(c); setPedidoId(null) }
+  }, [pedidoId, clientes])
+
   // ── Edit mode flag ────────────────────────────────────────────
   const [editando, setEditando] = useState(false)
   const [editandoId, setEditandoId] = useState<string | null>(null)
@@ -255,6 +264,8 @@ export function useClientes() {
   // precisam ser criados em sequência estrita e awaited: mesmo motivo do fix
   // em CheckinRapido.tsx (bug de FK order corrigido em 2026-07-07).
   const handleSalvarCliente = async (): Promise<boolean> => {
+    const temVeiculoNovo = cadastrarVeiculoNovo &&
+      [novoVeiculoForm.placa, novoVeiculoForm.marca, novoVeiculoForm.modelo, novoVeiculoForm.cor].some(x => x.trim())
     if (!form.nome.trim()) { toast.error('Nome é obrigatório.'); return false }
     if (editando && editandoId) {
       editarCliente(editandoId, {
@@ -265,7 +276,12 @@ export function useClientes() {
       toast.success('Cliente atualizado!')
     } else {
       // Se o usuário preencheu veículo inline, valida antes de criar o cliente.
-      if (cadastrarVeiculoNovo && novoVeiculoForm.placa.trim()) {
+      // Sem a placa o carro era ignorado em silêncio e só o cliente ficava salvo.
+      if (temVeiculoNovo) {
+        if (!novoVeiculoForm.placa.trim()) {
+          toast.error('Falta a placa do veículo.')
+          return false
+        }
         if (!novoVeiculoForm.marca.trim() || !novoVeiculoForm.modelo.trim()) {
           toast.error('Marca e Modelo do veículo são obrigatórios.')
           return false
@@ -285,7 +301,7 @@ export function useClientes() {
         return false
       }
 
-      if (cadastrarVeiculoNovo && novoVeiculoForm.placa.trim()) {
+      if (temVeiculoNovo) {
         try {
           await adicionarVeiculoSequencial({
             clienteId,
@@ -403,7 +419,7 @@ export function useClientes() {
     statusFiltro, setStatusFiltro,
 
     // KPIs
-    totalClientes, vipCount, novosCount, posVendaCount,
+    totalClientes, vipCount, novosCount, posVendaCount, abrirPorId,
 
     // selected client + pre-computed derived data
     detalhes, setDetalhes,

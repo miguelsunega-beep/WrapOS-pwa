@@ -12,6 +12,7 @@ import { format, isValid, startOfMonth, endOfMonth, startOfWeek, endOfWeek, each
 import { motion, AnimatePresence } from 'framer-motion'
 import 'react-day-picker/dist/style.css'
 import { useDraftState } from '../hooks/useDraftState'
+import { useIsMobile } from '../hooks/useBreakpoint'
 import { Card } from '../components/Card'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
@@ -22,7 +23,7 @@ import { AgendaGrid } from '../components/AgendaGrid'
 import { AgendaList } from '../components/AgendaList'
 import { VeiculoInlineForm } from '../components/VeiculoInlineForm'
 import {
-  useAgendamento, todayISO, statusEfetivoConfig, DIAS_SEMANA,
+  useAgendamento, statusEfetivoConfig, DIAS_SEMANA,
   TIPOS_SERVICO, STATUS_FILTROS,
   type AppointmentVM, type DiaSemana,
 } from '../hooks/useAgendamento'
@@ -109,24 +110,27 @@ interface WeekStripProps {
   dias:           DiaSemana[]
   todayISO:       string
   diaSelecionado: string
+  /** Modo Dia: o cheio é o dia aberto (hoje fica só com a cor no número). */
+  modoDia:        boolean
   onSelectDia:    (iso: string) => void
 }
 
-function WeekStrip({ dias, todayISO, diaSelecionado, onSelectDia }: WeekStripProps) {
+function WeekStrip({ dias, todayISO, diaSelecionado, modoDia, onSelectDia }: WeekStripProps) {
   return (
     <div className="bg-surface-700 border border-ui-border rounded-[14px] p-2 flex gap-1.5">
       {dias.map((d, i) => {
         const isToday = d.iso === todayISO
-        const isSel   = d.iso === diaSelecionado
+        const cheio   = modoDia ? d.iso === diaSelecionado : isToday
         return (
           <button
             key={d.iso}
             onClick={() => onSelectDia(d.iso)}
+            aria-current={d.iso === diaSelecionado ? 'date' : undefined}
             className={`flex-1 flex flex-col items-center gap-1 py-2 rounded-lg border transition-colors ${
-              isToday
+              cheio
                 ? 'bg-accent border-accent text-white'
-                : isSel
-                  ? 'border-accent/60 text-ui-text'
+                : isToday
+                  ? 'border-transparent text-accent'
                   : 'border-transparent text-gray-400'
             }`}
           >
@@ -240,9 +244,10 @@ function FiltrosSheet({ open, onClose, ...filtrosProps }: FiltrosSheetProps) {
 
 export function Agendamento() {
   const { pode } = usePerfil()
+  const isMobile = useIsMobile()
   const {
     clientes, veiculos, servicos,
-    diaSelecionado,
+    todayISO, diaSelecionado,
     diasDaSemana, weekLabel, diaSelecionadoLabel, navWeek, goToday, irParaData,
     view, setView,
     filtroTipos, toggleTipo, filtroStatus, toggleStatus,
@@ -301,11 +306,13 @@ export function Agendamento() {
   }, [location.key])
 
   const onSalvar = async () => {
-    if (await handleSalvar()) setNovoOpen(false)
+    if (!(await handleSalvar())) return false
+    setNovoOpen(false)
   }
 
   const onSalvarEdicao = () => {
-    if (handleSalvarEdicao()) setEditOpen(false)
+    if (!handleSalvarEdicao()) return false
+    setEditOpen(false)
   }
 
   const onAbrirReagendar = () => {
@@ -316,7 +323,8 @@ export function Agendamento() {
   }
 
   const onSalvarReagendamento = () => {
-    if (handleSalvarReagendamento()) setReagendarOpen(false)
+    if (!handleSalvarReagendamento()) return false
+    setReagendarOpen(false)
   }
 
   const diaAtualDate = diasDaSemana.find(d => d.iso === diaSelecionado)?.date
@@ -405,7 +413,8 @@ export function Agendamento() {
                 dias={diasDaSemana}
                 todayISO={todayISO}
                 diaSelecionado={diaSelecionado}
-                onSelectDia={irParaData}
+                modoDia={view === 'dia'}
+                onSelectDia={(iso) => { irParaData(iso); setView('dia') }}
               />
             </div>
           )}
@@ -488,7 +497,7 @@ export function Agendamento() {
               diaSelecionado={diaSelecionado}
               todayISO={todayISO}
               getAppointmentsForDate={getAppointmentsForDate}
-              onSelectDia={(iso) => { irParaData(iso); setView('semana') }}
+              onSelectDia={(iso) => { irParaData(iso); setView(isMobile ? 'dia' : 'semana') }}
             />
           ) : (
             <>

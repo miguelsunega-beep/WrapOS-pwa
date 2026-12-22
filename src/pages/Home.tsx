@@ -1,15 +1,29 @@
 import { usePerfil } from '../context/PerfilContext'
-import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { useState, type KeyboardEvent } from 'react'
+import { ChevronRight, Plus } from 'lucide-react'
 import { useHome } from '../hooks/useHome'
 import { AcaoCard } from '../components/AcaoCard'
 import { KpiCard } from '../components/KpiCard'
-import { PulsoPatioBar } from '../components/PulsoPatioBar'
 import { CheckinRapido } from '../components/CheckinRapido'
 import { ChecklistInicio } from '../components/ChecklistInicio'
 import { EscolherServicos } from '../components/EscolherServicos'
 import { Modal } from '../components/Modal'
 import { useBoasVindas } from '../hooks/useBoasVindas'
+
+/** Cartão inteiro clicável (não dá pra usar <button>: tem outro botão dentro). Sem ação = cartão comum. */
+function cartaoClicavel(acao: (() => void) | undefined) {
+  if (!acao) return {}
+  return {
+    role: 'button',
+    tabIndex: 0,
+    onClick: acao,
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.target !== e.currentTarget) return
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); acao() }
+    },
+  }
+}
+const CLICAVEL = 'cursor-pointer transition-[transform,background-color] active:scale-[0.99] hover:!bg-[var(--wrap-surface2)]'
 
 export function Home() {
   const podeNovaOS = usePerfil().pode('os')
@@ -20,7 +34,6 @@ export function Home() {
     acoes,
     kpis,
     mostrarMeta,
-    pulso,
     metaVazia,
     metaMesStr,
     faturamentoMesStr,
@@ -30,12 +43,21 @@ export function Home() {
     equipe,
     proximoAgendamento,
     irParaAgendamento,
-    irParaPatio,
+    abrirAgendamento,
+    irParaEquipe,
+    irParaFinanceiro,
     irParaNovaOS,
     irParaMetas,
   } = useHome()
 
   const boasVindas = useBoasVindas()
+
+  // Toque em qualquer lugar do cartão abre o agendamento; sem nenhum marcado, abre a agenda
+  const acaoProximo = proximoAgendamento && abrirAgendamento
+    ? () => abrirAgendamento(proximoAgendamento.id)
+    : irParaAgendamento
+  const acaoMeta = metaVazia ? undefined : irParaEquipe ? () => irParaEquipe('metas') : irParaFinanceiro
+  const acaoCarga = irParaEquipe ? () => irParaEquipe('equipe') : undefined
 
   const [checkinAgendamentoId, setCheckinAgendamentoId] = useState<string | null>(null)
 
@@ -135,17 +157,11 @@ export function Home() {
             </div>
           </section>
 
-          {/* Pulso do pátio */}
-          <PulsoPatioBar
-            aguardando={pulso.aguardando}
-            execucao={pulso.execucao}
-            concluido={pulso.concluido}
-            onAbrir={irParaPatio}
-          />
-
           {/* Próximo agendamento */}
           <section
-            className="rounded-[14px] overflow-hidden"
+            {...cartaoClicavel(acaoProximo)}
+            aria-label="Próximo agendamento"
+            className={`rounded-[14px] overflow-hidden ${acaoProximo ? CLICAVEL : ''}`}
             style={{ background: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}
           >
             <div
@@ -155,13 +171,15 @@ export function Home() {
               <h2 className="text-sm font-semibold" style={{ color: 'var(--wrap-text)' }}>
                 Próximo agendamento
               </h2>
-              <button
-                onClick={irParaAgendamento}
-                className="text-xs font-medium transition-opacity hover:opacity-70"
-                style={{ color: 'var(--wrap-accent)' }}
-              >
-                Ver agenda →
-              </button>
+              {irParaAgendamento && (
+                <button
+                  onClick={e => { e.stopPropagation(); irParaAgendamento() }}
+                  className="text-xs font-medium transition-opacity hover:opacity-70 -my-3 py-3 -mr-2 px-2"
+                  style={{ color: 'var(--wrap-accent)' }}
+                >
+                  Ver agenda →
+                </button>
+              )}
             </div>
 
             {!proximoAgendamento ? (
@@ -170,7 +188,7 @@ export function Home() {
               </p>
             ) : (
               <div className="flex gap-3 md:gap-4 px-4 py-3.5 md:px-5 md:py-4">
-                <div className="flex flex-col items-start shrink-0 w-12">
+                <div className="flex flex-col items-start shrink-0 w-14">
                   <span
                     className="text-[11px] font-semibold uppercase tracking-wide"
                     style={{ color: 'var(--wrap-accent)' }}
@@ -203,6 +221,7 @@ export function Home() {
                     </span>
                   </div>
                 </div>
+                {acaoProximo && <ChevronRight size={18} className="shrink-0 self-center" style={{ color: 'var(--wrap-muted)' }} />}
               </div>
             )}
           </section>
@@ -224,7 +243,8 @@ export function Home() {
           <div className="space-y-4">
           {/* Meta do mês — sempre visível pro dono (gerente não vê o faturamento) */}
           {mostrarMeta && <div
-            className="rounded-[14px] p-5"
+            {...cartaoClicavel(acaoMeta)}
+            className={`rounded-[14px] p-5 ${acaoMeta ? CLICAVEL : ''}`}
             style={{ background: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}
           >
             <div className="flex items-center justify-between mb-1">
@@ -283,7 +303,8 @@ export function Home() {
           {/* Carga da equipe */}
           {equipe.length > 0 && (
             <div
-              className="rounded-[14px] p-5"
+              {...cartaoClicavel(acaoCarga)}
+              className={`rounded-[14px] p-5 ${acaoCarga ? CLICAVEL : ''}`}
               style={{ background: 'var(--wrap-surface)', border: '1px solid var(--wrap-border)' }}
             >
               <p className="text-[10px] font-semibold uppercase tracking-widest mb-3" style={{ color: 'var(--wrap-muted)' }}>

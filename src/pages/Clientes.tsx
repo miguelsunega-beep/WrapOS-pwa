@@ -36,14 +36,15 @@ function Field({ label, required, children }: { label: string; required?: boolea
 
 // ── Componente principal ──────────────────────────────────────────
 export function Clientes() {
-  const podeExcluir = usePerfil().pode('excluir')
+  const { pode, podeAbrir } = usePerfil()
+  const podeExcluir = pode('excluir')
   const {
     search, setSearch, filtered, veiculoLabel, exportarCsv,
     statusFiltro, setStatusFiltro,
     totalClientes, vipCount, novosCount, posVendaCount,
     detalhes, setDetalhes,
     detVeics, detOsCliente, detUltimaVisita, detGarantias,
-    editando,
+    editando, abrirPorId,
     form, setForm, cepInput, setCepInput, cepResult,
     prepararNovo, prepararEditar, handleSalvarCliente, resetForm,
     cadastrarVeiculoNovo, setCadastrarVeiculoNovo,
@@ -86,10 +87,22 @@ export function Clientes() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key])
 
+  // ── Abre um cliente vindo de outra tela (busca Ctrl+K) ────────
+  useEffect(() => {
+    const state = location.state as { openClienteId?: string; aba?: 'veiculos' } | null
+    if (!state?.openClienteId) return
+    abrirPorId(state.openClienteId)
+    setAbaDetalhes(state.aba ?? 'geral')
+    navigate(location.pathname, { replace: true })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key])
+
+  const abrirOS = podeAbrir('/ordens') ? (osId: string) => navigate('/ordens', { state: { openOSId: osId } }) : undefined
+
   const onAbrirEditar = (c: typeof filtered[number]) => { voltarAoInicio.current = false; prepararEditar(c); setNovoOpen(true) }
 
   const onSalvarCliente = async () => {
-    if (!(await handleSalvarCliente())) return
+    if (!(await handleSalvarCliente())) return false
     setNovoOpen(false)
     if (voltarAoInicio.current) { voltarAoInicio.current = false; navigate('/') }
   }
@@ -669,7 +682,12 @@ export function Clientes() {
                 ) : detOsCliente.map(os => {
                   const sc = statusConfig[os.status]
                   return (
-                    <div key={os.id} className="flex items-center gap-3 p-3 bg-surface-700 rounded-xl border border-ui-border">
+                    <button
+                      key={os.id}
+                      onClick={() => abrirOS?.(os.id)}
+                      disabled={!abrirOS}
+                      className="w-full text-left flex items-center gap-3 p-3 bg-surface-700 rounded-xl border border-ui-border transition-colors enabled:hover:border-gray-500 enabled:active:bg-surface-600"
+                    >
                       <span className="text-xs font-mono text-accent font-semibold shrink-0">#{os.numero}</span>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-ui-text truncate">{os.servicos.map(s => s.nome).join(', ')}</p>
@@ -679,7 +697,8 @@ export function Clientes() {
                         <p className="text-sm font-bold text-ui-text">{fmt(os.valorTotal)}</p>
                         <div className="mt-0.5"><Badge label={sc.label} variant={sc.variant} /></div>
                       </div>
-                    </div>
+                      {abrirOS && <ChevronRight size={16} className="text-gray-600 shrink-0" />}
+                    </button>
                   )
                 })}
               </div>

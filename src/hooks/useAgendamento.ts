@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useApp } from '../context/AppContext'
 import { useDraftState } from './useDraftState'
+import { useHoje } from './useHoje'
 import { usePersistedViewState, umDe, recordDeBooleans } from './usePersistedViewState'
 import { getOSVinculada, getStatusEfetivo, type StatusEfetivoAgendamento } from '../lib/agendamentoStatus'
 import { todayLocal } from '../lib/dateUtils'
@@ -10,7 +11,6 @@ import { blankVeiculoForm, type VeiculoFormData } from '../components/VeiculoInl
 import type { Agendamento, BadgeVariant, Cliente } from '../types'
 
 // ── Module-level constants ────────────────────────────────────────
-export const todayISO = todayLocal()
 export const DIAS_SEMANA = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 
 /** Status "espelhado" exibido na UI — ver src/lib/agendamentoStatus.ts. */
@@ -128,6 +128,8 @@ export interface DiaSemana {
 // ── Hook ──────────────────────────────────────────────────────────
 export function useAgendamento() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const todayISO = useHoje()
   const {
     agendamentos, clientes, veiculos, servicos, instaladores, ordens,
     adicionarAgendamento, editarAgendamento, deletarAgendamento, adicionarOSSequencial,
@@ -141,6 +143,19 @@ export function useAgendamento() {
   const [diaSelecionado, setDiaSelecionado] = usePersistedViewState(
     'agendamento', 'diaSelecionado', todayISO, v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v),
   )
+
+  // Dia/semana escolhidos valem só pro dia em que foram escolhidos: no dia
+  // seguinte (app aberto na memória do celular) a agenda volta pra hoje.
+  const [vistoEm, setVistoEm] = usePersistedViewState(
+    'agendamento', 'vistoEm', todayISO, v => typeof v === 'string',
+  )
+  useEffect(() => {
+    if (vistoEm === todayISO) return
+    setVistoEm(todayISO)
+    setSemanaOffset(0)
+    setDiaSelecionado(todayISO)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayISO])
 
   const baseDate = new Date()
   baseDate.setDate(baseDate.getDate() + semanaOffset * 7)
@@ -277,6 +292,26 @@ export function useAgendamento() {
   // ── Details modal ─────────────────────────────────────────────
   const [detalhes, setDetalhes] = useState<Agendamento | null>(null)
 
+  // Atalho vindo de outra tela (cartões do Início): abre o agendamento no dia
+  // dele. Espera a lista carregar; location.key muda a cada navegação.
+  const [pedidoId, setPedidoId] = useState<string | null>(null)
+  useEffect(() => {
+    const state = location.state as { openAgendamentoId?: string } | null
+    if (!state?.openAgendamentoId) return
+    setPedidoId(state.openAgendamentoId)
+    navigate(location.pathname, { replace: true })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key])
+  useEffect(() => {
+    if (!pedidoId) return
+    const ag = agendamentos.find(a => a.id === pedidoId)
+    if (!ag) return
+    irParaData(ag.data)
+    setDetalhes(ag)
+    setPedidoId(null)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedidoId, agendamentos])
+
   const detCliente    = detalhes ? clientes.find(c => c.id === detalhes.clienteId)        : null
   const detVeiculo    = detalhes ? veiculos.find(v => v.id === detalhes.veiculoId)        : null
   const detServico    = detalhes ? servicos.find(s => s.id === detalhes.servicoId)        : null
@@ -392,10 +427,24 @@ export function useAgendamento() {
     let clienteId = form.clienteId
     let veiculoId = form.veiculoId
 
-    // Fluxo de novo cliente inline
+    // Confere tudo ANTES de criar qualquer coisa: com a conferência depois, cada
+    // tentativa num horário ocupado deixava mais um cliente repetido no cadastro.
     if (form.criandoCliente) {
       if (!form.novoClienteNome.trim()) { toast.error('Informe o nome do cliente.'); return false }
       if (!form.novoClienteTel.trim())  { toast.error('Informe o telefone.'); return false }
+    } else if (!clienteId) { toast.error('Selecione um cliente.'); return false }
+    if (!form.data)      { toast.error('Informe a data.');        return false }
+    if (!form.horario)   { toast.error('Informe o horário.');     return false }
+    const conflito = agendamentos.some(a =>
+      a.data === form.data &&
+      a.horario === form.horario &&
+      getStatusEfetivo(a, ordens) !== 'concluido' &&
+      getStatusEfetivo(a, ordens) !== 'os_cancelada'
+    )
+    if (conflito) { toast.error('Conflito: já existe agendamento neste horário.'); return false }
+
+    // Fluxo de novo cliente inline
+    if (form.criandoCliente) {
       try {
         clienteId = await adicionarClienteSequencial({
           nome: form.novoClienteNome.trim(),
@@ -424,16 +473,6 @@ export function useAgendamento() {
       }
     }
 
-    if (!clienteId) { toast.error('Selecione um cliente.'); return false }
-    if (!form.data)      { toast.error('Informe a data.');        return false }
-    if (!form.horario)   { toast.error('Informe o horário.');     return false }
-    const conflito = agendamentos.some(a =>
-      a.data === form.data &&
-      a.horario === form.horario &&
-      getStatusEfetivo(a, ordens) !== 'concluido' &&
-      getStatusEfetivo(a, ordens) !== 'os_cancelada'
-    )
-    if (conflito) { toast.error('Conflito: já existe agendamento neste horário.'); return false }
     adicionarAgendamento({
       clienteId,
       veiculoId,
@@ -542,6 +581,7 @@ export function useAgendamento() {
     clientes, veiculos, servicos, instaladores,
 
     // week navigation
+    todayISO,
     diaSelecionado, setDiaSelecionado,
     diasDaSemana, weekLabel, diaSelecionadoLabel,
     navWeek, goToday, irParaData,

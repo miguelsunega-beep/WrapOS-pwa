@@ -10,9 +10,12 @@ interface SearchResult {
   sub:   string
   group: 'Clientes' | 'Veículos' | 'Ordens'
   to:    string
+  /** Atalho lido pela tela de destino: abre direto a OS ou o cliente. */
+  state: Record<string, string>
 }
 
 const STATUS_LABEL: Record<string, string> = {
+  checkin:              'Check-in',
   em_andamento:         'Em andamento',
   aguardando_material:  'Aguard. material',
   aguardando_aprovacao: 'Aguard. aprovação',
@@ -56,7 +59,7 @@ export function SearchSpotlight({ open, onClose }: { open: boolean; onClose: () 
         c.telefone.includes(q) ||
         c.email.toLowerCase().includes(q)
       ) {
-        out.push({ id: c.id, label: c.nome, sub: c.telefone || c.email, group: 'Clientes', to: '/clientes' })
+        out.push({ id: c.id, label: c.nome, sub: c.telefone || c.email, group: 'Clientes', to: '/clientes', state: { openClienteId: c.id } })
       }
     })
 
@@ -73,6 +76,7 @@ export function SearchSpotlight({ open, onClose }: { open: boolean; onClose: () 
           sub:   `${v.placa} · ${cliente?.nome ?? '—'}`,
           group: 'Veículos',
           to:    '/clientes',
+          state: { openClienteId: v.clienteId, aba: 'veiculos' },
         })
       }
     })
@@ -86,6 +90,7 @@ export function SearchSpotlight({ open, onClose }: { open: boolean; onClose: () 
           sub:   `${cliente?.nome ?? '—'} · ${STATUS_LABEL[o.status] ?? o.status}`,
           group: 'Ordens',
           to:    '/ordens',
+          state: { openOSId: o.id },
         })
       }
     })
@@ -100,7 +105,7 @@ export function SearchSpotlight({ open, onClose }: { open: boolean; onClose: () 
   }, [results])
 
   const handleSelect = (r: SearchResult) => {
-    navigate(r.to)
+    navigate(r.to, { state: r.state })
     onClose()
   }
 
@@ -145,6 +150,7 @@ export function SearchSpotlight({ open, onClose }: { open: boolean; onClose: () 
                 ref={inputRef}
                 value={query}
                 onChange={e => setQuery(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter' && results[0]) handleSelect(results[0]) }}
                 placeholder="Buscar cliente, placa, OS…"
                 className="flex-1 bg-transparent outline-none text-[14px]"
                 style={{ color: 'var(--wrap-text)' }}
@@ -230,7 +236,7 @@ export function SearchSpotlight({ open, onClose }: { open: boolean; onClose: () 
               style={{ borderTop: '1px solid var(--wrap-border)' }}
             >
               <span className="text-[10px]" style={{ color: 'var(--wrap-muted)' }}>
-                ↵ navegar · ESC fechar
+                ↵ abrir o primeiro · ESC fechar
               </span>
             </div>
           </motion.div>
