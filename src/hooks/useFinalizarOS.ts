@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
 import { useApp } from '../context/AppContext'
-import { supabase } from '../lib/supabase'
+import { gravacoesPendentes, supabase } from '../lib/supabase'
 import { modeloDoCarro } from '../lib/carro'
 import { linkConversa, msgCarroPronto } from '../lib/whatsapp'
 import type { RecebimentoCalculado } from '../lib/maquininha'
@@ -26,13 +26,19 @@ const NOME_FORMA: Record<string, string> = { 'Cartão de Débito': 'no débito',
  * antes de ela terminar faria o carro voltar pro pátio se a conclusão chegasse
  * por último. Por isso a entrega só vai depois que o banco confirma a OS
  * concluída; se a conclusão falhar, a entrega não acontece.
+ * `naoFoi`: nada mais está sendo gravado e a OS continua aberta no banco, ou seja,
+ * ele recusou (o aviso de "concluído" sai da tela, fica só o de erro).
  */
-async function conclusaoGravada(osId: string): Promise<boolean> {
+async function conclusaoGravada(osId: string, naoFoi: () => void): Promise<boolean> {
   const lojaId = sessionStorage.getItem('wrapos_perfil_ativo') ?? ''
+  let paradas = 0
   for (const ms of [120, 200, 350, 600, 1000, 2000, 4000, 8000]) {
     await espera(ms)
+    const parada = gravacoesPendentes() === 0
     const { data } = await supabase.from('ordens_servico').select('status').eq('lojaId', lojaId).eq('id', osId).maybeSingle()
     if ((data as { status?: string } | null)?.status === 'concluido') return true
+    // Duas conferidas seguidas: a primeira pode ter saído antes da gravação começar
+    if (parada && ++paradas === 2) naoFoi()
   }
   return false
 }
@@ -69,15 +75,16 @@ export function useFinalizarOS() {
       created.includes('despesa_material') ? 'material lançado' : '',
       f.entregar ? 'carro entregue' : '',
     ].filter(Boolean)
+    const aviso = `fim-${os.id}`
     toast.success(`${modeloDe(os)} concluído`, {
+      id: aviso,
       description: partes.join(' · '),
       action: f.entregar ? undefined : avisarCliente(os),
       duration: f.entregar ? 3000 : 6000,
     })
 
-    if (f.entregar) {
-      void conclusaoGravada(os.id).then(ok => { if (ok) entregarVeiculo(os.id) })
-    }
+    void conclusaoGravada(os.id, () => toast.dismiss(aviso))
+      .then(ok => { if (ok && f.entregar) entregarVeiculo(os.id) })
   }
 
   /** Carro pago que o cliente veio buscar: um toque, com desfazer no lugar da pergunta. */
