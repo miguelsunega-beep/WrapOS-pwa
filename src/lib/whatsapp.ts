@@ -11,18 +11,22 @@ export function linkConversa(telefone: string | null | undefined, texto?: string
 
 const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] ?? ''
 
+// O modelo vai entre parênteses: "o Hilux", "a Hilux"... o artigo certo depende do carro
+// (sem modelo, modeloDoCarro devolve "o carro": aí não vai nada)
+const entreParenteses = (carro: string) => (carro && carro !== 'o carro' ? ` (${carro})` : '')
+
 /** Mensagem pronta de "pode buscar" (a pessoa revisa antes de mandar). */
 export const msgCarroPronto = (nomeCliente: string, carro: string, loja: string) =>
-  `Oi, ${primeiroNome(nomeCliente)}! O ${carro} já está pronto. Pode vir buscar quando quiser. ${loja}`.trim()
+  `Oi, ${primeiroNome(nomeCliente)}! Seu carro${entreParenteses(carro)} já está pronto. Pode vir buscar quando quiser. ${loja}`.trim()
 
 /** Mensagem de horário marcado: "quinta-feira, 24/12, às 09:00". */
 export const msgHorarioMarcado = (nomeCliente: string, carro: string, quando: string, loja: string) =>
-  `Oi, ${primeiroNome(nomeCliente)}! ${carro ? `O ${carro} está marcado` : 'Seu horário está marcado'} pra ${quando}. ${loja}`.trim()
+  `Oi, ${primeiroNome(nomeCliente)}! O horário do seu carro${entreParenteses(carro)} está marcado: ${quando}. ${loja}`.trim()
 
 /** Mensagem pra quem faz tempo que não vem. */
 export const msgChamarDeVolta = (nomeCliente: string, carro: string, loja: string) =>
-  `Oi, ${primeiroNome(nomeCliente)}! Aqui é da ${loja || 'loja'}. Faz um tempinho que ${carro ? `o ${carro} não passa` : 'você não passa'} por aqui. Quer marcar um horário?`
+  `Oi, ${primeiroNome(nomeCliente)}! Aqui é da ${loja || 'loja'}. Faz um tempinho que seu carro${entreParenteses(carro)} não passa por aqui. Quer marcar um horário?`
 
 /** Lembrete de serviço pronto e ainda não pago, sem tom de cobrança. */
 export const msgFaltaPagar = (nomeCliente: string, carro: string, valor: string, loja: string) =>
-  `Oi, ${primeiroNome(nomeCliente)}! Aqui é da ${loja || 'loja'}. Passando pra lembrar do pagamento do serviço${carro ? ` no ${carro}` : ''}: ${valor}. Pode ser no PIX.`
+  `Oi, ${primeiroNome(nomeCliente)}! Aqui é da ${loja || 'loja'}. Passando pra lembrar do pagamento do serviço no seu carro${entreParenteses(carro)}: ${valor}. Pode ser no PIX.`
