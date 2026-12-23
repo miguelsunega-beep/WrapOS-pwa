@@ -517,7 +517,6 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
   const {
     meta,
     atualizarMeta: atualizarMetaCloud,
-    aplicarPatchLocal: aplicarPatchLocalMeta,
   } = useMetasSupabase(lojaIdAtual)
 
   // configuracoes: décima entidade migrada de localStorage pro Supabase —
@@ -657,7 +656,7 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
   /**
    * Conclui uma OS. Antes, isto disparava até 7 chamadas independentes ao
    * Supabase (status da OS, lançamento de receita, garantia, totalGasto do
-   * cliente, numeroOS da meta, baixa de estoque por produto, lançamento de
+   * cliente, baixa de estoque por produto, lançamento de
    * despesa de material) — uma falha no meio deixava o sistema num estado
    * inconsistente (ex.: estoque debitado sem o lançamento financeiro
    * correspondente). Todo o CÁLCULO abaixo continua exatamente como antes,
@@ -766,7 +765,6 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
     if (lancamentoTaxa) adicionarLancamentoLocal(lancamentoTaxa)
     if (garantia) adicionarGarantiaLocal(garantia)
     if (clienteAtual) aplicarPatchLocalCliente(os.clienteId, { totalGasto: clienteAtual.totalGasto + os.valorTotal })
-    aplicarPatchLocalMeta({ numeroOS: meta.numeroOS + 1 })
     if (estoqueDeltas.length) aplicarDeltasLocalProdutos(estoqueDeltas)
     if (lancamentoDespesaMaterial) adicionarLancamentoLocal(lancamentoDespesaMaterial)
     if (os.agendamentoId) aplicarPatchLocalAgendamento(os.agendamentoId, { status: 'concluido' })
@@ -780,7 +778,9 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
       p_cliente_id: os.clienteId,
       p_cliente_delta_total_gasto: os.valorTotal,
       p_meta_id: meta.id,
-      p_meta_delta_numero_os: 1,
+      // A meta é o alvo que a loja escolheu: concluir OS não mexe nela (até 23/12/2026 somava 1 a cada
+      // conclusão). As OS feitas no mês são contadas na hora, a partir das próprias OS.
+      p_meta_delta_numero_os: 0,
       p_estoque_deltas: estoqueDeltas,
       p_lancamento_despesa_material: lancamentoDespesaMaterial,
       p_agendamento_id: os.agendamentoId ?? null,
@@ -799,7 +799,6 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
       if (lancamentoTaxa) removerLancamentoLocal(lancamentoTaxa.id)
       if (garantia) removerGarantiaLocal(garantia.id)
       if (clienteAtual) aplicarPatchLocalCliente(os.clienteId, { totalGasto: clienteAtual.totalGasto })
-      aplicarPatchLocalMeta({ numeroOS: meta.numeroOS })
       if (estoqueDeltas.length) aplicarDeltasLocalProdutos(estoqueDeltas.map(d => ({ produtoId: d.produtoId, delta: -d.delta })))
       if (lancamentoDespesaMaterial) removerLancamentoLocal(lancamentoDespesaMaterial.id)
       if (agendamentoAnterior) aplicarPatchLocalAgendamento(agendamentoAnterior.id, { status: agendamentoAnterior.status })

@@ -140,7 +140,7 @@ test.describe('Cenário 7 — Conclusão de OS é atômica (migration 009_conclu
     ).toBe(clienteAntes!.totalGasto + VALOR_A)
 
     const { data: metaDepois } = await client.from('metas').select('numeroOS').eq('lojaId', lojaId).single()
-    expect(metaDepois?.numeroOS, '5) esperava numeroOS da meta aumentar em 1').toBe(metaAntes!.numeroOS + 1)
+    expect(metaDepois?.numeroOS, '5) esperava a meta de OS igual: concluir não pode mexer no alvo da loja').toBe(metaAntes!.numeroOS)
 
     const { data: produtoDepois } = await client.from('produtos').select('quantidade').eq('lojaId', lojaId).eq('id', produtoAntes!.id).single()
     expect(

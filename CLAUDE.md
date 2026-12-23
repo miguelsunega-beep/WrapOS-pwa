@@ -242,6 +242,9 @@ Lavagem de cliente antigo, do carro chegar até ir embora: eram 21 toques em 5 t
 - Voltou pro app depois de 1 minuto fora: busca de novo, sem desfazer o que está sendo gravado (`gravacoesPendentes`).
 - `useAuth` guarda o último cadastro no aparelho (`wrapos_cadastro`): abre direto e confere depois. Quem decide acesso continua sendo o banco.
 
+## Meta de OS (dez/2026)
+`metas.numeroOS` é o **alvo** que a loja escolhe (Configurações/Equipe), nunca um contador. Até 23/12/2026 `concluirOS` mandava `p_meta_delta_numero_os: 1` e o alvo subia 1 a cada OS concluída; agora manda 0. O parâmetro continua na `concluir_os_atomica` só por compatibilidade. OS feitas no mês = contadas das próprias OS (`useEquipe`, `useHome`).
+
 ## Regras
 - **AppContext.tsx e types/index.ts**: não alterar sem antes parar e confirmar comigo o motivo e o escopo da mudança. Não é proibição absoluta — é "avise antes", porque afetam o sistema inteiro.
 - NUNCA quebrar lógica existente das páginas.
