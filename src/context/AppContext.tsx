@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react'
-import { toast } from 'sonner'
+import { erroAoGravar } from '../lib/avisos'
 import { supabase } from '../lib/supabase'
 import { todayLocal } from '../lib/dateUtils'
 import { CATEGORIA_TAXA_MAQUININHA, formatarPercentual, type RecebimentoCalculado } from '../lib/maquininha'
@@ -607,7 +607,7 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
       if (estoqueDeltas.length) {
         aplicarDeltasLocalProdutos(estoqueDeltas.map(d => ({ produtoId: d.produtoId, delta: -d.delta })))
       }
-      toast.error('Não foi possível salvar os materiais. Nenhuma alteração foi salva.')
+      erroAoGravar('Não foi possível salvar os materiais. Nenhuma alteração foi salva.')
     })
   }
 
@@ -803,7 +803,7 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
       if (lancamentoDespesaMaterial) removerLancamentoLocal(lancamentoDespesaMaterial.id)
       if (agendamentoAnterior) aplicarPatchLocalAgendamento(agendamentoAnterior.id, { status: agendamentoAnterior.status })
 
-      toast.error('Não foi possível concluir a OS. Nenhuma alteração foi salva.')
+      erroAoGravar('Não foi possível concluir a OS. Nenhuma alteração foi salva.')
     })
 
     return { created }
@@ -855,7 +855,7 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
       if (lancamentoReceita) removerLancamentoLocal(lancamentoReceita.id)
       if (lancamentoTaxa) removerLancamentoLocal(lancamentoTaxa.id)
 
-      toast.error('Não foi possível registrar o pagamento. Nenhuma alteração foi salva.')
+      erroAoGravar('Não foi possível registrar o pagamento. Nenhuma alteração foi salva.')
     })
   }
 
@@ -891,7 +891,7 @@ export function AppProvider({ children, usuarioId, usuarioNome }: { children: Re
 
       aplicarPatchLocalOS(id, { status: os.status })
       if (agendamentoAnterior) aplicarPatchLocalAgendamento(agendamentoAnterior.id, { status: agendamentoAnterior.status })
-      toast.error('Não foi possível cancelar a OS. Nenhuma alteração foi salva.')
+      erroAoGravar('Não foi possível cancelar a OS. Nenhuma alteração foi salva.')
     })
   }
 
