@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { AbasOS } from '../components/AbasOS'
 import {
   Plus, Search, Trash2, Check, X,
-  DollarSign, User, Wrench, MessageSquare, Link, Link2Off,
+  DollarSign, User, Wrench, MessageSquare, Link, Link2Off, Printer,
 } from 'lucide-react'
 import { useDraftState } from '../hooks/useDraftState'
 import { Card } from '../components/Card'
@@ -31,6 +31,8 @@ import type { FiltroStatus } from '../hooks/useOrdemServico'
 import type { OrcamentoParaOS } from '../lib/orcamento'
 import { SeletorCorVeiculo } from '../components/SeletorCorVeiculo'
 import { isoLocal } from '../lib/dateUtils'
+import { useJanelaChecklist } from '../context/JanelaChecklist'
+import { useConfigChecklist } from '../hooks/useChecklist'
 
 // ── Visual helpers ────────────────────────────────────────────────
 
@@ -272,6 +274,9 @@ export function OrdemServico() {
   }
   const onCriarClienteInline = () => handleCriarClienteInline()
 
+  const { imprimir: imprimirChecklist } = useJanelaChecklist()
+  const { usar: usarChecklist } = useConfigChecklist()
+
   // ── Render ────────────────────────────────────────────────────
   return (
     <div className="p-4 md:p-6 space-y-5">
@@ -281,6 +286,11 @@ export function OrdemServico() {
         <h1 className="text-xl font-extrabold text-ui-text">Ordens de Serviço</h1>
         {/* "Dar entrada" fica no topo da tela (computador) e no "+" (celular) */}
         <div className="hidden md:flex items-center gap-2">
+          {usarChecklist && (
+            <Button variant="ghost" onClick={() => imprimirChecklist()} className="h-10" title="Imprime uma folha em branco, com a logo da loja, pra preencher na caneta">
+              <Printer size={16} /> Folha de checklist
+            </Button>
+          )}
           <Button variant="secondary" onClick={onNova} className="h-10">Nova OS</Button>
         </div>
       </div>

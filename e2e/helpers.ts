@@ -96,6 +96,12 @@ export function metaCardAtual(page: Page, titulo: string): Locator {
   return page.getByRole('region', { name: titulo, exact: true }).locator('[data-valor="atual"]')
 }
 
+/** Concluir com a OS aberta: mora no "⋯" (o botão grande de dentro dela só salva). */
+export async function concluirPelaOSAberta(janela: Locator) {
+  await janela.getByRole('button', { name: 'Mais opções' }).click()
+  await janela.getByRole('button', { name: 'Concluir o serviço' }).click()
+}
+
 /**
  * Janela de concluir (rodada de uso, dez/2026): escolhe como recebeu e diz se o
  * carro já foi embora. Por padrão deixa o carro na loja, pra dar pra testar a

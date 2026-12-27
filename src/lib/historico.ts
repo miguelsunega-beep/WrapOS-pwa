@@ -1,3 +1,4 @@
+import { resumoMarcas, type DadosChecklist } from './checklist'
 import { formatarQtd, formatarQtdUnidade } from './estoqueFormato'
 import { isoLocal } from './dateUtils'
 import { reaisCheio } from './dinheiro'
@@ -138,6 +139,19 @@ function linhaMaterial(d: Record<string, unknown>): LinhaHistorico {
   return { texto: partes.join(' · ') || 'Mudou o material' }
 }
 
+// ── Checklist de entrada ─────────────────────────────────────────────
+function linhaChecklist(d: Record<string, unknown>): LinhaHistorico {
+  const ler = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Partial<DadosChecklist>
+  const [a, b] = [ler(d.antes), ler(d.depois)]
+  const resumo = (x: Partial<DadosChecklist>) => resumoMarcas({ marcas: lista(x.marcas), itens: [], noPapel: x.noPapel === true }).toLowerCase()
+  if (resumo(a) !== resumo(b)) return { texto: 'Mudou o checklist de entrada', antes: resumo(a), depois: resumo(b) }
+  const campos: [keyof DadosChecklist, string][] = [
+    ['marcas', 'marcas'], ['combustivel', 'combustível'], ['km', 'km'], ['fotos', 'fotos do carro'], ['itens', 'o que ficou no carro'], ['outros', 'outros objetos'], ['observacao', 'observação'],
+  ]
+  const mudou = campos.filter(([c]) => JSON.stringify(a[c]) !== JSON.stringify(b[c])).map(([, nome]) => nome)
+  return { texto: `Mudou o checklist de entrada${mudou.length ? `: ${juntar(mudou)}` : ''}` }
+}
+
 // ── Acessos ──────────────────────────────────────────────────────────
 function linhaPermissoes(d: Record<string, unknown>, pessoa: string): LinhaHistorico {
   const antes = lista<Permissao>(d.antes)
@@ -174,6 +188,11 @@ export function descreverEvento(e: EventoHistorico, verValores: boolean): LinhaH
     case 'os_responsavel': return { texto: 'Mudou o responsável', antes: txt(d.antes) || 'ninguém', depois: txt(d.depois) || 'ninguém' }
     case 'os_entregue':    return { texto: 'Entregou o carro ao cliente' }
     case 'os_excluida':    return { texto: comValor('Excluiu a OS', d.valor) }
+    case 'checklist_feito':
+      return { texto: d.noPapel === true ? 'Fez o checklist de entrada no papel'
+        : `Fez o checklist de entrada · ${num(d.marcas) === 0 ? 'sem marcas' : num(d.marcas) === 1 ? '1 marca' : `${num(d.marcas)} marcas`}` }
+    case 'checklist_alterado': return linhaChecklist(d)
+    case 'checklist_excluido': return { texto: 'Excluiu o checklist de entrada' }
 
     // Dinheiro
     case 'recebimento':

@@ -31,7 +31,7 @@ const ITENS_MAIS: { to: string; label: string; icon: ElementType }[] = [
   { to: '/equipe',        label: 'Equipe',        icon: UserCheck  },
   { to: '/configuracoes', label: 'Configurações', icon: Settings   },
 ]
-// O Pátio aparece na lista do "Mais", mas quem acende na barra é a aba OS.
+// Quem acende na barra com o Pátio aberto é a aba OS, que abre nele.
 const ROTAS_MAIS = ['/clientes', '/financeiro', '/estoque', '/equipe', '/configuracoes']
 const ROTAS_OS   = ['/ordens', '/patio', '/orcamentos']
 
@@ -62,8 +62,8 @@ export function BarraMobile({
     { label: 'Caixa',           sub: 'entrou ou saiu',  icon: Banknote,     acao: () => navigate('/financeiro',  { state: { novoLancamento: true } }), liberado: pode('financeiro') },
   ].filter(a => a.liberado)
 
-  // Sem Início, o Pátio vira aba da barra e sai da lista do "Mais"
-  const itensMais = ITENS_MAIS.filter(i => podeAbrir(i.to) && !(!temInicio && i.to === '/patio'))
+  // O Pátio só fica no "Mais" pra quem não chega nele pela barra
+  const itensMais = ITENS_MAIS.filter(i => podeAbrir(i.to) && !((!temInicio || temOS) && i.to === '/patio'))
   const soConta   = itensMais.length === 0
   const colunas   = 2 + (temOS ? 1 : 0) + (atalhos.length > 0 ? 1 : 0) + (temAgenda ? 1 : 0)
   const COLS: Record<number, string> = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' }
@@ -179,7 +179,8 @@ export function BarraMobile({
           </NavLink>
         )}
         {temOS && (
-          <NavLink to="/ordens" {...aba(ROTAS_OS.includes(pathname) && folha !== 'mais')}>
+          // Abre no Pátio, onde dá pra concluir e entregar. Sem Início, o Pátio já é a 1ª aba: aí vai pra lista.
+          <NavLink to={temInicio ? '/patio' : '/ordens'} {...aba(ROTAS_OS.includes(pathname) && folha !== 'mais')}>
             <ClipboardList size={23} strokeWidth={1.9} />
             OS
           </NavLink>

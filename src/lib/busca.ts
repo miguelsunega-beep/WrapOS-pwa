@@ -39,3 +39,12 @@ export const parecePlaca = (s: string) => /^[a-z]{3}\d[a-z0-9]\d{2}$/.test(compa
 
 /** Guarda a placa sempre igual: maiúscula, sem traço nem espaço, no máximo 7 letras/números. */
 export const limparPlaca = (s: string) => compacto(s).toUpperCase().slice(0, 7)
+
+export type ModeloPlaca = 'antiga' | 'mercosul'
+/** Reconhece o modelo pelo 5º caractere (número = antiga, letra = Mercosul) e escreve do jeito de cada uma. */
+export function lerPlaca(placa?: string | null): { texto: string; modelo: ModeloPlaca | null } {
+  const p = compacto(placa ?? '').toUpperCase()
+  if (/^[A-Z]{3}\d{4}$/.test(p)) return { texto: `${p.slice(0, 3)}-${p.slice(3)}`, modelo: 'antiga' }
+  if (/^[A-Z]{3}\d[A-Z]\d{2}$/.test(p)) return { texto: p, modelo: 'mercosul' }
+  return { texto: (placa ?? '').trim().toUpperCase(), modelo: null }
+}

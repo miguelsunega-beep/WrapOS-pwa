@@ -52,6 +52,27 @@ export async function gerarPdfDoElemento(elemento: HTMLElement): Promise<Blob> {
   return pdf.output('blob')
 }
 
+/**
+ * PDF de folhas que já vêm separadas (checklist: a folha e as fotos). Uma por vez,
+ * porque o iPhone devolve imagem em branco quando o desenho todo passa do limite dele.
+ */
+export async function gerarPdfDasFolhas(folhas: HTMLElement[]): Promise<Blob> {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+    import('html2canvas-pro'),
+    import('jspdf'),
+  ])
+  try { await document.fonts?.ready } catch { /* sem API de fontes: segue */ }
+  const pdf = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait', compress: true })
+  const largura = pdf.internal.pageSize.getWidth()
+  for (const [i, folha] of folhas.entries()) {
+    const canvas = await html2canvas(folha, { scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true })
+    if (i > 0) pdf.addPage()
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, largura, canvas.height * (largura / canvas.width), undefined, 'FAST')
+    canvas.width = canvas.height = 0
+  }
+  return pdf.output('blob')
+}
+
 /** O celular sabe compartilhar este arquivo (folha do iPhone/Android com WhatsApp etc.)? */
 export function podeCompartilhar(arquivo: File): boolean {
   try {

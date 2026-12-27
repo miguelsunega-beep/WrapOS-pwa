@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { isoLocal } from '../lib/dateUtils'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toast } from 'sonner'
 import {
-  X, Printer, Save, Trash2, RotateCcw, CheckCircle2, ChevronDown, MessageCircle, MoreHorizontal, Play, Plus, Hand, Ban, Truck, Wallet,
+  X, Printer, Save, Trash2, RotateCcw, CheckCircle2, MessageCircle, MoreHorizontal, Play, Plus, Hand, Ban, Truck, Wallet,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { usePerfil } from '../context/PerfilContext'
@@ -17,6 +17,9 @@ import { Placa } from './Placa'
 import { ServicoValor } from './ServicoValor'
 import { EntregarModal } from './EntregarModal'
 import { HistoricoOS } from './HistoricoOS'
+import { LinhaChecklist } from './LinhaChecklist'
+import { Pergunta } from './Pergunta'
+import { Secao } from './Secao'
 import { fmt, fmtDate, FORMAS_PAGAMENTO, statusConfig } from '../hooks/useOrdemServico'
 import { lerValor } from '../lib/dinheiro'
 import { useRecebimento } from '../hooks/useRecebimento'
@@ -61,28 +64,11 @@ const inputCls =
   'w-full px-3 min-h-[44px] md:min-h-0 py-2 rounded-[10px] text-[14px] outline-none transition-colors bg-surface-700 border border-ui-border text-ui-text placeholder-gray-600 focus:border-accent/60'
 const labelCls = 'block text-[12px] font-semibold mb-1 text-gray-500'
 
-/** Parte da OS que fica fechada até alguém precisar, com o resumo do que tem dentro. */
-function Secao({ titulo, resumo, alerta, aberta, onAlternar, children }: {
-  titulo: string; resumo: string; alerta?: boolean; aberta: boolean; onAlternar: () => void; children: ReactNode
-}) {
-  return (
-    <section className="border-t border-ui-border">
-      <button type="button" onClick={onAlternar} aria-expanded={aberta} className="w-full min-h-[56px] py-2 flex items-center gap-3 text-left">
-        <span className="flex-1 min-w-0">
-          <span className="block text-[14px] font-bold text-ui-text">{titulo}</span>
-          {!aberta && <span className={`block text-[13px] truncate ${alerta ? 'text-amber-400 font-semibold' : 'text-gray-500'}`}>{resumo}</span>}
-        </span>
-        <ChevronDown size={18} className={`text-gray-500 shrink-0 transition-transform ${aberta ? 'rotate-180' : ''}`} />
-      </button>
-      {aberta && <div className="pb-5">{children}</div>}
-    </section>
-  )
-}
-
 /**
  * A OS aberta. Em cima, o que se usa toda hora (serviço, valor, entrega); o
- * resto fica fechado com um resumo. Embaixo, um botão com o próximo passo; o
- * que quase nunca se usa (imprimir, cancelar, excluir) mora no "⋯".
+ * resto fica fechado com um resumo. Embaixo, "Salvar": aqui dentro se arruma a
+ * OS. Concluir o serviço é com ela fechada, no botão do lado do carro (Início e
+ * Pátio); quem precisar daqui acha no "⋯", junto do que quase nunca se usa.
  */
 export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirmarConcluir, onExcluir }: OSModalProps) {
   const {
@@ -249,9 +235,10 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
     onClose()
   }
 
+  /** Terminou de mexer na OS: grava o que mudou e fecha. Nunca conclui o serviço. */
   const handleSalvar = () => {
-    persist()
-    toast.success('OS salva', { duration: 2000 })
+    if (isDirty) { persist(); toast.success('OS salva', { duration: 2000 }) }
+    onClose()
   }
 
   /**
@@ -623,6 +610,8 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                   </section>
                 )}
 
+                <LinhaChecklist os={os} className="border-t border-ui-border" />
+
                 {/* 3) O resto, fechado com resumo */}
                 <Secao titulo="Observação" resumo={form.observacoes.trim() || 'Nenhuma'} aberta={!!abertas.obs} onAlternar={() => alternar('obs')}>
                   <textarea
@@ -720,7 +709,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                 {!isMobile && <div className="border-t border-ui-border py-5"><HistoricoOS os={os} /></div>}
               </div>
 
-              {/* ── Rodapé: o próximo passo ── */}
+              {/* ── Rodapé ── */}
               <div className="shrink-0 border-t border-ui-border p-3 md:px-5 flex items-center gap-2" style={{ paddingBottom: 'calc(0.75rem + var(--safe-bottom))' }}>
                 <div className="relative" ref={menuRef}>
                   <button onClick={() => setMenu(m => !m)} aria-label="Mais opções" aria-expanded={menu} className="w-[52px] h-[52px] rounded-[14px] bg-surface-600 text-ui-text flex items-center justify-center shrink-0">
@@ -729,6 +718,9 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                   {menu && (
                     <div className="absolute left-0 bottom-[60px] z-10 w-[250px] rounded-[14px] border border-ui-border bg-surface-800 shadow-2xl overflow-hidden py-1">
                       <button className={`${itemMenu} text-ui-text`} onClick={() => { setMenu(false); window.print() }}><Printer size={18} className="text-gray-500" /> Imprimir</button>
+                      {podeCancelar && pode('receber') && !semServico && (
+                        <button className={`${itemMenu} text-ui-text`} onClick={handleConcluir}><CheckCircle2 size={18} style={{ color: 'var(--wrap-ok)' }} /> Concluir o serviço</button>
+                      )}
                       {emExecucao && (
                         <button className={`${itemMenu} text-ui-text`} onClick={() => mudarEtapa('aguardando_material')}><Hand size={18} className="text-gray-500" /> Deixar aguardando</button>
                       )}
@@ -745,8 +737,8 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                   )}
                 </div>
 
-                {/* Começar e Concluir já salvam. No celular o "Salvar" só aparece quando é a única saída. */}
-                {isDirty && (!isMobile || emExecucao || fechada || semServico) && (
+                {/* OS encerrada: "Salvar" só quando mexeu em alguma coisa (o botão grande dela é outro) */}
+                {fechada && isDirty && (
                   <button onClick={handleSalvar} className="h-[52px] px-4 rounded-[14px] bg-surface-600 text-ui-text flex items-center justify-center gap-2 text-[15px] font-bold shrink-0">
                     <Save size={17} /> Salvar
                   </button>
@@ -756,19 +748,14 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                   <button
                     onClick={() => mudarEtapa('em_andamento')}
                     disabled={semServico}
-                    className={`flex-1 h-[52px] rounded-[14px] border-2 border-accent text-accent flex items-center justify-center gap-2 text-[15px] font-extrabold disabled:opacity-40 ${isDirty && semServico ? 'max-md:hidden' : ''}`}
+                    className="flex-1 h-[52px] rounded-[14px] border-2 border-accent text-accent flex items-center justify-center gap-2 text-[15px] font-extrabold disabled:opacity-40"
                   >
                     <Play size={17} /> Começar
                   </button>
                 )}
-                {podeCancelar && pode('receber') && (
-                  <button
-                    onClick={handleConcluir}
-                    disabled={semServico}
-                    className="flex-1 h-[52px] rounded-[14px] flex items-center justify-center gap-2 text-[15px] font-extrabold disabled:opacity-40"
-                    style={{ background: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}
-                  >
-                    <CheckCircle2 size={18} /> Concluir
+                {podeCancelar && (
+                  <button onClick={handleSalvar} className="flex-1 h-[52px] rounded-[14px] text-white flex items-center justify-center gap-2 text-[15px] font-extrabold" style={{ background: 'var(--wrap-accent-fundo)' }}>
+                    <Save size={18} /> Salvar
                   </button>
                 )}
                 {aReceber && pode('receber') && (
@@ -803,28 +790,6 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
       )}
     </AnimatePresence>
     <EntregarModal os={entregando} onClose={() => setEntregando(null)} />
-    </>
-  )
-}
-
-function Pergunta({ titulo, texto, nao, sim, perigo, onNao, onSim }: {
-  titulo: string; texto: string; nao: string; sim: string; perigo?: boolean; onNao: () => void; onSim: () => void
-}) {
-  return (
-    <>
-      <div>
-        <p className="text-[17px] font-extrabold text-ui-text">{titulo}</p>
-        <p className="text-[14px] text-gray-500 mt-1">{texto}</p>
-      </div>
-      <div className="flex gap-2">
-        <button onClick={onNao} className="flex-1 h-12 rounded-[12px] text-[14px] font-bold bg-surface-600 text-ui-text">{nao}</button>
-        <button
-          onClick={onSim}
-          className={`flex-1 h-12 rounded-[12px] text-[14px] font-extrabold ${perigo ? 'bg-red-500/10 text-red-400 border border-red-500/30' : 'bg-accent text-white'}`}
-        >
-          {sim}
-        </button>
-      </div>
     </>
   )
 }

@@ -4,6 +4,7 @@ import { Modal } from './Modal'
 import { Button } from './Button'
 import { Placa } from './Placa'
 import { MaterialSelector } from './MaterialSelector'
+import { LinhaChecklist } from './LinhaChecklist'
 import { useApp } from '../context/AppContext'
 import { isOSAtrasada } from '../lib/osStatus'
 import { nomeCarro } from '../lib/carro'
@@ -99,6 +100,8 @@ export function FichaOSTecnico({ os: osAberta, cliente, veiculo, onClose, onConc
             <p className="whitespace-pre-line">{os.observacoes}</p>
           </div>
         )}
+
+        <LinhaChecklist os={os} className="border-y border-ui-border" />
 
         {/* Etapa */}
         {!concluida && (

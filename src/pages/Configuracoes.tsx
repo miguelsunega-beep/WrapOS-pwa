@@ -1,7 +1,7 @@
 import { useEffect, useState, type ElementType, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import {
-  AlertTriangle, Check, ChevronDown, CreditCard, ImagePlus, Moon, Palette, Pencil, Percent, Plus, Store, Tag, Target, Trash2, UserRound,
+  AlertTriangle, Check, ChevronDown, ClipboardCheck, CreditCard, ImagePlus, Moon, Palette, Pencil, Percent, Plus, Store, Tag, Target, Trash2, UserRound,
 } from 'lucide-react'
 import { Button } from '../components/Button'
 import { ActionButton } from '../components/ActionButton'
@@ -10,6 +10,8 @@ import { Chave } from '../components/CampoRecebimento'
 import { CartaoMaquininha } from '../components/CartaoMaquininha'
 import { CartaoSeuNome } from '../components/CartaoSeuNome'
 import { CartaoPainelLojas } from '../components/CartaoPainelLojas'
+import { CartaoChecklist } from '../components/CartaoChecklist'
+import { useConfigChecklist } from '../hooks/useChecklist'
 import { useConfiguracoes, type ServicoPreco } from '../hooks/useConfiguracoes'
 import { lerValor, reaisCurto as reais } from '../lib/dinheiro'
 import { useIsMobile } from '../hooks/useBreakpoint'
@@ -89,6 +91,7 @@ export function Configuracoes({ usuarioRole }: { usuarioRole: string }) {
     confirmarReset,
   } = useConfiguracoes(usuarioRole)
   const { usuario } = usePerfil()
+  const checklist = useConfigChecklist()
   const isMobile = useIsMobile()
 
   const [servModalOpen, setServModalOpen] = useState(false)
@@ -243,6 +246,11 @@ export function Configuracoes({ usuarioRole }: { usuarioRole: string }) {
           <Button onClick={handleSalvarLoja} className="mt-4 h-11 w-full md:w-auto">Salvar dados</Button>
         </>
       ),
+    },
+    {
+      id: 'checklist', titulo: 'Checklist de entrada', icone: ClipboardCheck,
+      resumo: checklist.usar ? 'Opcional, na OS ou no papel' : 'Desligado',
+      conteudo: <CartaoChecklist inputCls={inputCls} />,
     },
     {
       id: 'comissao', titulo: 'Comissão', icone: Percent,

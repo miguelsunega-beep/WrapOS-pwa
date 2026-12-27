@@ -161,7 +161,14 @@ test.describe('Cenário 1 — Fluxo principal de uma OS, do início ao fim', () 
     // ════════════════════════════════════════════════════════════════
     // 5. Concluir a OS marcando como "pago"
     // ════════════════════════════════════════════════════════════════
-    await drawer2.getByRole('button', { name: 'Concluir', exact: true }).click()
+    // Dentro da OS o botão grande só salva: a OS fecha e o carro continua em execução
+    await expect(drawer2.getByRole('button', { name: 'Concluir', exact: true })).toHaveCount(0)
+    await drawer2.getByRole('button', { name: 'Salvar', exact: true }).click()
+    await expect(page.locator('div.fixed.inset-0.z-50')).toHaveCount(0)
+    const cartao = page.locator('[data-etapa="execucao"]').locator('div.cursor-pointer').filter({ hasText: CLIENTE })
+    await expect(cartao, 'salvar a OS não conclui o serviço').toBeVisible()
+    // Concluir é com a OS fechada, no botão do lado do carro
+    await cartao.getByRole('button', { name: 'Concluir', exact: true }).click()
 
     await concluirOS(page, 'PIX')
 

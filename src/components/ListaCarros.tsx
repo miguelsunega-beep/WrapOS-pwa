@@ -4,7 +4,7 @@ import { PASSO_LABEL, type Passo } from '../lib/proximoPasso'
 import type { CarroNaLoja } from '../hooks/useCarrosNaLoja'
 import type { EtapaPatio } from '../lib/patioEtapa'
 
-const ETAPA: Record<EtapaPatio, { label: string; cor: string }> = {
+export const ETAPA: Record<EtapaPatio, { label: string; cor: string }> = {
   aguardando: { label: 'Aguardando',   cor: 'var(--wrap-ambar)' },
   execucao:   { label: 'Em execução',  cor: 'var(--wrap-accent)' },
   concluido:  { label: 'Pronto',       cor: 'var(--wrap-ok)' },
@@ -31,20 +31,22 @@ interface Props {
   podeDar:  (p: Passo) => boolean
   onAndar:  (c: CarroNaLoja) => void
   onAbrir:  (c: CarroNaLoja) => void
+  /** Pátio do celular: já separado por etapa, então a cor vai na lateral e sobra linha pro cliente e o serviço. */
+  porEtapa?: boolean
 }
 
 /**
  * Um carro por linha: placa, carro, o que está sendo feito, prazo e o botão do
  * próximo passo. O botão já diz em que etapa ele está; a bolinha repete na cor.
  */
-export function ListaCarros({ carros, podeDar, onAndar, onAbrir }: Props) {
+export function ListaCarros({ carros, podeDar, onAndar, onAbrir, porEtapa }: Props) {
   return (
     <div className="rounded-[14px] border border-ui-border bg-surface-800 divide-y divide-ui-border overflow-hidden">
       {carros.map(c => {
         const etapa = ETAPA[c.etapa]
         return (
           <div key={c.os.id} className="relative flex items-center gap-3 pl-3.5 pr-3 py-3">
-            {c.atrasado && <span className="absolute left-0 top-0 bottom-0 w-[3px]" style={{ background: 'var(--wrap-danger)' }} />}
+            {(c.atrasado || porEtapa) && <span className={`absolute left-0 top-0 bottom-0 ${porEtapa ? 'w-1' : 'w-[3px]'}`} style={{ background: c.atrasado ? 'var(--wrap-danger)' : etapa.cor }} />}
             <button type="button" onClick={() => onAbrir(c)} className="flex-1 min-w-0 grid grid-cols-[78px_minmax(0,1fr)] items-center gap-3 text-left">
               <Placa placa={c.placa} />
               <span className="min-w-0">
@@ -54,12 +56,13 @@ export function ListaCarros({ carros, podeDar, onAndar, onAbrir }: Props) {
                   {c.etapa === 'concluido' ? c.cliente : c.servico || 'Escolher o serviço'}
                   <span className="max-md:hidden">{c.etapa === 'concluido' ? c.servico && ` · ${c.servico}` : c.cliente && ` · ${c.cliente}`}</span>
                 </span>
-                <span className="flex items-center gap-1.5 text-[12px] font-semibold min-w-0" title={etapa.label}>
-                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: etapa.cor }} />
+                {porEtapa && <span className="block text-[13px] text-gray-500 truncate">{c.etapa === 'concluido' ? c.servico : c.cliente}</span>}
+                {(!porEtapa || c.prazo) && <span className="flex items-center gap-1.5 text-[12px] font-semibold min-w-0" title={etapa.label}>
+                  {!porEtapa && <span className="w-2 h-2 rounded-full shrink-0" style={{ background: etapa.cor }} />}
                   <span className={`truncate ${c.atrasado ? 'font-bold text-red-400' : c.prazo === 'falta receber' ? 'font-bold text-amber-400' : 'text-gray-500'}`}>
                     {c.prazo || etapa.label.toLowerCase()}
                   </span>
-                </span>
+                </span>}
               </span>
             </button>
             {c.avisar && (

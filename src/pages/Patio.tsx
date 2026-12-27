@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useRef, useState, useMemo } from 'react'
 import {
   DndContext, DragOverlay,
   MouseSensor, TouchSensor,
@@ -12,7 +12,7 @@ import { ConcluirOSModal } from '../components/ConcluirOSModal'
 import { EntregarModal } from '../components/EntregarModal'
 import { useAbrirEntrada } from '../context/JanelaEntrada'
 import { AbasOS } from '../components/AbasOS'
-import { BotaoPasso, ListaCarros } from '../components/ListaCarros'
+import { BotaoPasso, ETAPA, ListaCarros } from '../components/ListaCarros'
 import { FichaOSTecnico } from '../components/FichaOSTecnico'
 import { Placa } from '../components/Placa'
 import { usePerfil } from '../context/PerfilContext'
@@ -156,18 +156,41 @@ function Coluna({ etapa, children, total }: { etapa: EtapaPatio; children: React
 
 // ── Page ──────────────────────────────────────────────────────────
 
-/** Celular: as etapas uma embaixo da outra, tudo à vista (lado a lado, "Concluído" ficava escondido). */
-const SECOES_CELULAR: { etapa: EtapaPatio; titulo: string }[] = [
-  { etapa: 'execucao',   titulo: 'Em execução' },
-  { etapa: 'aguardando', titulo: 'Aguardando' },
-  { etapa: 'concluido',  titulo: 'Prontos pra retirar' },
+/** Celular: as etapas uma embaixo da outra, na ordem do quadro do computador. Sem arrastar: quem anda é o botão do carro. */
+const SECOES_CELULAR: { etapa: EtapaPatio; titulo: string; curto: string }[] = [
+  { etapa: 'aguardando', titulo: 'Aguardando',          curto: 'Aguardando' },
+  { etapa: 'execucao',   titulo: 'Em execução',         curto: 'Em execução' },
+  { etapa: 'concluido',  titulo: 'Prontos pra retirar', curto: 'Prontos' },
 ]
+
+/** Quantos carros em cada etapa, de uma olhada. Tocar leva até eles. */
+function ResumoEtapas({ total, atrasados, onIr }: { total: (e: EtapaPatio) => number; atrasados: (e: EtapaPatio) => number; onIr: (e: EtapaPatio) => void }) {
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {SECOES_CELULAR.map(({ etapa, curto }) => {
+        const n = total(etapa), tarde = atrasados(etapa)
+        return (
+          <button
+            key={etapa} type="button" disabled={n === 0} onClick={() => onIr(etapa)}
+            aria-label={`${curto}: ${n} ${n === 1 ? 'carro' : 'carros'}${tarde ? `, ${tarde} atrasado${tarde > 1 ? 's' : ''}` : ''}`}
+            className="relative overflow-hidden rounded-[14px] border border-ui-border bg-surface-800 px-3 pt-3.5 pb-2.5 flex flex-col items-start justify-start text-left active:bg-surface-600"
+          >
+            <span className="absolute inset-x-0 top-0 h-1" style={{ background: ETAPA[etapa].cor, opacity: n ? 1 : 0.3 }} />
+            <span className={`block text-[24px] font-extrabold leading-none ${n ? 'text-ui-text' : 'text-gray-500'}`}>{n}</span>
+            <span className="block text-[12px] font-bold text-gray-500 mt-1 whitespace-nowrap">{curto}</span>
+            {tarde > 0 && <span className="block text-[12px] font-bold text-red-400 whitespace-nowrap">{tarde} atrasado{tarde > 1 && 's'}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 export function Patio() {
   const {
     atrasadosCount, faturamentoHojeStr, todayAgendamentos, concluidasHoje,
     getCliente, getVeiculo, drawerOS, abrirDrawer, fecharDrawer,
-    moverEtapa, instaladores, irParaFinanceiro, irParaAgendamento,
+    moverEtapa, excluirOS, instaladores, irParaFinanceiro, irParaAgendamento,
   } = usePatio()
   const loja = useCarrosNaLoja()
   const isMobile = useIsMobile()
@@ -177,6 +200,7 @@ export function Patio() {
   const fichaSimples = !pode('os')
 
   const abrirEntrada = useAbrirEntrada()
+  const secoes = useRef<Partial<Record<EtapaPatio, HTMLElement | null>>>({})
 
   // ── Arrastar (computador) ───────────────────────────────────────
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -256,12 +280,21 @@ export function Patio() {
           )}
         </div>
       ) : isMobile ? (
-        SECOES_CELULAR.filter(s => porEtapa[s.etapa].length > 0).map(s => (
-          <section key={s.etapa} data-etapa={s.etapa}>
-            <h2 className="text-[16px] font-extrabold text-ui-text mb-2">{s.titulo} <span className="text-gray-500 font-bold">{porEtapa[s.etapa].length}</span></h2>
-            <ListaCarros carros={porEtapa[s.etapa]} podeDar={loja.podeDar} onAndar={andar} onAbrir={abrir} />
-          </section>
-        ))
+        <>
+          <ResumoEtapas
+            total={e => porEtapa[e].length} atrasados={e => porEtapa[e].filter(c => c.atrasado).length}
+            onIr={e => secoes.current[e]?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          />
+          {SECOES_CELULAR.filter(s => porEtapa[s.etapa].length > 0).map(s => (
+            <section key={s.etapa} data-etapa={s.etapa} ref={el => { secoes.current[s.etapa] = el }} className="scroll-mt-4">
+              <h2 className="flex items-center gap-2 text-[16px] font-extrabold text-ui-text mb-2">
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: ETAPA[s.etapa].cor }} aria-hidden="true" />
+                {s.titulo} <span className="text-gray-500 font-bold">{porEtapa[s.etapa].length}</span>
+              </h2>
+              <ListaCarros carros={porEtapa[s.etapa]} podeDar={loja.podeDar} onAndar={andar} onAbrir={abrir} porEtapa />
+            </section>
+          ))}
+        </>
       ) : (
         <DndContext sensors={sensors} onDragStart={({ active }: DragStartEvent) => setActiveId(active.id as string)} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>
           <div className="flex gap-4 overflow-x-auto pb-2 [&::-webkit-scrollbar]:hidden">
@@ -316,6 +349,7 @@ export function Patio() {
         instaladores={instaladores}
         onClose={fecharDrawer}
         onConfirmarConcluir={id => loja.abrirConcluir(id)}
+        onExcluir={pode('excluir') ? excluirOS : undefined}
       />}
     </div>
   )

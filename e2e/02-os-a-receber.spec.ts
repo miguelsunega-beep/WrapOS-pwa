@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { abrirApp, irPara, parseBRL, kpiValor, modalAberto, concluirOS } from './helpers'
+import { abrirApp, irPara, parseBRL, kpiValor, modalAberto, concluirOS, concluirPelaOSAberta } from './helpers'
 
 // Cliente sem OS ativa nos dados de exemplo (evita ambiguidade de seletor no Pátio).
 const CLIENTE = 'Isabela Martins'
@@ -43,7 +43,7 @@ test.describe('Cenário 2 — OS concluída como "a receber"', () => {
     const modalDetalhes = modalAberto(page)
     await expect(modalDetalhes).toContainText(CLIENTE)
     // Dá pra concluir direto, sem passar por "Começar". A OS aberta fecha sozinha e abre a janela de concluir.
-    await modalDetalhes.getByRole('button', { name: 'Concluir', exact: true }).click()
+    await concluirPelaOSAberta(modalDetalhes)
     await concluirOS(page, 'Ainda não pagou')
 
     // ── Aparece no banner "A receber" do Financeiro ─────────────────

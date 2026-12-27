@@ -475,6 +475,8 @@ model Configuracoes {
   logo           String?
   // Taxas da maquininha (migration 027): { repassar, pix, debito, creditoVista, parcelado: {"2".."12"}, parcelasMax }
   maquininha     Json?
+  // Checklist de entrada (migration 031): { usar, itens } — null = padrão
+  checklist      Json?
 
   loja Loja @relation(fields: [lojaId], references: [id])
 
@@ -540,4 +542,20 @@ model Orcamento {
   @@id([lojaId, id])
   @@unique([lojaId, numero])
   @@map("orcamentos")
+}
+
+// Checklist de entrada (migration 031): 1 por OS. No banco há também FK
+// (lojaId, osId) → ordens_servico com ON DELETE CASCADE, carimbo por gatilho
+// (feitoPor/feitoEm/alterado*) e limpeza de 5 anos pelo pg_cron.
+model Checklist {
+  lojaId      String
+  osId        String
+  dados       Json
+  feitoPor    String    @default("")
+  feitoEm     DateTime  @default(now()) @db.Timestamptz
+  alteradoPor String?
+  alteradoEm  DateTime? @db.Timestamptz
+
+  @@id([lojaId, osId])
+  @@map("checklists")
 }
