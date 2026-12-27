@@ -163,7 +163,8 @@ DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['clientes','veiculos','ordens_servico','agendamentos','orcamentos',
                            'lancamentos_financeiro','garantias','produtos','movimentacoes_estoque',
-                           'metas','configuracoes','instaladores','servicos','convites','lojas']
+                           'metas','configuracoes','instaladores','servicos','convites','lojas',
+                           'checklists']
   LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.%I', t || '_trava_teste', t);
     EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE OR DELETE ON public.%I
@@ -171,6 +172,23 @@ BEGIN
   END LOOP;
 END;
 $$;
+
+-- Fotos do checklist (031): sobem direto pro balde, fora das tabelas acima, e o
+-- Supabase não deixa criar gatilho em storage.objects. Regra RESTRICTIVE: soma com
+-- as da 031 sem mexer nelas. Ver as fotos continua liberado.
+CREATE OR REPLACE FUNCTION public.app_minha_loja_encerrada() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT app_teste_encerrado(app_loja_id())
+$$;
+REVOKE EXECUTE ON FUNCTION public.app_minha_loja_encerrada() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.app_minha_loja_encerrada() TO authenticated;
+
+DROP POLICY IF EXISTS checklist_fotos_trava_mandar ON storage.objects;
+CREATE POLICY checklist_fotos_trava_mandar ON storage.objects AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (bucket_id <> 'checklist' OR NOT (SELECT public.app_minha_loja_encerrada()));
+DROP POLICY IF EXISTS checklist_fotos_trava_descartar ON storage.objects;
+CREATE POLICY checklist_fotos_trava_descartar ON storage.objects AS RESTRICTIVE FOR DELETE TO authenticated
+  USING (bucket_id <> 'checklist' OR NOT (SELECT public.app_minha_loja_encerrada()));
 
 -- ═════════════════════════════════════════════════════════════════
 -- 5. Limite de pessoas do plano (no teste não tem limite)
