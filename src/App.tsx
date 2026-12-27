@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'sonner'
+import { RelogioDosAvisos } from './lib/avisos'
 import { ThemeProvider } from './context/ThemeContext'
 import { AppProvider } from './context/AppContext'
 import { MainLayout }      from './layouts/MainLayout'
@@ -180,6 +181,7 @@ export default function App() {
           },
         }}
       />
+      <RelogioDosAvisos />
       <BrowserRouter>
         <Routes>
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />

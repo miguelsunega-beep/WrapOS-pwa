@@ -12,6 +12,10 @@ export const gravacoesPendentes = () => gravando;
 let barrouEm = 0;
 export const barradoPeloTeste = () => Date.now() - barrouEm < 3000;
 
+/** Hora em que começou a última gravação que falhou (banco recusou ou caiu a internet). */
+let falhaComecou = 0;
+export const inicioDaFalha = () => falhaComecou;
+
 export const supabase = createClient(supabaseUrl, supabaseKey, {
   global: {
     fetch: async (pedido, opcoes) => {
@@ -20,10 +24,15 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
       const grava = metodo !== 'GET' && metodo !== 'HEAD' && endereco.includes('/rest/v1/');
       if (!grava) return fetch(pedido, opcoes);
       gravando++;
+      const inicio = Date.now();
       try {
         const resposta = await fetch(pedido, opcoes);
         if (resposta.status === 400 && travouPeloTeste({ message: await resposta.clone().text().catch(() => '') })) barrouEm = Date.now();
+        if (!resposta.ok) falhaComecou = inicio;
         return resposta;
+      } catch (e) {
+        falhaComecou = inicio;
+        throw e;
       } finally { gravando--; }
     },
   },
