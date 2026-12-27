@@ -9,6 +9,7 @@ import { Modal } from '../components/Modal'
 import { Chave } from '../components/CampoRecebimento'
 import { CartaoMaquininha } from '../components/CartaoMaquininha'
 import { CartaoSeuNome } from '../components/CartaoSeuNome'
+import { CartaoPainelLojas } from '../components/CartaoPainelLojas'
 import { useConfiguracoes, type ServicoPreco } from '../hooks/useConfiguracoes'
 import { lerValor, reaisCurto as reais } from '../lib/dinheiro'
 import { useIsMobile } from '../hooks/useBreakpoint'
@@ -299,6 +300,7 @@ export function Configuracoes({ usuarioRole }: { usuarioRole: string }) {
   return (
     <div className="p-4 md:p-6 space-y-4 md:space-y-5">
       <h1 className="text-[22px] md:text-xl font-extrabold text-ui-text">Configurações</h1>
+      <CartaoPainelLojas />
 
       {isMobile ? (
         <div className="rounded-[14px] border border-ui-border bg-surface-800 divide-y divide-ui-border overflow-hidden">

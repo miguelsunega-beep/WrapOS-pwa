@@ -6,6 +6,7 @@ import { AppProvider } from './context/AppContext'
 import { MainLayout }      from './layouts/MainLayout'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { PortaoPrimeirosPassos } from './components/PortaoPrimeirosPassos'
+import { PortaoAssinatura } from './components/PortaoAssinatura'
 import { RedefinirSenha } from './components/RedefinirSenha'
 import { PerfilProvider, usePerfil } from './context/PerfilContext'
 import type { Usuario } from './hooks/useAuth'
@@ -29,6 +30,7 @@ const PAGINAS = {
 // Só pra quem está criando conta. (RedefinirSenha não pode ser assim: ela lê o # do endereço no primeiro instante.)
 const Cadastro       = lazy(() => import('./components/Cadastro').then(m => ({ default: m.Cadastro })))
 const AceitarConvite = lazy(() => import('./components/AceitarConvite').then(m => ({ default: m.AceitarConvite })))
+const PainelLojas    = lazy(() => import('./pages/PainelLojas').then(m => ({ default: m.PainelLojas })))
 
 const Home          = lazy(PAGINAS['/'])
 const Patio         = lazy(PAGINAS['/patio'])
@@ -105,6 +107,8 @@ function AppAutenticado({ usuario }: { usuario: Usuario }) {
 
   return (
     <PerfilProvider usuario={usuario}>
+    {/* Teste grátis: avisos e, no fim, a tela dos planos */}
+    <PortaoAssinatura>
     <AppProvider usuarioId={usuario.id} usuarioNome={usuario.nome}>
       {/* Conta nova sem serviço: tela de primeiros passos antes do sistema */}
       <PortaoPrimeirosPassos>
@@ -133,6 +137,7 @@ function AppAutenticado({ usuario }: { usuario: Usuario }) {
       </Suspense>
       </PortaoPrimeirosPassos>
     </AppProvider>
+    </PortaoAssinatura>
     </PerfilProvider>
   )
 }
@@ -152,6 +157,9 @@ function AppAutenticado({ usuario }: { usuario: Usuario }) {
  *
  * /convite/:token é pública pelo mesmo motivo: é o link que o dono manda pro
  * funcionário criar a conta dele dentro da loja (migration 028).
+ *
+ * /painel é a tela de quem administra o WrapOS (migration 031): pede login e o
+ * banco só responde pra quem está em `administradores`.
  */
 export default function App() {
   const isMobile = useIsMobile()
@@ -177,6 +185,7 @@ export default function App() {
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
           <Route path="/cadastro" element={<Suspense fallback={null}><Cadastro /></Suspense>} />
           <Route path="/convite/:token" element={<Suspense fallback={null}><AceitarConvite /></Suspense>} />
+          <Route path="/painel" element={<ProtectedRoute>{() => <Suspense fallback={null}><PainelLojas /></Suspense>}</ProtectedRoute>} />
           <Route
             path="/*"
             element={

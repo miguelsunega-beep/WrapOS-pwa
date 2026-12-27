@@ -1,8 +1,10 @@
-import { useState, FormEvent } from 'react'
+import { useEffect, useState, FormEvent } from 'react'
 import { Film, Loader2, CheckCircle2, MailCheck } from 'lucide-react'
 import { PasswordInput } from './PasswordInput'
 import { useAuth } from '../hooks/useAuth'
 import { SENHA_REGRA_TEXTO, traduzirErroSenha, validarSenha } from '../lib/senha'
+import { supabase } from '../lib/supabase'
+import { limparCodigo } from '../lib/assinatura'
 
 type Status = 'formulario' | 'verifique_email' | 'sucesso'
 
@@ -11,8 +13,8 @@ type Status = 'formulario' | 'verifique_email' | 'sucesso'
  * WrapOS ver ou definir a senha. `nome_loja`/`nome_usuario` vão como metadata
  * pro `supabase.auth.signUp()` — a trigger `handle_novo_usuario()` (migration
  * 023) lê esse metadata e provisiona `lojas`+`usuarios` (role OWNER)
- * automaticamente. Sem lógica de plano/trial/cobrança aqui de propósito —
- * escopo de um prompt futuro, quando billing existir.
+ * automaticamente. O código (`codigo_teste`, opcional, vem pronto no link
+ * `/cadastro?codigo=...`) define os dias de teste grátis (migration 031).
  */
 export function Cadastro() {
   const { signUp } = useAuth()
@@ -21,11 +23,25 @@ export function Cadastro() {
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [confirmarSenha, setConfirmarSenha] = useState('')
+  const [codigo, setCodigo] = useState(() => limparCodigo(new URLSearchParams(window.location.search).get('codigo') ?? ''))
+  const [diasDoCodigo, setDiasDoCodigo] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [status, setStatus] = useState<Status>('formulario')
 
   const inputCls = 'w-full bg-surface-700 border border-ui-border rounded-lg px-3 py-2.5 text-sm text-ui-text placeholder-gray-500 focus:outline-none focus:border-accent/50 transition-colors'
+
+  // Código que veio no link ou acabou de ser digitado: já mostra quantos dias ele dá
+  useEffect(() => {
+    setDiasDoCodigo(null)
+    if (codigo.length < 3) return
+    let vivo = true
+    const t = setTimeout(async () => {
+      const { data } = await supabase.rpc('ver_codigo_teste', { p_codigo: codigo })
+      if (vivo && typeof data === 'number') setDiasDoCodigo(data)
+    }, 400)
+    return () => { vivo = false; clearTimeout(t) }
+  }, [codigo])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -42,9 +58,20 @@ export function Cadastro() {
     }
 
     setSubmitting(true)
+    if (codigo) {
+      const { data, error: erroCodigo } = await supabase.rpc('ver_codigo_teste', { p_codigo: codigo })
+      if (erroCodigo || typeof data !== 'number') {
+        setSubmitting(false)
+        setError(erroCodigo
+          ? 'Não deu pra conferir o código agora. Tente de novo em instantes.'
+          : 'Esse código não vale mais ou está errado. Confira ou deixe o campo vazio.')
+        return
+      }
+    }
     const { error: err, session } = await signUp(email, senha, {
       nome_loja: nomeLoja.trim(),
       nome_usuario: nomeUsuario.trim(),
+      ...(codigo ? { codigo_teste: codigo } : {}),
     })
     setSubmitting(false)
 
@@ -112,7 +139,7 @@ export function Cadastro() {
         {status === 'formulario' && (
           <>
             <h1 className="text-lg font-semibold text-ui-text mb-1">Criar conta</h1>
-            <p className="text-gray-500 text-sm mb-6">Crie sua loja no WrapOS</p>
+            <p className="text-gray-500 text-sm mb-6">Teste o WrapOS de graça, sem cartão</p>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
@@ -173,6 +200,23 @@ export function Cadastro() {
                   placeholder="Repita a senha"
                   className={inputCls}
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs text-gray-500 mb-1.5" htmlFor="codigo-teste">Código (se você recebeu um)</label>
+                <input
+                  id="codigo-teste"
+                  type="text"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  value={codigo}
+                  onChange={e => setCodigo(limparCodigo(e.target.value))}
+                  placeholder="Ex: LOJA30"
+                  className={inputCls}
+                />
+                <p className={`mt-1.5 text-[13px] ${diasDoCodigo ? 'font-semibold text-emerald-400' : 'text-gray-500'}`}>
+                  {diasDoCodigo ? `${diasDoCodigo} dias grátis pra testar tudo.` : 'Sem código, você testa tudo por 15 dias.'}
+                </p>
               </div>
 
               {error && <p className="text-xs text-red-400">{error}</p>}
