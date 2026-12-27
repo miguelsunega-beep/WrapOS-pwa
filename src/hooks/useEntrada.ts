@@ -13,6 +13,8 @@ import { lerValor } from '../lib/dinheiro'
 import { getEtapaPatio } from '../lib/patioEtapa'
 import { linkConversa, msgHorarioMarcado } from '../lib/whatsapp'
 import type { PedidoEntrada } from '../context/JanelaEntrada'
+import { useJanelaChecklist } from '../context/JanelaChecklist'
+import { useConfigChecklist } from './useChecklist'
 import {
   buscarCarros, carroPorId, clienteParecido, diasDeCostume, precosSugeridos, servicosPorUso, ultimosCarros,
   type CarroEncontrado, type PrecoSugerido,
@@ -71,7 +73,9 @@ export function useEntrada({ pedido, onClose }: { pedido: PedidoEntrada | null; 
   const { pode } = usePerfil()
   const hoje = useHoje()
   const { finalizar } = useFinalizarOS()
+  const { abrir: abrirChecklist } = useJanelaChecklist()
   const open      = pedido !== null
+  const { usar: usarChecklist } = useConfigChecklist(open)
   const agendando = pedido?.modo === 'agenda'
   /** Agendamento que está sendo mudado (null = novo). */
   const mudandoId = agendando ? pedido.agendamentoId ?? null : null
@@ -367,7 +371,8 @@ export function useEntrada({ pedido, onClose }: { pedido: PedidoEntrada | null; 
       if (fechamento) { setPendente({ numero, fechamento }); return }
       toast.success(`${nomeModelo} na loja`, {
         description: lista.length > 0 ? lista.map(x => x.s.nome).join(' + ') : 'Falta escolher o serviço',
-        duration: 3000,
+        action: usarChecklist ? { label: 'Checklist', onClick: () => abrirChecklist({ numero }) } : undefined,
+        duration: usarChecklist ? 6000 : 3000,
       })
       onClose()
     } catch {

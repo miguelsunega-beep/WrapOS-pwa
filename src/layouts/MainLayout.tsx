@@ -18,6 +18,7 @@ import { useTheme } from '../context/ThemeContext'
 import { useAuth }  from '../hooks/useAuth'
 import { usePerfil } from '../context/PerfilContext'
 import { useBreakpoint } from '../hooks/useBreakpoint'
+import { CamadaChecklist } from '../components/CamadaChecklist'
 import { JanelaEntradaContext, type PedidoEntrada } from '../context/JanelaEntrada'
 import { useDraftState } from '../hooks/useDraftState'
 import { EsqueletoTela } from '../components/Esqueleto'
@@ -201,6 +202,7 @@ export function MainLayout() {
 
   // ── Render ────────────────────────────────────────────────────
   return (
+    <CamadaChecklist>
     <div className="app-raiz flex h-app overflow-hidden" style={rootStyle}>
 
       {/* ══════════════════════ SIDEBAR (desktop only) ══════════════════════ */}
@@ -551,5 +553,6 @@ export function MainLayout() {
         {janelas && <SearchSpotlight open={spotlightOpen} onClose={() => setSpotlightOpen(false)} />}
       </Suspense>
     </div>
+    </CamadaChecklist>
   )
 }

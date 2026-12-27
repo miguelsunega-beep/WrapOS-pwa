@@ -32,3 +32,6 @@ export function useBreakpoint(): Breakpoint {
 export function useIsMobile(): boolean {
   return useBreakpoint() === 'mobile'
 }
+
+/** Tela de toque (celular ou tablet, no navegador ou no atalho): lá a folha sai em PDF, pela janela de compartilhar. */
+export const telaDeToque = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches

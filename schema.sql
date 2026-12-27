@@ -406,3 +406,22 @@ CREATE TABLE "historico" (
 CREATE INDEX "historico_loja_data" ON "historico"("lojaId", "criadoEm" DESC);
 CREATE INDEX "historico_alvo" ON "historico"("lojaId", "alvoTipo", "alvoId", "criadoEm" DESC);
 ALTER TABLE "historico" ADD CONSTRAINT "historico_lojaId_fkey" FOREIGN KEY ("lojaId") REFERENCES "lojas"("id") ON DELETE CASCADE;
+
+-- Checklist de entrada (migration 031)
+ALTER TABLE "configuracoes" ADD COLUMN "checklist" JSONB;
+CREATE TABLE IF NOT EXISTS public.checklists (
+  "lojaId"      text        NOT NULL REFERENCES public.lojas(id) ON DELETE CASCADE,
+  "osId"        text        NOT NULL,
+  dados         jsonb       NOT NULL,   -- DadosChecklist (src/lib/checklist.ts)
+  "feitoPor"    text        NOT NULL DEFAULT '',
+  "feitoEm"     timestamptz NOT NULL DEFAULT now(),
+  "alteradoPor" text,
+  "alteradoEm"  timestamptz,
+  CONSTRAINT checklists_pkey PRIMARY KEY ("lojaId", "osId"),
+  CONSTRAINT checklists_os_fkey FOREIGN KEY ("lojaId", "osId")
+    REFERENCES public.ordens_servico ("lojaId", id) ON DELETE CASCADE,
+  CONSTRAINT checklists_dados_ok CHECK (jsonb_typeof(dados) = 'object' AND octet_length(dados::text) <= 20000)
+);
+-- A limpeza procura por data
+CREATE INDEX IF NOT EXISTS checklists_feito_em ON public.checklists ("feitoEm");
+

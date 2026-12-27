@@ -125,6 +125,33 @@ export async function reduzirImagem(file: File, larguraMax = 720, alturaMax = 30
   }
 }
 
+/**
+ * Foto do celular (3 a 8 MB) encolhida no próprio aparelho antes de subir: fica com
+ * até 1280px no lado maior, o bastante pra ver um risco na tela e no papel.
+ */
+export async function reduzirFoto(file: File, ladoMax = 1280): Promise<Blob> {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await abrirImagem(url)
+    const escala = Math.min(1, ladoMax / Math.max(img.naturalWidth, img.naturalHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * escala))
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * escala))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Não foi possível processar a foto.')
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>(ok => canvas.toBlob(ok, 'image/jpeg', 0.72))
+    // O iPhone segura a memória de cada canvas até a página fechar: solta na hora
+    canvas.width = canvas.height = 0
+    if (!blob) throw new Error('Não foi possível processar a foto.')
+    return blob
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
 /** 00.000.000/0000-00 conforme digita (aceita só números). */
 export function mascaraCnpj(valor: string): string {
   const d = valor.replace(/\D/g, '').slice(0, 14)

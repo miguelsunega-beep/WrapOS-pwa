@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { isoLocal } from '../lib/dateUtils'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toast } from 'sonner'
 import {
-  X, Printer, Save, Trash2, RotateCcw, CheckCircle2, ChevronDown, MessageCircle, MoreHorizontal, Play, Plus, Hand, Ban, Truck, Wallet,
+  X, Printer, Save, Trash2, RotateCcw, CheckCircle2, MessageCircle, MoreHorizontal, Play, Plus, Hand, Ban, Truck, Wallet,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { usePerfil } from '../context/PerfilContext'
@@ -17,6 +17,8 @@ import { Placa } from './Placa'
 import { ServicoValor } from './ServicoValor'
 import { EntregarModal } from './EntregarModal'
 import { HistoricoOS } from './HistoricoOS'
+import { LinhaChecklist } from './LinhaChecklist'
+import { Secao } from './Secao'
 import { fmt, fmtDate, FORMAS_PAGAMENTO, statusConfig } from '../hooks/useOrdemServico'
 import { lerValor } from '../lib/dinheiro'
 import { useRecebimento } from '../hooks/useRecebimento'
@@ -60,24 +62,6 @@ const paraItens = (l: ItemForm[]): ItemOS[] => l.map(s => ({ servicoId: s.servic
 const inputCls =
   'w-full px-3 min-h-[44px] md:min-h-0 py-2 rounded-[10px] text-[14px] outline-none transition-colors bg-surface-700 border border-ui-border text-ui-text placeholder-gray-600 focus:border-accent/60'
 const labelCls = 'block text-[12px] font-semibold mb-1 text-gray-500'
-
-/** Parte da OS que fica fechada até alguém precisar, com o resumo do que tem dentro. */
-function Secao({ titulo, resumo, alerta, aberta, onAlternar, children }: {
-  titulo: string; resumo: string; alerta?: boolean; aberta: boolean; onAlternar: () => void; children: ReactNode
-}) {
-  return (
-    <section className="border-t border-ui-border">
-      <button type="button" onClick={onAlternar} aria-expanded={aberta} className="w-full min-h-[56px] py-2 flex items-center gap-3 text-left">
-        <span className="flex-1 min-w-0">
-          <span className="block text-[14px] font-bold text-ui-text">{titulo}</span>
-          {!aberta && <span className={`block text-[13px] truncate ${alerta ? 'text-amber-400 font-semibold' : 'text-gray-500'}`}>{resumo}</span>}
-        </span>
-        <ChevronDown size={18} className={`text-gray-500 shrink-0 transition-transform ${aberta ? 'rotate-180' : ''}`} />
-      </button>
-      {aberta && <div className="pb-5">{children}</div>}
-    </section>
-  )
-}
 
 /**
  * A OS aberta. Em cima, o que se usa toda hora (serviço, valor, entrega); o
@@ -622,6 +606,8 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                     </div>
                   </section>
                 )}
+
+                <LinhaChecklist os={os} className="border-t border-ui-border" />
 
                 {/* 3) O resto, fechado com resumo */}
                 <Secao titulo="Observação" resumo={form.observacoes.trim() || 'Nenhuma'} aberta={!!abertas.obs} onAlternar={() => alternar('obs')}>

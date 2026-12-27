@@ -16,6 +16,15 @@ export function todayLocal(): string {
   return isoLocal(new Date())
 }
 
+/** Momento gravado no banco, curto: "hoje 10:40" ou "22/12 10:40". */
+export function quandoFoi(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const dia = isoLocal(d)
+  const hora = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  return `${dia === todayLocal() ? 'hoje' : `${dia.slice(8, 10)}/${dia.slice(5, 7)}`} ${hora}`
+}
+
 export const diasDesde = (iso: string, hoje: string) =>
   Math.round((new Date(hoje + 'T12:00:00').getTime() - new Date(iso + 'T12:00:00').getTime()) / 86_400_000)
 

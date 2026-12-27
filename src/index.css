@@ -261,23 +261,67 @@ html.dark .agenda-card {
 html.dark { --agenda-linha-hora: rgba(255, 255, 255, 0.05); }
 
 /* ── Orçamento: folha em tamanho real fora da tela (gera o PDF) e impressão ── */
-.orc-folha-fora {
+.orc-folha-fora,
+.folha-checklist {
   position: fixed;
   left: -12000px;
   top: 0;
   pointer-events: none;
 }
+/* Folha do checklist: o carro aberto fica com o espaço que sobrar (60px = as legendas), até a largura
+   toda. O quadro do lado encolhe junto: a letra dele é proporcional à largura do desenho. */
+.folha-carro {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 594px;
+  margin-top: 5px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  container-type: size;
+}
+.folha-carro > div {
+  width: 600px;
+  width: min(706px, calc((100cqh - 60px) * 706 / 532));
+  display: grid;
+  grid-template-columns: 472fr 212fr;
+  column-gap: calc(100% * 22 / 706);
+  row-gap: 5px;
+  container-type: inline-size;
+}
+.folha-quadro { font-size: 10px; font-size: calc(100cqw * 12 / 706); }
+
+/* ── Checklist na tela: o palco do carro e as peças que acendem ── */
+.carro-palco { background: linear-gradient(#ffffff, #eceef2); }
+html.dark .carro-palco { background: linear-gradient(#4a5160, #343a46); }
+.carro-zona { fill: transparent; }
+.carro-zona.acesa {
+  fill: var(--carro-realce);
+  stroke: #ffffff;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1.5px var(--wrap-accent-fundo)) drop-shadow(0 0 1px var(--wrap-accent-fundo));
+}
+@media (hover: hover) { .carro-zona:not(.acesa):hover { fill: var(--carro-realce); fill-opacity: .55; } }
+/* Marca focada pelo teclado */
+.marca-no-carro:focus { outline: none; }
+.marca-no-carro:focus-visible > circle:nth-of-type(2) { stroke: var(--wrap-accent); stroke-width: 4; }
 @media print {
   @page { size: A4; margin: 0; }
   html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
-  body.imprimindo-orcamento > *:not(.orc-folha-fora) { display: none !important; }
-  body.imprimindo-orcamento .orc-folha-fora {
+  body.imprimindo-orcamento > *:not(.orc-folha-fora),
+  body.imprimindo-checklist > *:not(.folha-checklist) { display: none !important; }
+  body.imprimindo-orcamento .orc-folha-fora,
+  body.imprimindo-checklist .folha-checklist {
     position: static !important;
     left: auto !important;
   }
+  /* Com a OS aberta por baixo, a impressão dela esconde tudo que não é ela: a folha do checklist volta a aparecer */
+  body.imprimindo-checklist .folha-checklist, body.imprimindo-checklist .folha-checklist * { visibility: visible !important; }
   /* Uma folha A4 tem 1122,5px: a folha encolhe um tico pra não sobrar uma 2ª página em branco */
   body.imprimindo-orcamento .orc-folha-fora > div { min-height: 1110px !important; }
-  body.imprimindo-orcamento *, body.imprimindo-relatorio * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  .folha-pagina + .folha-pagina { break-before: page; }
+  body.imprimindo-orcamento *, body.imprimindo-relatorio *, body.imprimindo-checklist * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 
   /* Relatórios: sem menu nem barra, e a página inteira (a área que rola na tela cortava na 1ª folha) */
   @page relatorio { size: A4; margin: 12mm; }

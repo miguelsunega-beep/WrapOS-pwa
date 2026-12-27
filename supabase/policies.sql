@@ -549,3 +549,52 @@ GRANT SELECT ON public.historico TO authenticated;
 DROP POLICY IF EXISTS historico_ver ON public.historico;
 CREATE POLICY historico_ver ON public.historico FOR SELECT TO authenticated
   USING ("lojaId" = (SELECT app_loja_id()) AND ((SELECT app_dono()) OR "alvoTipo" = 'os'));
+
+
+-- ── checklists (migration 031) ───────────────────────────────────
+-- Todo mundo ativo da loja vê e preenche; só o conteúdo é gravável (quem e
+-- quando são do banco) e ninguém apaga pela API.
+ALTER TABLE public.checklists ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.checklists FROM anon, authenticated;
+GRANT SELECT ON public.checklists TO authenticated;
+GRANT INSERT ("lojaId", "osId", dados) ON public.checklists TO authenticated;
+GRANT UPDATE (dados) ON public.checklists TO authenticated;
+GRANT ALL ON public.checklists TO service_role;   -- só o servidor (a suíte e2e e o painel)
+
+DROP POLICY IF EXISTS checklists_ver ON public.checklists;
+CREATE POLICY checklists_ver ON public.checklists FOR SELECT TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()));
+DROP POLICY IF EXISTS checklists_criar ON public.checklists;
+CREATE POLICY checklists_criar ON public.checklists FOR INSERT TO authenticated
+  WITH CHECK ("lojaId" = (SELECT app_loja_id()));
+DROP POLICY IF EXISTS checklists_editar ON public.checklists;
+CREATE POLICY checklists_editar ON public.checklists FOR UPDATE TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id())) WITH CHECK ("lojaId" = (SELECT app_loja_id()));
+
+-- ── fotos do checklist, balde `checklist` (migration 031) ──────────────────────────────────────────────────────────────
+-- Balde privado, um arquivo por foto: loja/os/nome.jpg (o app encolhe pra 1280px
+-- antes de subir). O checklist guarda só o nome. Vê e manda quem é da loja; foto
+-- que já faz parte de um checklist salvo não sai mais pela API, nem dá pra trocar
+-- (não há regra de UPDATE). Só some do balde a que foi tirada e descartada.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('checklist', 'checklist', false, 1048576, ARRAY['image/jpeg'])
+ON CONFLICT (id) DO UPDATE SET public = false, file_size_limit = 1048576, allowed_mime_types = ARRAY['image/jpeg'];
+
+DROP POLICY IF EXISTS checklist_fotos_ver ON storage.objects;
+CREATE POLICY checklist_fotos_ver ON storage.objects FOR SELECT TO authenticated
+  USING (bucket_id = 'checklist' AND (storage.foldername(name))[1] = (SELECT public.app_loja_id()));
+DROP POLICY IF EXISTS checklist_fotos_mandar ON storage.objects;
+CREATE POLICY checklist_fotos_mandar ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'checklist' AND (storage.foldername(name))[1] = (SELECT public.app_loja_id())
+    AND EXISTS (SELECT 1 FROM public.ordens_servico o
+                 WHERE o."lojaId" = (storage.foldername(objects.name))[1] AND o.id = (storage.foldername(objects.name))[2])
+  );
+DROP POLICY IF EXISTS checklist_fotos_descartar ON storage.objects;
+CREATE POLICY checklist_fotos_descartar ON storage.objects FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'checklist' AND (storage.foldername(name))[1] = (SELECT public.app_loja_id())
+    AND NOT EXISTS (SELECT 1 FROM public.checklists c
+                     WHERE c."lojaId" = (storage.foldername(objects.name))[1] AND c."osId" = (storage.foldername(objects.name))[2]
+                       AND strpos(c.dados::text, storage.filename(objects.name)) > 0)
+  );

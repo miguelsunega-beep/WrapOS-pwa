@@ -1,4 +1,5 @@
 import { ChevronDown, History } from 'lucide-react'
+import { useChecklist } from '../hooks/useChecklist'
 import { useHistoricoOS } from '../hooks/useHistorico'
 import { fmtDate } from '../hooks/useOrdemServico'
 import type { OrdemServico } from '../types'
@@ -6,9 +7,10 @@ import { MiniAvatar, AntesDepois } from './HistoricoPecas'
 
 /** Linha do tempo da OS (só no computador). Quem grava é o banco (migration 029). */
 export function HistoricoOS({ os }: { os: OrdemServico }) {
+  const checklist = useChecklist(os.id)
   const assinatura = JSON.stringify([
     os.status, os.valorTotal, os.servicos, os.materiaisUsados, os.dataSaidaPrevista,
-    os.instaladorId, os.statusPagamento, os.entregue,
+    os.instaladorId, os.statusPagamento, os.entregue, checklist?.alteradoEm ?? checklist?.feitoEm,
   ])
   const h = useHistoricoOS(os.id, assinatura)
   // OS de antes do histórico existir: fecha a linha do tempo com a data de abertura
