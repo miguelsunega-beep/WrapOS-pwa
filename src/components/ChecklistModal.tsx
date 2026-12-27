@@ -4,6 +4,7 @@ import { Camera, FileText, MessageCircle, Pointer, Printer, Trash2, X } from 'lu
 import { ActionButton } from './ActionButton'
 import { BotaoCamera, FotoGrande, FotoSubindoMini, MiniFoto } from './FotosChecklist'
 import { CarroVista } from './CarroVista'
+import { Pergunta } from './Pergunta'
 import { Placa } from './Placa'
 import { Secao } from './Secao'
 import { useChecklistForm } from '../hooks/useChecklistForm'
@@ -107,14 +108,15 @@ export function ChecklistModal({ os, onClose, onImprimir }: { os: OrdemServico; 
   const [foto, setFoto] = useState<{ alvo: string; nome: string; titulo: string } | null>(null)
   const fecharFoto = useCallback(() => setFoto(null), [])
   const corpo = useRef<HTMLDivElement>(null)
+  const [querExcluir, setQuerExcluir] = useState(false)
 
   // Esc fecha só o checklist: sem isto, a OS aberta por baixo ouvia a mesma tecla e fechava junto
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); if (querExcluir) setQuerExcluir(false); else onClose() } }
     window.addEventListener('keydown', esc, true)
     document.body.style.overflow = 'hidden'
     return () => { window.removeEventListener('keydown', esc, true); document.body.style.overflow = '' }
-  }, [onClose])
+  }, [onClose, querExcluir])
 
   const tituloDaMarca = (id: string) => {
     const i = d.marcas.findIndex(m => m.id === id)
@@ -198,8 +200,8 @@ export function ChecklistModal({ os, onClose, onImprimir }: { os: OrdemServico; 
           <p className="flex items-center gap-3 text-[14px] leading-snug text-gray-500">
             <Pointer size={26} className="text-accent shrink-0" />
             <span>
-              <b className="block text-[15px] font-extrabold text-ui-text">{d.marcas.length ? 'Tem mais alguma? Toque no lugar' : 'Toque onde tem marca'}</b>
-              {d.marcas.length ? 'Arraste pro lado pra dar a volta no carro.' : 'Carro sem marca nenhuma? É só salvar.'}
+              <b className="block text-[15px] font-extrabold text-ui-text">{c.soVendo ? 'Pra mudar, toque no carro ou num item' : d.marcas.length ? 'Tem mais alguma? Toque no lugar' : 'Toque onde tem marca'}</b>
+              {c.soVendo ? 'O botão de salvar aparece quando você mexer.' : d.marcas.length ? 'Arraste pro lado pra dar a volta no carro.' : 'Carro sem marca nenhuma? É só salvar.'}
             </span>
           </p>
         )}
@@ -308,6 +310,11 @@ export function ChecklistModal({ os, onClose, onImprimir }: { os: OrdemServico; 
           <button type="button" onClick={c.imprimir} disabled={c.carregando} aria-label={emPdf ? 'Folha em PDF' : 'Imprimir a folha desta OS'} title={emPdf ? 'Folha em PDF' : 'Imprimir a folha desta OS'} className="w-[52px] h-[52px] shrink-0 rounded-[14px] border border-ui-border text-gray-500 flex items-center justify-center md:hover:text-ui-text disabled:opacity-60">
             {emPdf ? <FileText size={20} /> : <Printer size={20} />}
           </button>
+          {c.excluir && (
+            <button type="button" onClick={() => setQuerExcluir(true)} aria-label="Excluir checklist" title="Excluir checklist" className="w-[52px] h-[52px] shrink-0 rounded-[14px] border border-ui-border text-red-400 flex items-center justify-center md:hover:bg-red-500/10">
+              <Trash2 size={20} />
+            </button>
+          )}
           {c.soVendo ? (
             <button type="button" onClick={c.mandarProCliente ?? onClose} className="flex-1 min-h-[52px] px-5 rounded-[14px] border border-ui-border bg-surface-700 text-ui-text text-[16px] font-extrabold inline-flex items-center justify-center gap-2">
               {c.mandarProCliente ? <><MessageCircle size={19} style={{ color: 'var(--wrap-ok)' }} /> Mandar pro cliente</> : 'Fechar'}
@@ -318,6 +325,17 @@ export function ChecklistModal({ os, onClose, onImprimir }: { os: OrdemServico; 
             </ActionButton>
           )}
         </div>
+        {querExcluir && c.excluir && (
+          <div className="absolute inset-0 z-20 bg-black/70 flex items-center justify-center p-5">
+            <div role="alertdialog" aria-label="Excluir este checklist?" className="rounded-2xl p-5 space-y-4 w-full max-w-sm bg-surface-800 border border-ui-border">
+              <Pergunta
+                titulo="Excluir este checklist?" texto="As marcas, as fotos e as anotações saem de vez. A OS continua, e dá pra fazer outro depois."
+                nao="Voltar" sim={c.excluindo ? 'Excluindo…' : 'Excluir'} perigo ocupado={c.excluindo}
+                onNao={() => setQuerExcluir(false)} onSim={() => void c.excluir?.()}
+              />
+            </div>
+          </div>
+        )}
         {foto && <FotoGrande osId={os.id} nome={foto.nome} titulo={foto.titulo} onFechar={fecharFoto} onTirar={() => { c.tirarFoto(foto.alvo, foto.nome); setFoto(null) }} />}
       </motion.div>
     </motion.div>

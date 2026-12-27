@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { useApp } from '../context/AppContext'
 import { useHoje } from './useHoje'
 import { isOSAtrasada } from '../lib/osStatus'
@@ -20,7 +21,7 @@ export function usePatio() {
   const navigate = useNavigate()
   const {
     ordens, clientes, veiculos, agendamentos, instaladores,
-    lancamentos, mudarStatusOS,
+    lancamentos, mudarStatusOS, deletarOS,
   } = useApp()
 
   const todayStr = useHoje()
@@ -73,6 +74,8 @@ export function usePatio() {
 
   const abrirDrawer  = (os: OrdemServico) => setDrawerOS(os)
   const fecharDrawer = () => setDrawerOS(null)
+  /** A confirmação é da própria OS aberta. */
+  const excluirOS = (id: string) => { deletarOS(id); toast('OS removida.') }
 
   // Navigation
   const irParaFinanceiro  = () => navigate('/financeiro')
@@ -88,6 +91,7 @@ export function usePatio() {
     drawerOS,
     abrirDrawer,
     fecharDrawer,
+    excluirOS,
     moverEtapa,
     instaladores,
     irParaFinanceiro,

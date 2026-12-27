@@ -22,7 +22,12 @@ export function LinhaChecklist({ os, className = '' }: { os: OrdemServico; class
         <span className="block text-[13px] text-gray-500 truncate">{c === undefined ? <>&nbsp;</> : c ? [resumoChecklist(c), quandoFoi(c.feitoEm), c.feitoPor.split(' ')[0]].filter(Boolean).join(' · ') : 'Opcional. Como o carro chegou'}</span>
       </span>
       {c
-        ? <><ClipboardCheck size={18} style={{ color: 'var(--wrap-ok)' }} aria-hidden="true" /><ChevronRight size={18} className="text-gray-500 shrink-0" /></>
+        ? <>
+            <ClipboardCheck size={18} className="shrink-0" style={{ color: 'var(--wrap-ok)' }} aria-hidden="true" />
+            {encerrada
+              ? <ChevronRight size={18} className="text-gray-500 shrink-0" />
+              : <span className="h-9 px-3.5 rounded-[10px] bg-surface-600 text-ui-text text-[14px] font-bold inline-flex items-center shrink-0">Editar</span>}
+          </>
         : c === null && <span className="h-9 px-3.5 rounded-[10px] bg-accent/10 text-accent text-[14px] font-bold inline-flex items-center shrink-0">Fazer</span>}
     </button>
   )

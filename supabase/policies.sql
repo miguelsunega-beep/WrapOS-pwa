@@ -553,7 +553,7 @@ CREATE POLICY historico_ver ON public.historico FOR SELECT TO authenticated
 
 -- ── checklists (migration 031) ───────────────────────────────────
 -- Todo mundo ativo da loja vê e preenche; só o conteúdo é gravável (quem e
--- quando são do banco) e ninguém apaga pela API.
+-- quando são do banco). Apagar é só com a permissão "Excluir" (migration 032).
 ALTER TABLE public.checklists ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.checklists FROM anon, authenticated;
 GRANT SELECT ON public.checklists TO authenticated;
@@ -570,6 +570,10 @@ CREATE POLICY checklists_criar ON public.checklists FOR INSERT TO authenticated
 DROP POLICY IF EXISTS checklists_editar ON public.checklists;
 CREATE POLICY checklists_editar ON public.checklists FOR UPDATE TO authenticated
   USING ("lojaId" = (SELECT app_loja_id())) WITH CHECK ("lojaId" = (SELECT app_loja_id()));
+GRANT DELETE ON public.checklists TO authenticated;
+DROP POLICY IF EXISTS checklists_excluir ON public.checklists;
+CREATE POLICY checklists_excluir ON public.checklists FOR DELETE TO authenticated
+  USING ("lojaId" = (SELECT app_loja_id()) AND (SELECT app_pode('excluir')));
 
 -- ── fotos do checklist, balde `checklist` (migration 031) ──────────────────────────────────────────────────────────────
 -- Balde privado, um arquivo por foto: loja/os/nome.jpg (o app encolhe pra 1280px

@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { useApp } from '../context/AppContext'
 import { usePerfil } from '../context/PerfilContext'
 import { useDraftState } from './useDraftState'
-import { salvarChecklist, useChecklist, useConfigChecklist } from './useChecklist'
+import { excluirChecklist, salvarChecklist, useChecklist, useConfigChecklist } from './useChecklist'
 import { apagarFoto, novoIdCurto, reduzirFoto, subirFoto } from './useFotosChecklist'
 import { modeloDoCarro } from '../lib/carro'
 import { quandoFoi } from '../lib/dateUtils'
@@ -149,6 +149,7 @@ export function useChecklistForm(os: OrdemServico, { onClose, onImprimir }: { on
     if (r !== 'ok') {
       toast.error(r === 'outra-pessoa'
         ? 'Outra pessoa salvou o checklist desta OS antes. Confira o que está na tela.'
+        : r === 'excluido' ? 'Outra pessoa excluiu este checklist. Se precisar, faça de novo.'
         : 'O checklist não foi salvo. Confira a internet e toque de novo.')
       return false
     }
@@ -159,6 +160,23 @@ export function useChecklistForm(os: OrdemServico, { onClose, onImprimir }: { on
       duration: link ? 8000 : 3000,
     })
     return true
+  }
+
+  /** Apaga de vez: a linha primeiro; as fotos só depois, porque antes o banco não deixa. */
+  const [excluindo, setExcluindo] = useState(false)
+  const excluir = async () => {
+    setExcluindo(true)
+    const fotos = [...new Set([...fotosDoChecklist(salvo), ...fotosDoChecklist(atual.current)])]
+    if (!await excluirChecklist(os.id)) {
+      setExcluindo(false)
+      toast.error('O checklist não foi excluído. Confira a internet e tente de novo.')
+      return
+    }
+    subindo.forEach(f => desistirDaFoto(f.id))
+    fotos.forEach(n => apagarFoto(os.id, n))
+    setRascunho(null)
+    toast.success('Checklist excluído')
+    onClose()
   }
 
   const link = feito && !mudou && !subindo.length ? linkCliente(salvo) : null
@@ -182,6 +200,9 @@ export function useChecklistForm(os: OrdemServico, { onClose, onImprimir }: { on
     jaFizNoPapel: async () => { if (await gravar({ noPapel: true })) onClose() },
     // O papel que o cliente assina é sempre igual ao que ficou guardado: salva antes de imprimir
     imprimir: async () => { if ((mudou || subindo.length > 0) && !await gravar()) return; onImprimir() },
+    /** Só pra quem tem a permissão "Excluir". */
+    excluir: feito && pode('excluir') ? excluir : null,
+    excluindo,
     mandarProCliente: link ? () => abrirWhats(link) : null,
   }
 }

@@ -116,9 +116,10 @@ export async function salvarConfigChecklist(nova: ConfigChecklist): Promise<bool
 /**
  * Grava (ou regrava) o checklist da OS. Só vale depois que o banco confirma, e quem fez
  * e a hora vêm de lá: a chegada nunca muda; mexer depois fica marcado como alteração.
+ * 'excluido' = apagaram o que estava salvo enquanto esta tela estava aberta.
  * 'outra-pessoa' = já tinham salvado o desta OS (é um por OS); a tela passa a mostrar o que está no banco.
  */
-export async function salvarChecklist(osId: string, dados: DadosChecklist): Promise<'ok' | 'erro' | 'outra-pessoa'> {
+export async function salvarChecklist(osId: string, dados: DadosChecklist): Promise<'ok' | 'erro' | 'outra-pessoa' | 'excluido'> {
   const k = chave(osId)
   const { data, error } = guardados.get(k)
     ? await supabase.from('checklists').update({ dados }).eq('lojaId', lojaAtual()).eq('osId', osId).select('*').maybeSingle()
@@ -129,9 +130,21 @@ export async function salvarChecklist(osId: string, dados: DadosChecklist): Prom
     const la = guardados.get(k)
     return la && JSON.stringify(soOsDados(la)) === JSON.stringify(dados) ? 'ok' : 'outra-pessoa'
   }
-  if (error || !data) return 'erro'
-  guardados.set(k, normalizar(data as Record<string, unknown>))
+  if (error) return 'erro'
+  guardados.set(k, data ? normalizar(data as Record<string, unknown>) : null)
   buscadoEm.set(k, Date.now())
   avisar()
-  return 'ok'
+  return data ? 'ok' : 'excluido'
+}
+
+/** Exclui o checklist salvo da OS (migration 032: só quem tem a permissão "Excluir"). Já não existir também vale como excluído. */
+export async function excluirChecklist(osId: string): Promise<boolean> {
+  const k = chave(osId)
+  const { data, error } = await supabase.from('checklists').delete().eq('lojaId', lojaAtual()).eq('osId', osId).select('osId')
+  if (error) return false
+  if (!data?.length) return await buscar(osId) && guardados.get(k) === null
+  guardados.set(k, null)
+  buscadoEm.set(k, Date.now())
+  avisar()
+  return true
 }

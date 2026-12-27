@@ -197,6 +197,16 @@ test.describe('Cenário 13 — Checklist de entrada', () => {
     await expect(janela(page).getByRole('button', { name: /^Ver foto 1/ })).toBeVisible()
     await janela(page).getByRole('button', { name: 'Salvar · 2 marcas' }).click()
     await expect(linha(page)).toContainText('2 marcas, 2 fotos')
+
+    // Excluir (migration 032): some o checklist, as fotos saem do balde, a OS continua e fica no histórico
+    await linha(page).click()
+    await janela(page).getByRole('button', { name: 'Excluir checklist' }).click()
+    await janela(page).getByRole('button', { name: 'Excluir', exact: true }).click()
+    await expect(janela(page)).toHaveCount(0)
+    await expect(linha(page)).toContainText('Opcional')
+    expect(await noBanco()).toBeUndefined()
+    await expect.poll(async () => (await client.storage.from('checklist').list(`${lojaId}/os3`)).data?.length).toBe(0)
+    await expect(page.getByText('Excluiu o checklist de entrada').first()).toBeVisible({ timeout: 10_000 })
     await client.auth.signOut()
   })
 

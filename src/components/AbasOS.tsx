@@ -2,14 +2,14 @@ import { NavLink } from 'react-router-dom'
 import { useIsMobile } from '../hooks/useBreakpoint'
 import { usePerfil } from '../context/PerfilContext'
 
-/** Celular: alterna entre a lista de OS, o quadro do Pátio e os Orçamentos (no computador estão no menu lateral). */
+/** Celular: o Pátio (onde se trabalha), a lista de OS (pra consultar) e os Orçamentos. No computador estão no menu lateral. */
 export function AbasOS() {
   const isMobile = useIsMobile()
   const { podeAbrir } = usePerfil()
   // Só as abas que a pessoa pode abrir; com uma só (ex.: só o Pátio), nem mostra
   const abas = [
-    { to: '/ordens',     label: 'Lista'      },
     { to: '/patio',      label: 'Pátio'      },
+    { to: '/ordens',     label: 'Lista'      },
     { to: '/orcamentos', label: 'Orçamentos' },
   ].filter(a => podeAbrir(a.to))
   if (!isMobile || abas.length < 2) return null

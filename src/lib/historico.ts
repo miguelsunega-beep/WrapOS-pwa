@@ -192,6 +192,7 @@ export function descreverEvento(e: EventoHistorico, verValores: boolean): LinhaH
       return { texto: d.noPapel === true ? 'Fez o checklist de entrada no papel'
         : `Fez o checklist de entrada · ${num(d.marcas) === 0 ? 'sem marcas' : num(d.marcas) === 1 ? '1 marca' : `${num(d.marcas)} marcas`}` }
     case 'checklist_alterado': return linhaChecklist(d)
+    case 'checklist_excluido': return { texto: 'Excluiu o checklist de entrada' }
 
     // Dinheiro
     case 'recebimento':

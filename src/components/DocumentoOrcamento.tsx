@@ -4,6 +4,7 @@ import {
   type DadosLojaDocumento, type OrcamentoDocumento,
 } from '../lib/orcamento'
 import { hexToRgb } from '../utils/colors'
+import { lerPlaca } from '../lib/busca'
 import { corDaLista } from '../lib/coresVeiculo'
 
 /** Folha A4 em pixels de tela (96 dpi). O PDF e a impressão usam este mesmo tamanho. */
@@ -43,18 +44,21 @@ function Rotulo({ children, cor }: { children: ReactNode; cor?: string }) {
 }
 
 function PlacaDoc({ placa }: { placa: string }) {
+  const { texto, modelo } = lerPlaca(placa)
+  const antiga = modelo === 'antiga'
   return (
     <span style={{
       display: 'inline-flex', flexDirection: 'column', width: 84, height: 28, borderRadius: 5,
-      overflow: 'hidden', background: '#fff', border: `1.5px solid ${TINTA}`, verticalAlign: 'middle',
+      overflow: 'hidden', background: antiga ? '#c0c4c9' : '#fff', border: `1.5px solid ${antiga ? '#5d6268' : TINTA}`, verticalAlign: 'middle',
     }}>
-      <span style={{ height: 6, background: '#163e99' }} />
+      {modelo === 'mercosul' && <span style={{ height: 6, background: '#163e99' }} />}
+      {antiga && <span style={{ height: 3, width: 42, margin: '2px auto 0', borderRadius: 1, background: '#8b9097' }} />}
       <span style={{
         flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
         fontFamily: '"Barlow Semi Condensed", "Arial Narrow", sans-serif', fontWeight: 600,
         fontSize: 15, letterSpacing: '0.06em', color: '#111214', lineHeight: 1,
       }}>
-        {placa.toUpperCase()}
+        {texto}
       </span>
     </span>
   )

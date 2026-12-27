@@ -4,6 +4,8 @@
  * zonas de toque, uma por peça. Quem usa: CarroVista (tela) e FolhaChecklist (papel).
  * Sem React de propósito, e só baixa quando alguém abre um checklist.
  */
+import { lerPlaca } from './busca'
+
 /** Nome da peça (o que vai pro banco) e o contorno dela. */
 type Zona = [string, string]
 
@@ -258,9 +260,9 @@ const ZONAS_T: Zona[] = [
   ['retrovisor-e', RETRO], ['retrovisor-d', espX(RETRO)],
 ]
 
-const placa = (x: number, y: number, w: number, h: number, texto: string | undefined, t: Tons) => `
-  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="#fff" stroke="${t.traco}" stroke-width=".8"/>
-  <path d="M${x + 0.5} ${y + 3.3} V${y + 1.5} Q${x + 0.5} ${y + 0.4} ${x + 1.6} ${y + 0.4} H${x + w - 1.6} Q${x + w - 0.5} ${y + 0.4} ${x + w - 0.5} ${y + 1.5} V${y + 3.3}Z" fill="${t.papel ? '#8d95a2' : '#24439c'}"/>
+const placa = (x: number, y: number, w: number, h: number, texto: string | undefined, t: Tons, antiga = /^[A-Z]{3}-?\d{4}$/.test(texto ?? '')) => `
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${antiga && !t.papel ? '#c0c4c9' : '#fff'}" stroke="${t.traco}" stroke-width=".8"/>
+  ${antiga ? `<rect x="${x + w * 0.24}" y="${y + 1.3}" width="${w * 0.52}" height="1.7" rx=".5" fill="#8b9097"/>` : ''}<path visibility="${antiga ? 'hidden' : 'visible'}" d="M${x + 0.5} ${y + 3.3} V${y + 1.5} Q${x + 0.5} ${y + 0.4} ${x + 1.6} ${y + 0.4} H${x + w - 1.6} Q${x + w - 0.5} ${y + 0.4} ${x + w - 0.5} ${y + 1.5} V${y + 3.3}Z" fill="${t.papel ? '#8d95a2' : '#24439c'}"/>
   ${texto ? `<text x="${x + w / 2}" y="${y + h - 2.3}" text-anchor="middle" font-family="'Barlow Semi Condensed','Manrope',sans-serif" font-weight="600" font-size="8.6" letter-spacing=".5" fill="#1a1d23">${texto}</text>` : ''}`
 
 const pneus = (t: Tons) => `<g fill="${t.pneu}" ${t.papel ? `stroke="${t.traco}" stroke-width="1"` : ''}><path d="M22 120 H47 V147 Q47 151 43 151 H27 Q22.5 151 22 146Z M190 120 H165 V147 Q165 151 169 151 H185 Q189.5 151 190 146Z"/></g>
@@ -348,5 +350,5 @@ export function desenhoDoCarro(vista: Vista, id: string, { cor = '#c4c8cc', pape
   if (vista === 'motorista') return lateral(t, id)
   if (vista === 'passageiro') return `<g transform="translate(${VISTAS.passageiro.w} 0) scale(-1 1)">${lateral(t, id)}</g>`
   if (vista === 'cima') return cima(t, id)
-  return frenteOuTras(t, id, vista === 'traseira', soTexto(texto))
+  return frenteOuTras(t, id, vista === 'traseira', soTexto(lerPlaca(texto).texto))
 }
