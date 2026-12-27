@@ -65,8 +65,9 @@ const labelCls = 'block text-[12px] font-semibold mb-1 text-gray-500'
 
 /**
  * A OS aberta. Em cima, o que se usa toda hora (serviço, valor, entrega); o
- * resto fica fechado com um resumo. Embaixo, um botão com o próximo passo; o
- * que quase nunca se usa (imprimir, cancelar, excluir) mora no "⋯".
+ * resto fica fechado com um resumo. Embaixo, "Salvar": aqui dentro se arruma a
+ * OS. Concluir o serviço é com ela fechada, no botão do lado do carro (Início e
+ * Pátio); quem precisar daqui acha no "⋯", junto do que quase nunca se usa.
  */
 export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirmarConcluir, onExcluir }: OSModalProps) {
   const {
@@ -233,9 +234,10 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
     onClose()
   }
 
+  /** Terminou de mexer na OS: grava o que mudou e fecha. Nunca conclui o serviço. */
   const handleSalvar = () => {
-    persist()
-    toast.success('OS salva', { duration: 2000 })
+    if (isDirty) { persist(); toast.success('OS salva', { duration: 2000 }) }
+    onClose()
   }
 
   /**
@@ -706,7 +708,7 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                 {!isMobile && <div className="border-t border-ui-border py-5"><HistoricoOS os={os} /></div>}
               </div>
 
-              {/* ── Rodapé: o próximo passo ── */}
+              {/* ── Rodapé ── */}
               <div className="shrink-0 border-t border-ui-border p-3 md:px-5 flex items-center gap-2" style={{ paddingBottom: 'calc(0.75rem + var(--safe-bottom))' }}>
                 <div className="relative" ref={menuRef}>
                   <button onClick={() => setMenu(m => !m)} aria-label="Mais opções" aria-expanded={menu} className="w-[52px] h-[52px] rounded-[14px] bg-surface-600 text-ui-text flex items-center justify-center shrink-0">
@@ -715,6 +717,9 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                   {menu && (
                     <div className="absolute left-0 bottom-[60px] z-10 w-[250px] rounded-[14px] border border-ui-border bg-surface-800 shadow-2xl overflow-hidden py-1">
                       <button className={`${itemMenu} text-ui-text`} onClick={() => { setMenu(false); window.print() }}><Printer size={18} className="text-gray-500" /> Imprimir</button>
+                      {podeCancelar && pode('receber') && !semServico && (
+                        <button className={`${itemMenu} text-ui-text`} onClick={handleConcluir}><CheckCircle2 size={18} style={{ color: 'var(--wrap-ok)' }} /> Concluir o serviço</button>
+                      )}
                       {emExecucao && (
                         <button className={`${itemMenu} text-ui-text`} onClick={() => mudarEtapa('aguardando_material')}><Hand size={18} className="text-gray-500" /> Deixar aguardando</button>
                       )}
@@ -731,8 +736,8 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                   )}
                 </div>
 
-                {/* Começar e Concluir já salvam. No celular o "Salvar" só aparece quando é a única saída. */}
-                {isDirty && (!isMobile || emExecucao || fechada || semServico) && (
+                {/* OS encerrada: "Salvar" só quando mexeu em alguma coisa (o botão grande dela é outro) */}
+                {fechada && isDirty && (
                   <button onClick={handleSalvar} className="h-[52px] px-4 rounded-[14px] bg-surface-600 text-ui-text flex items-center justify-center gap-2 text-[15px] font-bold shrink-0">
                     <Save size={17} /> Salvar
                   </button>
@@ -742,19 +747,14 @@ export function OSModal({ os, cliente, veiculo, instaladores, onClose, onConfirm
                   <button
                     onClick={() => mudarEtapa('em_andamento')}
                     disabled={semServico}
-                    className={`flex-1 h-[52px] rounded-[14px] border-2 border-accent text-accent flex items-center justify-center gap-2 text-[15px] font-extrabold disabled:opacity-40 ${isDirty && semServico ? 'max-md:hidden' : ''}`}
+                    className="flex-1 h-[52px] rounded-[14px] border-2 border-accent text-accent flex items-center justify-center gap-2 text-[15px] font-extrabold disabled:opacity-40"
                   >
                     <Play size={17} /> Começar
                   </button>
                 )}
-                {podeCancelar && pode('receber') && (
-                  <button
-                    onClick={handleConcluir}
-                    disabled={semServico}
-                    className="flex-1 h-[52px] rounded-[14px] flex items-center justify-center gap-2 text-[15px] font-extrabold disabled:opacity-40"
-                    style={{ background: 'var(--wrap-ok)', color: 'var(--wrap-sobre-ok)' }}
-                  >
-                    <CheckCircle2 size={18} /> Concluir
+                {podeCancelar && (
+                  <button onClick={handleSalvar} className="flex-1 h-[52px] rounded-[14px] text-white flex items-center justify-center gap-2 text-[15px] font-extrabold" style={{ background: 'var(--wrap-accent-fundo)' }}>
+                    <Save size={18} /> Salvar
                   </button>
                 )}
                 {aReceber && pode('receber') && (

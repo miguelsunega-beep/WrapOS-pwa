@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { abrirApp, irPara, modalAberto, concluirOS } from './helpers'
+import { abrirApp, irPara, modalAberto, concluirOS, concluirPelaOSAberta } from './helpers'
 
 // Clientes não usados por nenhum outro spec (evita acoplamento com 01-06).
 const CLIENTE_A = 'Thiago Lima'
@@ -96,7 +96,7 @@ test.describe('Cenário 7 — Conclusão de OS é atômica (migration 009_conclu
     // ── Concluir com 1 material de estoque, pago agora ─────────────
     await page.locator('table tbody tr').first().click()
     const modalDetalhes2 = modalAberto(page)
-    await modalDetalhes2.getByRole('button', { name: 'Concluir', exact: true }).click()
+    await concluirPelaOSAberta(modalDetalhes2)
 
     const modalConcluir = modalAberto(page)
     await expect(modalConcluir.getByText(/Concluir OS #/)).toBeVisible()
