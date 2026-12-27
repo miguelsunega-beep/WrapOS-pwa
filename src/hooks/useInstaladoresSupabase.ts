@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { Instalador } from '../types'
+import { erroAoGravar } from '../lib/avisos'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -44,7 +44,7 @@ export function useInstaladoresSupabase(lojaId: string) {
     supabase.from('instaladores').insert(paraLinha(id, lojaId, i)).then(({ error }) => {
       if (error) {
         setInstaladores(prev => prev.filter(x => x.id !== id))
-        toast.error('Não foi possível salvar o instalador na nuvem. Tente novamente.')
+        erroAoGravar('Não foi possível salvar o instalador na nuvem. Tente novamente.')
       }
     })
   }
@@ -61,7 +61,7 @@ export function useInstaladoresSupabase(lojaId: string) {
       if (error && anterior) {
         const snapshot = anterior
         setInstaladores(prev => prev.map(x => x.id === id ? snapshot : x))
-        toast.error('Não foi possível salvar a alteração do instalador na nuvem.')
+        erroAoGravar('Não foi possível salvar a alteração do instalador na nuvem.')
       }
     })
   }
@@ -84,7 +84,7 @@ export function useInstaladoresSupabase(lojaId: string) {
           copia.splice(Math.min(pos, copia.length), 0, item)
           return copia
         })
-        toast.error('Não foi possível excluir o instalador na nuvem.')
+        erroAoGravar('Não foi possível excluir o instalador na nuvem.')
       }
     })
   }

@@ -17,6 +17,7 @@ import {
 import { corDaLoja } from '../utils/colors'
 import { precoNoCartao } from '../lib/maquininha'
 import type { Orcamento } from '../types'
+import { erroAoGravar } from '../lib/avisos'
 
 export type FiltroOrcamento = 'todos' | StatusOrcamentoEfetivo
 
@@ -100,7 +101,7 @@ export function useOrcamentos() {
       editor.descartar()
       setEditorAberto(null)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Não foi possível salvar o orçamento.')
+      erroAoGravar(e instanceof Error ? e.message : 'Não foi possível salvar o orçamento.')
     } finally {
       setSalvando(false)
     }
@@ -200,7 +201,7 @@ export function useOrcamentos() {
       setAbertoId(null)
       navigate('/ordens', { state: { novaOS: true, doOrcamento: dados } })
     } catch {
-      toast.error('Não foi possível cadastrar o cliente pra abrir a OS. Tente de novo.')
+      erroAoGravar('Não foi possível cadastrar o cliente pra abrir a OS. Tente de novo.')
     } finally {
       setAbrindoOS(false)
     }

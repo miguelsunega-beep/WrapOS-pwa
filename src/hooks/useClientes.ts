@@ -13,6 +13,7 @@ import { lerCarroDigitado, modeloDoCarro, nomeCarro } from '../lib/carro'
 import { clienteParecido } from '../lib/sugestoes'
 import { linkConversa, msgChamarDeVolta } from '../lib/whatsapp'
 import type { Cliente, BadgeVariant, StatusOS, Garantia as GarantiaType, Veiculo } from '../types'
+import { erroAoGravar } from '../lib/avisos'
 
 // ── Formatters / helpers ──────────────────────────────────────────
 export { reaisInteiro as fmt } from '../lib/dinheiro'
@@ -292,7 +293,7 @@ export function useClientes() {
     try {
       clienteId = await adicionarClienteSequencial({ ...dados, dataCadastro: todayLocal(), totalGasto: 0 })
     } catch {
-      toast.error('O cliente não foi salvo. Confira a internet e toque de novo.')
+      erroAoGravar('O cliente não foi salvo. Confira a internet e toque de novo.')
       return false
     }
     if (carro) {
@@ -303,7 +304,7 @@ export function useClientes() {
         })
       } catch {
         // O cliente já está salvo: fecha o formulário pra não cadastrar de novo na segunda tentativa
-        toast.error('O cliente foi salvo, mas o carro não. Abra o cliente e adicione o carro.')
+        erroAoGravar('O cliente foi salvo, mas o carro não. Abra o cliente e adicione o carro.')
       }
     }
     toast.success(`${dados.nome} cadastrado`, { duration: 2500 })

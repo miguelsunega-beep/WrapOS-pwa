@@ -13,6 +13,7 @@ import { CORES_VEICULO } from '../lib/coresVeiculo'
 import type { OrcamentoParaOS } from '../lib/orcamento'
 import { vincularOSAoOrcamento } from './useOrcamentosSupabase'
 import type { StatusOS, BadgeVariant, OrdemServico, Agendamento } from '../types'
+import { erroAoGravar } from '../lib/avisos'
 
 // ── Constants ──────────────────────────────────────────────────────
 export const statusConfig: Record<StatusOS, { label: string; variant: BadgeVariant }> = {
@@ -277,7 +278,7 @@ export function useOrdemServico() {
         totalGasto:    0,
       })
     } catch {
-      toast.error('Não foi possível criar o cliente. Tente novamente.')
+      erroAoGravar('Não foi possível criar o cliente. Tente novamente.')
       return false
     }
 
@@ -295,7 +296,7 @@ export function useOrdemServico() {
           placa:  placaFmt,
         })
       } catch {
-        toast.error('Não foi possível criar o veículo. Tente novamente.')
+        erroAoGravar('Não foi possível criar o veículo. Tente novamente.')
         return false
       }
     }
@@ -362,7 +363,7 @@ export function useOrdemServico() {
       }
       return true
     } catch (err: any) {
-      toast.error(err.message || 'Erro ao salvar a OS.')
+      erroAoGravar(err.message || 'Erro ao salvar a OS.')
       console.error(err)
       return false
     }

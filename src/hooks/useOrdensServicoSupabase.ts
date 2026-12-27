@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { OrdemServico } from '../types'
+import { erroAoGravar } from '../lib/avisos'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -77,7 +77,7 @@ export function useOrdensServicoSupabase(lojaId: string) {
       .then(({ data: numeroReal, error: erroNumero }) => {
         if (erroNumero || numeroReal == null) {
           setOrdens(prev => prev.filter(x => x.id !== id))
-          toast.error('Não foi possível salvar a ordem de serviço na nuvem. Tente novamente.')
+          erroAoGravar('Não foi possível salvar a ordem de serviço na nuvem. Tente novamente.')
           return
         }
 
@@ -87,7 +87,7 @@ export function useOrdensServicoSupabase(lojaId: string) {
           .then(({ error }) => {
             if (error) {
               setOrdens(prev => prev.filter(x => x.id !== id))
-              toast.error('Não foi possível salvar a ordem de serviço na nuvem. Tente novamente.')
+              erroAoGravar('Não foi possível salvar a ordem de serviço na nuvem. Tente novamente.')
               return
             }
             if (numeroReal !== numeroOtimista) {
@@ -143,7 +143,7 @@ export function useOrdensServicoSupabase(lojaId: string) {
       if (error && anterior) {
         const snapshot = anterior
         setOrdens(prev => prev.map(x => x.id === id ? snapshot : x))
-        toast.error('Não foi possível salvar a alteração da ordem de serviço na nuvem.')
+        erroAoGravar('Não foi possível salvar a alteração da ordem de serviço na nuvem.')
       }
     })
   }
@@ -166,7 +166,7 @@ export function useOrdensServicoSupabase(lojaId: string) {
           copia.splice(Math.min(pos, copia.length), 0, item)
           return copia
         })
-        toast.error('Não foi possível excluir a ordem de serviço na nuvem.')
+        erroAoGravar('Não foi possível excluir a ordem de serviço na nuvem.')
       }
     })
   }

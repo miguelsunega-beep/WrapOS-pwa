@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { entregar } from '../lib/dadosDaLoja'
 import type { Configuracoes } from '../types'
 import { normalizarTaxas } from '../lib/maquininha'
+import { erroAoGravar } from '../lib/avisos'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -130,7 +131,7 @@ export function useConfiguracoesSupabase(lojaId: string) {
       if (cancelado) return
 
       if (erroInsert || !inserida) {
-        toast.error('Não foi possível criar as configurações iniciais da loja na nuvem.')
+        erroAoGravar('Não foi possível criar as configurações iniciais da loja na nuvem.')
         setConfiguracoes(valorInicial)
         return
       }
@@ -153,7 +154,7 @@ export function useConfiguracoesSupabase(lojaId: string) {
       if (error && anterior) {
         const snapshot = anterior
         setConfiguracoes(snapshot)
-        toast.error('Não foi possível salvar a alteração das configurações na nuvem.')
+        erroAoGravar('Não foi possível salvar a alteração das configurações na nuvem.')
       }
     })
   }

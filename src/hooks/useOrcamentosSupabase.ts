@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import { buscarDaLoja } from '../lib/dadosDaLoja'
 import type { Orcamento } from '../types'
+import { erroAoGravar } from '../lib/avisos'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -89,7 +90,7 @@ export function useOrcamentosSupabase(lojaId: string) {
     supabase.from('orcamentos').update(paraLinha(patch)).eq('id', id).eq('lojaId', lojaId).then(({ error }) => {
       if (!error) return
       setOrcamentos(prev => prev.map(o => (o.id === id ? anterior : o)))
-      toast.error('Não foi possível salvar a alteração do orçamento.')
+      erroAoGravar('Não foi possível salvar a alteração do orçamento.')
     })
   }
 
@@ -101,7 +102,7 @@ export function useOrcamentosSupabase(lojaId: string) {
     supabase.from('orcamentos').delete().eq('id', id).eq('lojaId', lojaId).then(({ error }) => {
       if (!error) return
       setOrcamentos(lista)
-      toast.error('Não foi possível excluir o orçamento.')
+      erroAoGravar('Não foi possível excluir o orçamento.')
     })
   }
 

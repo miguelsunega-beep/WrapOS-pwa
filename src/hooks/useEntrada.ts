@@ -20,6 +20,7 @@ import {
   type CarroEncontrado, type PrecoSugerido,
 } from '../lib/sugestoes'
 import type { Agendamento, Servico } from '../types'
+import { erroAoGravar } from '../lib/avisos'
 
 /** Serviço escolhido; `valor` é o texto digitado ('' = ainda sem valor). */
 export interface ItemEntrada { servicoId: string; valor: string }
@@ -324,7 +325,7 @@ export function useEntrada({ pedido, onClose }: { pedido: PedidoEntrada | null; 
         const criado = clienteId
         setNovo(n => n && { ...n, clienteId: criado })
       } catch {
-        toast.error('O cliente não foi salvo. Confira a internet e toque de novo.')
+        erroAoGravar('O cliente não foi salvo. Confira a internet e toque de novo.')
         return null
       }
     }
@@ -336,7 +337,7 @@ export function useEntrada({ pedido, onClose }: { pedido: PedidoEntrada | null; 
           ano: 0, cor: '', placa: limparPlaca(novo?.placa ?? ''),
         })
       } catch {
-        toast.error('O carro não foi salvo. Confira a internet e toque de novo.')
+        erroAoGravar('O carro não foi salvo. Confira a internet e toque de novo.')
         return null
       }
     }
@@ -376,7 +377,7 @@ export function useEntrada({ pedido, onClose }: { pedido: PedidoEntrada | null; 
       })
       onClose()
     } catch {
-      toast.error('A entrada não foi salva. Confira a internet e toque de novo.')
+      erroAoGravar('A entrada não foi salva. Confira a internet e toque de novo.')
       setSalvando(false)
     }
   }

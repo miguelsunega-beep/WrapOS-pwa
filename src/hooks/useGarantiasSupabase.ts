@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { Garantia } from '../types'
+import { erroAoGravar } from '../lib/avisos'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -53,7 +53,7 @@ export function useGarantiasSupabase(lojaId: string) {
     supabase.from('garantias').insert(paraLinha(id, lojaId, g)).then(({ error }) => {
       if (error) {
         setGarantias(prev => prev.filter(x => x.id !== id))
-        toast.error('Não foi possível salvar a garantia na nuvem. Tente novamente.')
+        erroAoGravar('Não foi possível salvar a garantia na nuvem. Tente novamente.')
       }
     })
   }
@@ -70,7 +70,7 @@ export function useGarantiasSupabase(lojaId: string) {
       if (error && anterior) {
         const snapshot = anterior
         setGarantias(prev => prev.map(x => x.id === id ? snapshot : x))
-        toast.error('Não foi possível salvar a alteração da garantia na nuvem.')
+        erroAoGravar('Não foi possível salvar a alteração da garantia na nuvem.')
       }
     })
   }
@@ -106,7 +106,7 @@ export function useGarantiasSupabase(lojaId: string) {
           copia.splice(Math.min(pos, copia.length), 0, item)
           return copia
         })
-        toast.error('Não foi possível excluir a garantia na nuvem.')
+        erroAoGravar('Não foi possível excluir a garantia na nuvem.')
       }
     })
   }

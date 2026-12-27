@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { Agendamento } from '../types'
+import { erroAoGravar } from '../lib/avisos'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -56,7 +56,7 @@ export function useAgendamentosSupabase(lojaId: string) {
     supabase.from('agendamentos').insert(paraLinha(id, lojaId, a)).then(({ error }) => {
       if (error) {
         setAgendamentos(prev => prev.filter(x => x.id !== id))
-        toast.error('Não foi possível salvar o agendamento na nuvem. Tente novamente.')
+        erroAoGravar('Não foi possível salvar o agendamento na nuvem. Tente novamente.')
       }
     })
   }
@@ -73,7 +73,7 @@ export function useAgendamentosSupabase(lojaId: string) {
       if (error && anterior) {
         const snapshot = anterior
         setAgendamentos(prev => prev.map(x => x.id === id ? snapshot : x))
-        toast.error('Não foi possível salvar a alteração do agendamento na nuvem.')
+        erroAoGravar('Não foi possível salvar a alteração do agendamento na nuvem.')
       }
     })
   }
@@ -105,7 +105,7 @@ export function useAgendamentosSupabase(lojaId: string) {
           copia.splice(Math.min(pos, copia.length), 0, item)
           return copia
         })
-        toast.error('Não foi possível excluir o agendamento na nuvem.')
+        erroAoGravar('Não foi possível excluir o agendamento na nuvem.')
       }
     })
   }

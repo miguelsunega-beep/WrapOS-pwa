@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { Servico } from '../types'
+import { erroAoGravar } from '../lib/avisos'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -40,7 +40,7 @@ export function useServicosSupabase(lojaId: string) {
     supabase.from('servicos').insert(paraLinha(id, lojaId, s)).then(({ error }) => {
       if (error) {
         setServicos(prev => prev.filter(x => x.id !== id))
-        toast.error('Não foi possível salvar o serviço na nuvem. Tente novamente.')
+        erroAoGravar('Não foi possível salvar o serviço na nuvem. Tente novamente.')
       }
     })
   }
@@ -63,7 +63,7 @@ export function useServicosSupabase(lojaId: string) {
       if (error && anterior) {
         const snapshot = anterior
         setServicos(prev => prev.map(x => x.id === id ? snapshot : x))
-        toast.error('Não foi possível salvar a alteração do serviço na nuvem.')
+        erroAoGravar('Não foi possível salvar a alteração do serviço na nuvem.')
       }
     })
   }
@@ -86,7 +86,7 @@ export function useServicosSupabase(lojaId: string) {
           copia.splice(Math.min(pos, copia.length), 0, item)
           return copia
         })
-        toast.error('Não foi possível excluir o serviço na nuvem.')
+        erroAoGravar('Não foi possível excluir o serviço na nuvem.')
       }
     })
   }

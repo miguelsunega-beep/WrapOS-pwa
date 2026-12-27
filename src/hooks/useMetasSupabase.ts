@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import { entregar, marcarCarregada } from '../lib/dadosDaLoja'
 import type { Meta } from '../types'
+import { erroAoGravar } from '../lib/avisos'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -94,7 +95,7 @@ export function useMetasSupabase(lojaId: string) {
       if (cancelado) return
 
       if (erroInsert || !inserida) {
-        toast.error('Não foi possível criar a meta inicial da loja na nuvem.')
+        erroAoGravar('Não foi possível criar a meta inicial da loja na nuvem.')
       }
       entregar(() => { if (!cancelado) setMeta(inserida && !erroInsert ? normalizarMeta(inserida) : valorInicial) }, 'metas', lojaId)
     }
@@ -116,7 +117,7 @@ export function useMetasSupabase(lojaId: string) {
       if (error && anterior) {
         const snapshot = anterior
         setMeta(snapshot)
-        toast.error('Não foi possível salvar a meta na nuvem.')
+        erroAoGravar('Não foi possível salvar a meta na nuvem.')
       }
     })
   }

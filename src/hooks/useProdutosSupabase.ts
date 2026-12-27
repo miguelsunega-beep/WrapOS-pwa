@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { Produto, TipoControleEstoque, TipoMovimentacaoEstoque } from '../types'
+import { erroAoGravar } from '../lib/avisos'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -62,7 +62,7 @@ export function useProdutosSupabase(lojaId: string, usuarioId: string) {
     supabase.from('produtos').insert(paraLinha(id, lojaId, p)).then(({ error }) => {
       if (error) {
         setProdutos(prev => prev.filter(x => x.id !== id))
-        toast.error('Não foi possível salvar o produto na nuvem. Tente novamente.')
+        erroAoGravar('Não foi possível salvar o produto na nuvem. Tente novamente.')
       }
     })
   }
@@ -79,7 +79,7 @@ export function useProdutosSupabase(lojaId: string, usuarioId: string) {
       if (error && anterior) {
         const snapshot = anterior
         setProdutos(prev => prev.map(x => x.id === id ? snapshot : x))
-        toast.error('Não foi possível salvar a alteração do produto na nuvem.')
+        erroAoGravar('Não foi possível salvar a alteração do produto na nuvem.')
       }
     })
   }
@@ -117,7 +117,7 @@ export function useProdutosSupabase(lojaId: string, usuarioId: string) {
     }).then(({ error }) => {
       if (error) {
         setProdutos(prev => prev.map(x => x.id === id ? { ...x, quantidade: Math.max(0, x.quantidade - aplicado) } : x))
-        toast.error('Não foi possível atualizar o estoque na nuvem.')
+        erroAoGravar('Não foi possível atualizar o estoque na nuvem.')
       }
     })
   }
@@ -169,7 +169,7 @@ export function useProdutosSupabase(lojaId: string, usuarioId: string) {
         // ON DELETE RESTRICT (migration 022): produto com histórico não pode ser
         // excluído. Sem tela de inativação equivalente à de Cliente aqui de propósito
         // (ver migration 022) — só traduz o erro em vez de deixar a mensagem genérica.
-        toast.error(
+        erroAoGravar(
           error.code === '23503'
             ? 'Este produto tem histórico de movimentação e não pode ser excluído.'
             : 'Não foi possível excluir o produto na nuvem.'

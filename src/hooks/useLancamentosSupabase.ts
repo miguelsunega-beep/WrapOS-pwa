@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import { useListaDaLoja } from '../lib/dadosDaLoja'
 import type { LancamentoFinanceiro } from '../types'
+import { erroAoGravar } from '../lib/avisos'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
@@ -53,7 +53,7 @@ export function useLancamentosSupabase(lojaId: string) {
     supabase.from('lancamentos_financeiro').insert(paraLinha(id, lojaId, l)).then(({ error }) => {
       if (error) {
         setLancamentos(prev => prev.filter(x => x.id !== id))
-        toast.error('Não foi possível salvar o lançamento financeiro na nuvem. Tente novamente.')
+        erroAoGravar('Não foi possível salvar o lançamento financeiro na nuvem. Tente novamente.')
       }
     })
   }
@@ -89,7 +89,7 @@ export function useLancamentosSupabase(lojaId: string) {
           copia.splice(Math.min(pos, copia.length), 0, item)
           return copia
         })
-        toast.error('Não foi possível excluir o lançamento financeiro na nuvem.')
+        erroAoGravar('Não foi possível excluir o lançamento financeiro na nuvem.')
       }
     })
   }

@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { travouPeloTeste } from './assinatura';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -6,6 +7,10 @@ const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 /** Gravações que ainda não voltaram do banco (ver useListaDaLoja em dadosDaLoja.ts). */
 let gravando = 0;
 export const gravacoesPendentes = () => gravando;
+
+/** Quando o banco barrou uma gravação porque o teste grátis venceu. Os avisos das telas perguntam logo em seguida (ver avisos.ts). */
+let barrouEm = 0;
+export const barradoPeloTeste = () => Date.now() - barrouEm < 3000;
 
 export const supabase = createClient(supabaseUrl, supabaseKey, {
   global: {
@@ -15,7 +20,11 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
       const grava = metodo !== 'GET' && metodo !== 'HEAD' && endereco.includes('/rest/v1/');
       if (!grava) return fetch(pedido, opcoes);
       gravando++;
-      try { return await fetch(pedido, opcoes); } finally { gravando--; }
+      try {
+        const resposta = await fetch(pedido, opcoes);
+        if (resposta.status === 400 && travouPeloTeste({ message: await resposta.clone().text().catch(() => '') })) barrouEm = Date.now();
+        return resposta;
+      } finally { gravando--; }
     },
   },
 });
