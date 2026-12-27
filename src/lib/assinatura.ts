@@ -49,6 +49,10 @@ export function textoFalta(dias: number): string {
   return dias === 1 ? 'Falta 1 dia' : `Faltam ${dias} dias`
 }
 
+/** O que o banco responde quando barra uma gravação de loja com teste vencido (`app_trava_teste`, 033). */
+export const TESTE_ACABOU = 'O teste grátis acabou. Assine um plano pra continuar.'
+export const travouPeloTeste = (erro: { message?: string } | null | undefined) => !!erro?.message?.includes('teste grátis acabou')
+
 /** Só letras e números, em maiúsculas: "dennin 90" vira "DENNIN90". */
 export const limparCodigo = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 24)
 

@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { supabase } from '../lib/supabase'
+import { travouPeloTeste } from '../lib/assinatura'
 import { CONFIG_PADRAO, soOsDados, type Checklist, type ConfigChecklist, type DadosChecklist } from '../lib/checklist'
 
 /**
@@ -104,22 +105,24 @@ export function useConfigChecklist(buscar = true): ConfigChecklist {
   return c
 }
 
-export async function salvarConfigChecklist(nova: ConfigChecklist): Promise<boolean> {
+export async function salvarConfigChecklist(nova: ConfigChecklist): Promise<'ok' | 'erro' | 'teste-acabou'> {
   const loja = lojaAtual()
   const antes = configAtual()
   guardarConfig(loja, nova)
   const { error } = await supabase.from('configuracoes').update({ checklist: nova }).eq('lojaId', loja)
-  if (error) guardarConfig(loja, antes)
-  return !error
+  if (!error) return 'ok'
+  guardarConfig(loja, antes)
+  return travouPeloTeste(error) ? 'teste-acabou' : 'erro'
 }
 
 /**
  * Grava (ou regrava) o checklist da OS. Só vale depois que o banco confirma, e quem fez
  * e a hora vêm de lá: a chegada nunca muda; mexer depois fica marcado como alteração.
  * 'excluido' = apagaram o que estava salvo enquanto esta tela estava aberta.
+ * 'teste-acabou' = o teste grátis da loja venceu e o banco barrou.
  * 'outra-pessoa' = já tinham salvado o desta OS (é um por OS); a tela passa a mostrar o que está no banco.
  */
-export async function salvarChecklist(osId: string, dados: DadosChecklist): Promise<'ok' | 'erro' | 'outra-pessoa' | 'excluido'> {
+export async function salvarChecklist(osId: string, dados: DadosChecklist): Promise<'ok' | 'erro' | 'outra-pessoa' | 'excluido' | 'teste-acabou'> {
   const k = chave(osId)
   const { data, error } = guardados.get(k)
     ? await supabase.from('checklists').update({ dados }).eq('lojaId', lojaAtual()).eq('osId', osId).select('*').maybeSingle()
@@ -130,7 +133,7 @@ export async function salvarChecklist(osId: string, dados: DadosChecklist): Prom
     const la = guardados.get(k)
     return la && JSON.stringify(soOsDados(la)) === JSON.stringify(dados) ? 'ok' : 'outra-pessoa'
   }
-  if (error) return 'erro'
+  if (error) return travouPeloTeste(error) ? 'teste-acabou' : 'erro'
   guardados.set(k, data ? normalizar(data as Record<string, unknown>) : null)
   buscadoEm.set(k, Date.now())
   avisar()
@@ -138,13 +141,13 @@ export async function salvarChecklist(osId: string, dados: DadosChecklist): Prom
 }
 
 /** Exclui o checklist salvo da OS (migration 032: só quem tem a permissão "Excluir"). Já não existir também vale como excluído. */
-export async function excluirChecklist(osId: string): Promise<boolean> {
+export async function excluirChecklist(osId: string): Promise<'ok' | 'erro' | 'teste-acabou'> {
   const k = chave(osId)
   const { data, error } = await supabase.from('checklists').delete().eq('lojaId', lojaAtual()).eq('osId', osId).select('osId')
-  if (error) return false
-  if (!data?.length) return await buscar(osId) && guardados.get(k) === null
+  if (error) return travouPeloTeste(error) ? 'teste-acabou' : 'erro'
+  if (!data?.length) return await buscar(osId) && guardados.get(k) === null ? 'ok' : 'erro'
   guardados.set(k, null)
   buscadoEm.set(k, Date.now())
   avisar()
-  return true
+  return 'ok'
 }

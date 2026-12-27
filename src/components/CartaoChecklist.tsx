@@ -5,6 +5,7 @@ import { Button } from './Button'
 import { Chave } from './CampoRecebimento'
 import { useJanelaChecklist } from '../context/JanelaChecklist'
 import { salvarConfigChecklist, useConfigChecklist } from '../hooks/useChecklist'
+import { TESTE_ACABOU } from '../lib/assinatura'
 import { MAX_ITENS, type ConfigChecklist } from '../lib/checklist'
 
 /** Configurações → Checklist: usar ou não, a lista do "Ficou no carro" e a folha em branco. Cada mudança já fica salva. */
@@ -13,7 +14,10 @@ export function CartaoChecklist({ inputCls }: { inputCls: string }) {
   const { imprimir } = useJanelaChecklist()
   const [novo, setNovo] = useState('')
 
-  const gravar = async (c: ConfigChecklist) => { if (!await salvarConfigChecklist(c)) toast.error('Não foi salvo. Confira a internet e tente de novo.') }
+  const gravar = async (c: ConfigChecklist) => {
+    const r = await salvarConfigChecklist(c)
+    if (r !== 'ok') toast.error(r === 'teste-acabou' ? TESTE_ACABOU : 'Não foi salvo. Confira a internet e tente de novo.')
+  }
   const adicionar = () => {
     const nome = novo.trim()
     if (!nome) return

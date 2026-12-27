@@ -4,7 +4,8 @@ import { useApp } from '../context/AppContext'
 import { usePerfil } from '../context/PerfilContext'
 import { useDraftState } from './useDraftState'
 import { excluirChecklist, salvarChecklist, useChecklist, useConfigChecklist } from './useChecklist'
-import { apagarFoto, novoIdCurto, reduzirFoto, subirFoto } from './useFotosChecklist'
+import { apagarFoto, novoIdCurto, reduzirFoto, subirFoto, testeVenceu } from './useFotosChecklist'
+import { TESTE_ACABOU } from '../lib/assinatura'
 import { modeloDoCarro } from '../lib/carro'
 import { quandoFoi } from '../lib/dateUtils'
 import { linkConversa } from '../lib/whatsapp'
@@ -141,7 +142,7 @@ export function useChecklistForm(os: OrdemServico, { onClose, onImprimir }: { on
 
   const gravar = async (extra: Partial<DadosChecklist> = {}) => {
     if (!await fotosProntas()) {
-      toast.error('Uma foto não subiu. Toque nela pra tentar de novo ou tirar.')
+      toast.error(await testeVenceu() ? TESTE_ACABOU : 'Uma foto não subiu. Toque nela pra tentar de novo ou tirar.')
       return false
     }
     const dados = soOsDados({ ...atual.current, ...extra })
@@ -149,6 +150,7 @@ export function useChecklistForm(os: OrdemServico, { onClose, onImprimir }: { on
     if (r !== 'ok') {
       toast.error(r === 'outra-pessoa'
         ? 'Outra pessoa salvou o checklist desta OS antes. Confira o que está na tela.'
+        : r === 'teste-acabou' ? TESTE_ACABOU
         : r === 'excluido' ? 'Outra pessoa excluiu este checklist. Se precisar, faça de novo.'
         : 'O checklist não foi salvo. Confira a internet e toque de novo.')
       return false
@@ -167,9 +169,10 @@ export function useChecklistForm(os: OrdemServico, { onClose, onImprimir }: { on
   const excluir = async () => {
     setExcluindo(true)
     const fotos = [...new Set([...fotosDoChecklist(salvo), ...fotosDoChecklist(atual.current)])]
-    if (!await excluirChecklist(os.id)) {
+    const r = await excluirChecklist(os.id)
+    if (r !== 'ok') {
       setExcluindo(false)
-      toast.error('O checklist não foi excluído. Confira a internet e tente de novo.')
+      toast.error(r === 'teste-acabou' ? TESTE_ACABOU : 'O checklist não foi excluído. Confira a internet e tente de novo.')
       return
     }
     subindo.forEach(f => desistirDaFoto(f.id))

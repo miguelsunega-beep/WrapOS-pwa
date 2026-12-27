@@ -27,6 +27,12 @@ export async function subirFoto(osId: string, foto: Blob): Promise<string | null
 }
 export { reduzirFoto }
 
+/** Foto barrada volta do storage com um erro qualquer: aqui se confere se foi o teste grátis que venceu. */
+export async function testeVenceu(): Promise<boolean> {
+  const { data } = await supabase.rpc('minha_assinatura')
+  return (data as { situacao?: string } | null)?.situacao === 'encerrada'
+}
+
 /** Tira do banco uma foto que não chegou a ser salva. A que já faz parte de um checklist o banco não deixa apagar. */
 export function apagarFoto(osId: string, nome: string) {
   void supabase.storage.from(BALDE).remove([caminho(osId, nome)])
