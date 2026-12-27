@@ -1,4 +1,4 @@
--- 031 — Teste grátis por loja, códigos e planos (dez/2026)
+-- 033 — Teste grátis por loja, códigos e planos (dez/2026)
 --
 -- • Loja nova (/cadastro) ganha 15 dias de teste, ou os dias do código que
 --   digitou. O dono do WrapOS cria os códigos e muda o prazo de cada loja.

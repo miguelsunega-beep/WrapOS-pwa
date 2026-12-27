@@ -14,7 +14,7 @@ type Status = 'formulario' | 'verifique_email' | 'sucesso'
  * pro `supabase.auth.signUp()` — a trigger `handle_novo_usuario()` (migration
  * 023) lê esse metadata e provisiona `lojas`+`usuarios` (role OWNER)
  * automaticamente. O código (`codigo_teste`, opcional, vem pronto no link
- * `/cadastro?codigo=...`) define os dias de teste grátis (migration 031).
+ * `/cadastro?codigo=...`) define os dias de teste grátis (migration 033).
  */
 export function Cadastro() {
   const { signUp } = useAuth()

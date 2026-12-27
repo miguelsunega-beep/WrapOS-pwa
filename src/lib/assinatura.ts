@@ -1,5 +1,5 @@
 /**
- * Teste grátis e planos (migration 031). Quem decide é o banco
+ * Teste grátis e planos (migration 033). Quem decide é o banco
  * (`minha_assinatura`); aqui ficam os planos na tela e as regras de aviso.
  */
 
@@ -52,12 +52,21 @@ export function textoFalta(dias: number): string {
 /** Só letras e números, em maiúsculas: "dennin 90" vira "DENNIN90". */
 export const limparCodigo = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 24)
 
-/** WhatsApp de vendas (VITE_WHATSAPP_VENDAS, só números com 55). Sem ele, abre o WhatsApp pra escolher o contato. */
-export function linkAssinar(plano: Plano, nomeLoja: string): string {
-  const numero = String(import.meta.env.VITE_WHATSAPP_VENDAS ?? '').replace(/\D/g, '')
-  const texto = `Oi! Quero assinar o plano ${plano.nome} do WrapOS (R$ ${plano.preco}/mês)${nomeLoja ? ` pra ${nomeLoja}` : ''}.`
+/** Número de mentira, escolhido pelo Miguel até ter o de verdade. Não existe no WhatsApp. */
+const VENDAS_PROVISORIO = '12345678'
+
+/** WhatsApp de vendas: VITE_WHATSAPP_VENDAS (só números, com 55 e DDD). Trocar lá troca em todos os botões. */
+function linkVendas(texto: string): string {
+  const numero = String(import.meta.env.VITE_WHATSAPP_VENDAS ?? '').replace(/\D/g, '') || VENDAS_PROVISORIO
   return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`
 }
+
+export const linkAssinar = (plano: Plano, nomeLoja: string) =>
+  linkVendas(`Oi! Quero assinar o plano ${plano.nome} do WrapOS (R$ ${plano.preco}/mês)${nomeLoja ? ` pra ${nomeLoja}` : ''}.`)
+
+/** Conversa sem plano escolhido. */
+export const linkFalarVendas = (nomeLoja: string) =>
+  linkVendas(`Oi! Quero continuar usando o WrapOS${nomeLoja ? ` na ${nomeLoja}` : ''}.`)
 
 export const linkCadastro = (codigo: string) => `${window.location.origin}/cadastro?codigo=${codigo}`
 

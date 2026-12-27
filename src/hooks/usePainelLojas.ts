@@ -20,7 +20,7 @@ export interface LojaPainel {
 
 export interface CodigoTeste { codigo: string; dias: number; para: string; valeAte: string }
 
-/** As funções da 031 levantam erros em português; o resto vira um texto comum. */
+/** As funções da 033 levantam erros em português; o resto vira um texto comum. */
 const erroLegivel = (e: { message?: string } | null) =>
   e?.message && /^(Só|Escreva|Escolha|Essa|Plano)/.test(e.message) ? e.message : 'Não deu certo. Tente de novo.'
 

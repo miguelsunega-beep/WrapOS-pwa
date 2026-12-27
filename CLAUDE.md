@@ -245,15 +245,16 @@ Lavagem de cliente antigo, do carro chegar até ir embora: eram 21 toques em 5 t
 ## Meta de OS (dez/2026)
 `metas.numeroOS` é o **alvo** que a loja escolhe (Configurações/Equipe), nunca um contador. Até 23/12/2026 `concluirOS` mandava `p_meta_delta_numero_os: 1` e o alvo subia 1 a cada OS concluída; agora manda 0. O parâmetro continua na `concluir_os_atomica` só por compatibilidade. OS feitas no mês = contadas das próprias OS (`useEquipe`, `useHome`).
 
-## Teste grátis, códigos e planos (dez/2026, migration 031)
+## Teste grátis, códigos e planos (dez/2026, migration 033)
 Loja nova ganha 15 dias de teste, ou os dias do código digitado em `/cadastro` (`?codigo=` já vem preenchido). Acabou o teste sem plano: o banco recusa gravação e a tela mostra os planos; ler continua liberado ("Só consultar meus dados").
-- **Loja sem linha em `assinaturas` (ou com `testeAte` vazio) = sem prazo.** É o caso de todas as lojas anteriores à 031 (Germany incluída): nada muda pra elas.
-- **Banco**: tabelas `assinaturas`, `codigos_teste` e `administradores`, sem policy (só as funções leem). Nenhuma função antiga foi alterada: o prazo nasce no gatilho `usuarios_inicia_teste`; `*_trava_teste` barra gravação; `*_limite_pessoas` segura convite acima do plano. **Tabela nova que a loja grava precisa entrar na lista da seção 4 da 031.**
+- **Loja sem linha em `assinaturas` (ou com `testeAte` vazio) = sem prazo.** É o caso de todas as lojas anteriores à 033 (Germany incluída): nada muda pra elas.
+- **Banco**: tabelas `assinaturas`, `codigos_teste` e `administradores`, sem policy (só as funções leem). Nenhuma função antiga foi alterada: o prazo nasce no gatilho `usuarios_inicia_teste`; `*_trava_teste` barra gravação; `*_limite_pessoas` segura convite acima do plano. **Tabela nova que a loja grava precisa entrar na lista da seção 4 da 033.**
 - **Planos** (`src/lib/assinatura.ts` e `app_limite_pessoas` no banco, mudar os dois juntos): Solo R$ 59 (1 pessoa), Equipe R$ 129 (até 5), Loja R$ 199 (sem limite). Sistema completo em todos.
 - **Tela**: `PortaoAssinatura` + `useAssinatura` (aviso só pro dono faltando 7, 3, 2, 1 e 0 dias; erro de rede nunca trava). `/painel` (`PainelLojas` + `usePainelLojas`) é de quem está em `administradores`; o atalho aparece em Configurações.
-- **Pagamento** ainda é na mão: "Assinar" abre o WhatsApp (`VITE_WHATSAPP_VENDAS`) e o plano é ligado no painel.
-- **Antes de ir pra `main`**: aplicar a 031 em produção, colocar o `authUserId` do Miguel em `administradores` e definir `VITE_WHATSAPP_VENDAS` na Vercel.
-- **Cópia de teste**: a branch `teste-gratis` usa o banco DEV (`gghbrjaeuzvezlzjabiy`), atualizado até a 031 em 26/12/2026 (menos a 017, que só mexe em tabelas de backup de produção).
+- **Pagamento** ainda é na mão: "Assinar" e "Falar no WhatsApp" abrem a conversa de vendas (`VITE_WHATSAPP_VENDAS`) e o plano é ligado no painel. Sem a variável vale o número de mentira `12345678` (pedido do Miguel, 27/12/2026): **trocar antes de lançar**.
+- **Número**: nasceu 031 e virou 033 em 27/12/2026, porque 031 e 032 são do checklist, já em produção. O conteúdo não mudou.
+- **Antes de ir pra `main`**: colocar `checklists` na lista da seção 4 (senão loja com teste vencido ainda grava checklist), aplicar a 033 em produção, colocar o `authUserId` do Miguel em `administradores` e definir `VITE_WHATSAPP_VENDAS` na Vercel.
+- **Cópia de teste**: a branch `teste-gratis` usa o banco DEV (`gghbrjaeuzvezlzjabiy`), atualizado até a 030 mais a do teste grátis em 26/12/2026 (sem as do checklist, 031 e 032, e menos a 017, que só mexe em tabelas de backup de produção).
 
 ## Regras
 - **AppContext.tsx e types/index.ts**: não alterar sem antes parar e confirmar comigo o motivo e o escopo da mudança. Não é proibição absoluta — é "avise antes", porque afetam o sistema inteiro.

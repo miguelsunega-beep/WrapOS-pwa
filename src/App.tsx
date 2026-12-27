@@ -158,7 +158,7 @@ function AppAutenticado({ usuario }: { usuario: Usuario }) {
  * /convite/:token é pública pelo mesmo motivo: é o link que o dono manda pro
  * funcionário criar a conta dele dentro da loja (migration 028).
  *
- * /painel é a tela de quem administra o WrapOS (migration 031): pede login e o
+ * /painel é a tela de quem administra o WrapOS (migration 033): pede login e o
  * banco só responde pra quem está em `administradores`.
  */
 export default function App() {
